@@ -1,0 +1,20 @@
+import mongoose from 'mongoose';
+
+const faultRecordSchema = new mongoose.Schema(
+  {
+    machineId: { type: String, required: true, index: true },
+    faultType: { type: String, required: true },
+    severity: { type: String, enum: ['WARNING', 'CRITICAL'], required: true },
+    parameterName: { type: String, required: true },
+    observedValue: { type: Number, required: true },
+    thresholdValue: { type: Number, required: true },
+    affectedComponentKey: { type: String, required: true },
+    recommendedProcedureCode: { type: String, required: true },
+    source: { type: String, enum: ['SIMULATED', 'HARDWARE'], default: 'SIMULATED' },
+    resolved: { type: Boolean, default: false },
+    resolvedAt: { type: Date, default: null }
+  },
+  { timestamps: true }
+);
+
+export default mongoose.model('FaultRecord', faultRecordSchema);
