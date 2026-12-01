@@ -1,5 +1,6 @@
 using UnityEngine;
-using UnityEngine.XR.Interaction.toolkit;
+using UnityEngine.XR.Interaction.Toolkit;
+using UnityEngine.XR.Interaction.Toolkit.Interactables;
 using IndusXR.DigitalTwin;
 
 namespace IndusXR.VR

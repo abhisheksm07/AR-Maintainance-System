@@ -17,6 +17,7 @@ import { startTelemetrySimulator } from './services/telemetryEngine.js';
 import User from './models/User.js';
 import Machine from './models/Machine.js';
 import MaintenanceProcedure from './models/MaintenanceProcedure.js';
+import { OVERHEAT_PROCEDURE_DATA } from './seed/overheatProcedureData.js';
 
 dotenv.config();
 
@@ -188,93 +189,7 @@ async function ensureSeedData() {
 
   await MaintenanceProcedure.findOneAndUpdate(
     { procedureCode: 'PROC-MTR-OVERHEAT-01' },
-    {
-      procedureCode: 'PROC-MTR-OVERHEAT-01',
-      machineId: 'MACHINE-001',
-      faultType: 'OVERHEATING',
-      title: 'Electric Induction Motor Overheating Diagnosis & Cooling Recovery',
-      estimatedMinutes: 45,
-      requiredTools: [
-        'Lockout/Tagout (LOTO) Padlock Kit',
-        'CAT IV Digital Multimeter',
-        '10mm & 13mm Insulated Socket Set',
-        'IR Thermometer',
-        'Compressed Dry Air & Soft Bristle Brush'
-      ],
-      steps: [
-        {
-          stepNumber: 1,
-          title: 'Power Isolation & Lockout/Tagout (LOTO) Verification',
-          instructions:
-            'Open the main 415V isolator breaker, apply personal LOTO padlock, open Terminal Box cover, and verify 0V phase-to-phase and phase-to-ground using a calibrated multimeter.',
-          safetyPrecautions:
-            'MANDATORY: Do not touch motor frame or terminal lugs until zero-energy state is verified.',
-          isSafetyCritical: true,
-          associatedComponentKey: 'TerminalBox',
-          animationTrigger: 'OPEN_TERMINAL_BOX'
-        },
-        {
-          stepNumber: 2,
-          title: 'Cooling Fan & Cowl Airflow Inspection',
-          instructions:
-            'Inspect the rear fan cowl intake grille and Cooling Fan blades for dust accumulation, cracked blades, or hub slippage on the shaft.',
-          safetyPrecautions: 'Ensure shaft is completely stationary before removing fan cowl bolts.',
-          isSafetyCritical: false,
-          associatedComponentKey: 'CoolingFan',
-          animationTrigger: 'HIGHLIGHT_COOLING_FAN'
-        },
-        {
-          stepNumber: 3,
-          title: 'Cooling Fan Cowl & Impeller Removal',
-          instructions:
-            'Unfasten the 4 M6 cowl bolts, slide the cowl backward along the shaft axis, release the retaining circlip, and extract the Cooling Fan impeller.',
-          safetyPrecautions: 'Use a bearing/fan puller; do not strike the shaft radially with a steel hammer.',
-          isSafetyCritical: false,
-          associatedComponentKey: 'CoolingFan',
-          animationTrigger: 'REMOVE_COOLING_FAN'
-        },
-        {
-          stepNumber: 4,
-          title: 'Internal Stator, Rotor & Bearing Inspection',
-          instructions:
-            'Enable X-Ray / Exploded view to inspect Stator winding insulation discoloration, Rotor air-gap uniformity, and DE/NDE Bearing grease condition.',
-          safetyPrecautions: 'Wear safety goggles when inspecting internal air channels.',
-          isSafetyCritical: false,
-          associatedComponentKey: 'Stator',
-          animationTrigger: 'EXPLODE_INTERNAL_CORE'
-        },
-        {
-          stepNumber: 5,
-          title: 'Cleaning Cooling Fins or Replacing Damaged Fan',
-          instructions:
-            'Clear blocked Motor Casing cooling ribs with low-pressure dry air (< 2 bar). Install replacement Cooling Fan impeller if blades are cracked or deformed.',
-          safetyPrecautions: 'Wear N95 dust mask and eye protection during compressed air cleaning.',
-          isSafetyCritical: false,
-          associatedComponentKey: 'MotorCasing',
-          animationTrigger: 'CLEAN_AND_REPLACE_FAN'
-        },
-        {
-          stepNumber: 6,
-          title: 'Reassembly & Fastener Torque Verification',
-          instructions:
-            'Seat the Cooling Fan onto the shaft keyway, secure the circlip, reinstall the fan cowl, and torque Terminal Box cover bolts to 8 Nm.',
-          safetyPrecautions: 'Rotate shaft manually by hand to verify zero mechanical rubbing.',
-          isSafetyCritical: false,
-          associatedComponentKey: 'Shaft',
-          animationTrigger: 'REASSEMBLE_MOTOR'
-        },
-        {
-          stepNumber: 7,
-          title: 'Final Inspection & Controlled Test Run',
-          instructions:
-            'Remove LOTO lock, energize motor under no-load for 5 minutes, and confirm casing temperature stabilizes below 65°C and vibration remains under 2.8 mm/s.',
-          safetyPrecautions: 'Stand clear of rotating shaft coupling during initial energization.',
-          isSafetyCritical: true,
-          associatedComponentKey: 'Bearings',
-          animationTrigger: 'RUN_NOMINAL_TEST'
-        }
-      ]
-    },
+    OVERHEAT_PROCEDURE_DATA,
     { upsert: true, new: true }
   );
 

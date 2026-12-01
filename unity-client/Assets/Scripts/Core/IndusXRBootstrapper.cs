@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Text;
 using UnityEngine;
 using UnityEngine.Networking;
@@ -11,8 +12,8 @@ namespace IndusXR.Core
 {
     /// <summary>
     /// Entry-point controller that parses deep-link URI arguments (indusxr://launch?token=...&api=...),
-    /// fetches the dynamic machine & procedure configuration from the Node.js backend,
-    /// and synchronizes step progress back to MongoDB.
+    /// or automatically polls the backend for the latest web-portal launch session in Editor Play mode,
+    /// fetches the dynamic machine & procedure configuration, and synchronizes step progress back to MongoDB.
     /// </summary>
     public class IndusXRBootstrapper : MonoBehaviour
     {
@@ -23,10 +24,13 @@ namespace IndusXR.Core
         [Header("Scene Controllers")]
         public MotorDigitalTwinController motorController;
         public MaintenanceHUDController hudController;
+        public LiveTelemetrySync telemetrySync;
 
         private string _activeToken;
         private BootstrapResponse _sessionData;
         private int _currentStepIndex = 0;
+        private bool _isCompleted = false;
+        private readonly HashSet<int> _completedStepNumbers = new HashSet<int>();
 
         private void Start()
         {
@@ -43,7 +47,37 @@ namespace IndusXR.Core
             }
             else
             {
-                Debug.LogWarning("[IndusXR] No launch token supplied. Paste a launchToken from React into fallbackLaunchToken.");
+                StartCoroutine(PollLatestSessionAndConnect());
+            }
+        }
+
+        private IEnumerator PollLatestSessionAndConnect()
+        {
+            if (hudController != null)
+            {
+                hudController.SetConnectionStatus("WAITING FOR WEB PORTAL LAUNCH...");
+            }
+
+            while (string.IsNullOrEmpty(_activeToken))
+            {
+                using (UnityWebRequest req = UnityWebRequest.Get($"{apiBaseUrl}/unity/latest-session"))
+                {
+                    yield return req.SendWebRequest();
+
+                    if (req.result == UnityWebRequest.Result.Success)
+                    {
+                        LatestSessionResponse latest = JsonConvert.DeserializeObject<LatestSessionResponse>(req.downloadHandler.text);
+                        if (latest != null && !string.IsNullOrEmpty(latest.launchToken))
+                        {
+                            _activeToken = latest.launchToken;
+                            Debug.Log($"[IndusXR] Auto-connected to web portal session {latest.sessionId} ({latest.machineId}).");
+                            StartCoroutine(FetchBootstrapConfig());
+                            yield break;
+                        }
+                    }
+                }
+
+                yield return new WaitForSeconds(2.0f);
             }
         }
 
@@ -69,6 +103,11 @@ namespace IndusXR.Core
 
         private IEnumerator FetchBootstrapConfig()
         {
+            if (hudController != null)
+            {
+                hudController.SetConnectionStatus("CONNECTING TO BACKEND...");
+            }
+
             using UnityWebRequest req = UnityWebRequest.Get($"{apiBaseUrl}/unity/bootstrap");
             req.SetRequestHeader("Authorization", $"Bearer {_activeToken}");
 
@@ -77,15 +116,29 @@ namespace IndusXR.Core
             if (req.result != UnityWebRequest.Result.Success)
             {
                 Debug.LogError($"[IndusXR] Bootstrap failed: {req.error}");
+                if (hudController != null)
+                {
+                    hudController.SetConnectionStatus($"ERROR: {req.error}");
+                }
                 yield break;
             }
 
             _sessionData = JsonConvert.DeserializeObject<BootstrapResponse>(req.downloadHandler.text);
             Debug.Log($"[IndusXR] Hydrated {_sessionData.machine.machineId} in {_sessionData.mode} mode.");
 
+            if (hudController != null)
+            {
+                hudController.SetConnectionStatus($"CONNECTED  |  {_sessionData.machine.machineId} ({_sessionData.machine.name})  |  TECH: {_sessionData.technicianName}");
+            }
+
             if (motorController != null)
             {
                 motorController.InitializeComponents(_sessionData.machine.components);
+            }
+
+            if (telemetrySync != null)
+            {
+                telemetrySync.StartSync(apiBaseUrl, _sessionData.machine.machineId);
             }
 
             ApplyStep(0);
@@ -108,12 +161,39 @@ namespace IndusXR.Core
             if (hudController != null)
             {
                 hudController.RenderStep(step, index + 1, _sessionData.procedure.steps.Count);
+                hudController.RenderStepRoadmap(_sessionData.procedure.steps, index, _completedStepNumbers);
+            }
+        }
+
+        /// <summary>
+        /// Parameterless wrapper for Unity UI Button onClick events.
+        /// </summary>
+        public void CompleteCurrentStepVerified()
+        {
+            CompleteCurrentStep(true);
+        }
+
+        public void PreviousStep()
+        {
+            if (_sessionData?.procedure?.steps == null) return;
+            if (_currentStepIndex > 0)
+            {
+                ApplyStep(_currentStepIndex - 1);
+            }
+        }
+
+        public void NextStep()
+        {
+            if (_sessionData?.procedure?.steps == null) return;
+            if (_currentStepIndex < _sessionData.procedure.steps.Count - 1)
+            {
+                ApplyStep(_currentStepIndex + 1);
             }
         }
 
         public void CompleteCurrentStep(bool safetyVerified)
         {
-            if (_sessionData == null) return;
+            if (_sessionData == null || _isCompleted) return;
             StepDto step = _sessionData.procedure.steps[_currentStepIndex];
 
             if (step.isSafetyCritical && !safetyVerified)
@@ -143,9 +223,28 @@ namespace IndusXR.Core
 
             yield return req.SendWebRequest();
 
-            if (req.result == UnityWebRequest.Result.Success && _currentStepIndex < _sessionData.procedure.steps.Count - 1)
+            if (req.result == UnityWebRequest.Result.Success)
             {
-                ApplyStep(_currentStepIndex + 1);
+                _completedStepNumbers.Add(stepNumber);
+                Debug.Log($"[IndusXR] Step {stepNumber} synced to MongoDB.");
+                if (_currentStepIndex < _sessionData.procedure.steps.Count - 1)
+                {
+                    ApplyStep(_currentStepIndex + 1);
+                }
+                else
+                {
+                    _isCompleted = true;
+                    if (motorController != null) motorController.HighlightComponent("");
+                    if (hudController != null)
+                    {
+                        hudController.RenderStepRoadmap(_sessionData.procedure.steps, -1, _completedStepNumbers);
+                        hudController.RenderCompleted(_sessionData.procedure.title);
+                    }
+                }
+            }
+            else
+            {
+                Debug.LogError($"[IndusXR] Failed to sync step {stepNumber}: {req.error}");
             }
         }
     }
