@@ -58,7 +58,10 @@ namespace IndusXR.DigitalTwin
             _xrayEnabled = enabled;
             foreach (MotorComponentNode node in componentNodes)
             {
-                if (node.componentKey == "MotorCasing")
+                if (node.componentKey == "MotorCasing" ||
+                    node.componentKey == "VoluteCasing" ||
+                    node.componentKey == "AirendHousing" ||
+                    node.componentKey == "GearboxHousing")
                 {
                     node.SetXRayAlpha(_xrayEnabled ? 0.22f : 1.0f);
                 }

@@ -20,7 +20,7 @@ namespace IndusXR.Editor
         public static void BuildSampleSceneBatch()
         {
             BuildSampleScene();
-            Debug.Log("[IndusXR] SampleScene built successfully.");
+            Debug.Log("[IndusXR] SampleScene built successfully with all 4 machine prefabs.");
         }
 
         [MenuItem("IndusXR/Build SampleScene")]
@@ -32,6 +32,7 @@ namespace IndusXR.Editor
             Directory.CreateDirectory("Assets/Scenes");
             Directory.CreateDirectory("Assets/Materials");
             Directory.CreateDirectory("Assets/Textures");
+            Directory.CreateDirectory("Assets/Prefabs");
 
             Camera mainCam = Camera.main;
             if (mainCam != null)
@@ -40,63 +41,27 @@ namespace IndusXR.Editor
                 mainCam.backgroundColor = new Color(0.055f, 0.086f, 0.129f, 1f);
             }
 
-            // Create 3D Electric Induction Motor Root
-            GameObject motorRoot = new GameObject("ElectricInductionMotor");
-            motorRoot.transform.position = new Vector3(-0.35f, -0.15f, 0f);
-            MotorDigitalTwinController motorController = motorRoot.AddComponent<MotorDigitalTwinController>();
+            GameObject twinsParent = new GameObject("DigitalTwinsRoot");
+            twinsParent.transform.position = new Vector3(-0.35f, -0.15f, 0f);
 
             if (mainCam != null)
             {
                 OrbitCameraRig orbit = mainCam.gameObject.GetComponent<OrbitCameraRig>();
                 if (orbit == null) orbit = mainCam.gameObject.AddComponent<OrbitCameraRig>();
-                orbit.target = motorRoot.transform;
+                orbit.target = twinsParent.transform;
                 orbit.distance = 3.9f;
             }
 
-            // Build the 7 Motor Components with unique colors & procedural industrial textures
-            MotorComponentNode casing = CreateMotorPart(
-                "MotorCasing", motorRoot.transform, PrimitiveType.Cylinder,
-                new Vector3(0f, 0f, 0f), new Vector3(1.15f, 0.75f, 1.15f), Quaternion.Euler(0f, 0f, 90f),
-                new Color(0.22f, 0.44f, 0.70f), new Vector3(0f, 0.9f, 0f), 0.45f, 0.52f);
+            // Build all 4 Machine Twins & Save as Prefabs
+            MotorDigitalTwinController motorCtrl = BuildMotorTwin(twinsParent.transform);
+            MotorDigitalTwinController pumpCtrl = BuildPumpTwin(twinsParent.transform);
+            MotorDigitalTwinController compCtrl = BuildCompressorTwin(twinsParent.transform);
+            MotorDigitalTwinController gbxCtrl = BuildGearboxTwin(twinsParent.transform);
 
-            MotorComponentNode stator = CreateMotorPart(
-                "Stator", motorRoot.transform, PrimitiveType.Cylinder,
-                new Vector3(0f, 0f, 0f), new Vector3(0.92f, 0.62f, 0.92f), Quaternion.Euler(0f, 0f, 90f),
-                new Color(0.92f, 0.48f, 0.15f), Vector3.zero, 0.75f, 0.65f);
-
-            MotorComponentNode rotor = CreateMotorPart(
-                "Rotor", motorRoot.transform, PrimitiveType.Cylinder,
-                new Vector3(0f, 0f, 0f), new Vector3(0.62f, 0.58f, 0.62f), Quaternion.Euler(0f, 0f, 90f),
-                new Color(0.20f, 0.76f, 0.58f), new Vector3(1.15f, 0f, 0f), 0.70f, 0.62f);
-
-            MotorComponentNode shaft = CreateMotorPart(
-                "Shaft", motorRoot.transform, PrimitiveType.Cylinder,
-                new Vector3(0.25f, 0f, 0f), new Vector3(0.18f, 1.15f, 0.18f), Quaternion.Euler(0f, 0f, 90f),
-                new Color(0.90f, 0.93f, 0.98f), new Vector3(2.0f, 0f, 0f), 0.90f, 0.82f);
-
-            MotorComponentNode bearings = CreateMotorPart(
-                "Bearings", motorRoot.transform, PrimitiveType.Cylinder,
-                new Vector3(0.78f, 0f, 0f), new Vector3(0.42f, 0.10f, 0.42f), Quaternion.Euler(0f, 0f, 90f),
-                new Color(0.95f, 0.78f, 0.22f), new Vector3(1.55f, 0f, 0f), 0.85f, 0.78f);
-
-            MotorComponentNode coolingFan = CreateMotorPart(
-                "CoolingFan", motorRoot.transform, PrimitiveType.Cylinder,
-                new Vector3(-0.85f, 0f, 0f), new Vector3(0.88f, 0.12f, 0.88f), Quaternion.Euler(0f, 0f, 90f),
-                new Color(0.22f, 0.78f, 0.96f), new Vector3(-1.25f, 0f, 0f), 0.35f, 0.60f);
-
-            MotorComponentNode terminalBox = CreateMotorPart(
-                "TerminalBox", motorRoot.transform, PrimitiveType.Cube,
-                new Vector3(0.05f, 0.72f, 0f), new Vector3(0.42f, 0.28f, 0.42f), Quaternion.identity,
-                new Color(0.58f, 0.36f, 0.90f), new Vector3(0f, 1.35f, 0f), 0.30f, 0.48f);
-
-            motorController.componentNodes.AddRange(new[]
-            {
-                casing, stator, rotor, shaft, bearings, coolingFan, terminalBox
-            });
-            motorController.rotatingParts.AddRange(new[]
-            {
-                rotor.transform, shaft.transform, coolingFan.transform
-            });
+            // Default active in Scene: MACHINE-001 (others auto-activate on launch from React)
+            pumpCtrl.gameObject.SetActive(false);
+            compCtrl.gameObject.SetActive(false);
+            gbxCtrl.gameObject.SetActive(false);
 
             // Create IndusXR Manager
             GameObject managerGo = new GameObject("IndusXRManager");
@@ -104,14 +69,21 @@ namespace IndusXR.Editor
             LiveTelemetrySync telemetrySync = managerGo.AddComponent<LiveTelemetrySync>();
             MaintenanceHUDController hudController = managerGo.AddComponent<MaintenanceHUDController>();
 
-            bootstrapper.motorController = motorController;
+            bootstrapper.motorController = motorCtrl;
             bootstrapper.hudController = hudController;
             bootstrapper.telemetrySync = telemetrySync;
+            bootstrapper.machineTwins.AddRange(new[]
+            {
+                new IndusXRBootstrapper.MachineTwinEntry { machineId = "MACHINE-001", controller = motorCtrl },
+                new IndusXRBootstrapper.MachineTwinEntry { machineId = "MACHINE-002", controller = pumpCtrl },
+                new IndusXRBootstrapper.MachineTwinEntry { machineId = "MACHINE-003", controller = compCtrl },
+                new IndusXRBootstrapper.MachineTwinEntry { machineId = "MACHINE-004", controller = gbxCtrl }
+            });
 
-            telemetrySync.motorController = motorController;
+            telemetrySync.motorController = motorCtrl;
             telemetrySync.hudController = hudController;
 
-            CreateHUD(hudController, motorController, bootstrapper);
+            CreateHUD(hudController, bootstrapper);
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             EditorBuildSettings.scenes = new[]
@@ -122,17 +94,146 @@ namespace IndusXR.Editor
             AssetDatabase.Refresh();
         }
 
-        private static MotorComponentNode CreateMotorPart(
-            string key,
-            Transform parent,
-            PrimitiveType primitive,
-            Vector3 localPos,
-            Vector3 localScale,
-            Quaternion localRot,
-            Color color,
-            Vector3 explodedOffset,
-            float metallic,
-            float smoothness)
+        private static MotorDigitalTwinController BuildMotorTwin(Transform parent)
+        {
+            GameObject root = new GameObject("ElectricInductionMotor");
+            root.transform.SetParent(parent, false);
+            MotorDigitalTwinController ctrl = root.AddComponent<MotorDigitalTwinController>();
+
+            MotorComponentNode casing = CreatePart("MotorCasing", root.transform, PrimitiveType.Cylinder,
+                Vector3.zero, new Vector3(1.15f, 0.75f, 1.15f), Quaternion.Euler(0, 0, 90),
+                new Color(0.22f, 0.44f, 0.70f), new Vector3(0, 0.9f, 0), 0.45f, 0.52f);
+            MotorComponentNode stator = CreatePart("Stator", root.transform, PrimitiveType.Cylinder,
+                Vector3.zero, new Vector3(0.92f, 0.62f, 0.92f), Quaternion.Euler(0, 0, 90),
+                new Color(0.92f, 0.48f, 0.15f), Vector3.zero, 0.75f, 0.65f);
+            MotorComponentNode rotor = CreatePart("Rotor", root.transform, PrimitiveType.Cylinder,
+                Vector3.zero, new Vector3(0.62f, 0.58f, 0.62f), Quaternion.Euler(0, 0, 90),
+                new Color(0.20f, 0.76f, 0.58f), new Vector3(1.15f, 0, 0), 0.70f, 0.62f);
+            MotorComponentNode shaft = CreatePart("Shaft", root.transform, PrimitiveType.Cylinder,
+                new Vector3(0.25f, 0, 0), new Vector3(0.18f, 1.15f, 0.18f), Quaternion.Euler(0, 0, 90),
+                new Color(0.90f, 0.93f, 0.98f), new Vector3(2.0f, 0, 0), 0.90f, 0.82f);
+            MotorComponentNode bearings = CreatePart("Bearings", root.transform, PrimitiveType.Cylinder,
+                new Vector3(0.78f, 0, 0), new Vector3(0.42f, 0.10f, 0.42f), Quaternion.Euler(0, 0, 90),
+                new Color(0.95f, 0.78f, 0.22f), new Vector3(1.55f, 0, 0), 0.85f, 0.78f);
+            MotorComponentNode fan = CreatePart("CoolingFan", root.transform, PrimitiveType.Cylinder,
+                new Vector3(-0.85f, 0, 0), new Vector3(0.88f, 0.12f, 0.88f), Quaternion.Euler(0, 0, 90),
+                new Color(0.22f, 0.78f, 0.96f), new Vector3(-1.25f, 0, 0), 0.35f, 0.60f);
+            MotorComponentNode tbox = CreatePart("TerminalBox", root.transform, PrimitiveType.Cube,
+                new Vector3(0.05f, 0.72f, 0), new Vector3(0.42f, 0.28f, 0.42f), Quaternion.identity,
+                new Color(0.58f, 0.36f, 0.90f), new Vector3(0, 1.35f, 0), 0.30f, 0.48f);
+
+            ctrl.componentNodes.AddRange(new[] { casing, stator, rotor, shaft, bearings, fan, tbox });
+            ctrl.rotatingParts.AddRange(new[] { rotor.transform, shaft.transform, fan.transform });
+            PrefabUtility.SaveAsPrefabAsset(root, "Assets/Prefabs/ElectricInductionMotor.prefab");
+            return ctrl;
+        }
+
+        private static MotorDigitalTwinController BuildPumpTwin(Transform parent)
+        {
+            GameObject root = new GameObject("CentrifugalProcessPump");
+            root.transform.SetParent(parent, false);
+            MotorDigitalTwinController ctrl = root.AddComponent<MotorDigitalTwinController>();
+
+            MotorComponentNode volute = CreatePart("VoluteCasing", root.transform, PrimitiveType.Cylinder,
+                new Vector3(-0.55f, 0, 0), new Vector3(1.3f, 0.28f, 1.3f), Quaternion.Euler(0, 0, 90),
+                new Color(0.18f, 0.44f, 0.85f), new Vector3(-0.35f, 0.65f, 0), 0.45f, 0.55f);
+            MotorComponentNode impeller = CreatePart("Impeller", root.transform, PrimitiveType.Cylinder,
+                new Vector3(-0.55f, 0, 0), new Vector3(0.85f, 0.16f, 0.85f), Quaternion.Euler(0, 0, 90),
+                new Color(0.95f, 0.46f, 0.12f), new Vector3(-0.6f, 0, 0), 0.70f, 0.65f);
+            MotorComponentNode seal = CreatePart("MechanicalSeal", root.transform, PrimitiveType.Cylinder,
+                new Vector3(-0.12f, 0, 0), new Vector3(0.42f, 0.14f, 0.42f), Quaternion.Euler(0, 0, 90),
+                new Color(0.58f, 0.36f, 0.90f), new Vector3(-0.15f, 0.5f, 0), 0.40f, 0.55f);
+            MotorComponentNode shaft = CreatePart("PumpShaft", root.transform, PrimitiveType.Cylinder,
+                new Vector3(0.15f, 0, 0), new Vector3(0.18f, 1.1f, 0.18f), Quaternion.Euler(0, 0, 90),
+                new Color(0.90f, 0.93f, 0.98f), new Vector3(0.4f, 0, 0), 0.90f, 0.82f);
+            MotorComponentNode bearing = CreatePart("BearingHousing", root.transform, PrimitiveType.Cube,
+                new Vector3(0.45f, -0.05f, 0), new Vector3(0.75f, 0.62f, 0.58f), Quaternion.identity,
+                new Color(0.16f, 0.72f, 0.52f), new Vector3(0.45f, -0.45f, 0), 0.45f, 0.50f);
+            MotorComponentNode suction = CreatePart("SuctionFlange", root.transform, PrimitiveType.Cylinder,
+                new Vector3(-1.10f, 0, 0), new Vector3(0.45f, 0.25f, 0.45f), Quaternion.Euler(0, 0, 90),
+                new Color(0.15f, 0.75f, 0.92f), new Vector3(-0.85f, 0, 0), 0.40f, 0.50f);
+            MotorComponentNode guard = CreatePart("CouplingGuard", root.transform, PrimitiveType.Cylinder,
+                new Vector3(1.05f, 0, 0), new Vector3(0.58f, 0.24f, 0.58f), Quaternion.Euler(0, 0, 90),
+                new Color(0.95f, 0.78f, 0.18f), new Vector3(0.85f, 0.55f, 0), 0.35f, 0.60f);
+
+            ctrl.componentNodes.AddRange(new[] { volute, impeller, seal, shaft, bearing, suction, guard });
+            ctrl.rotatingParts.AddRange(new[] { impeller.transform, shaft.transform });
+            PrefabUtility.SaveAsPrefabAsset(root, "Assets/Prefabs/CentrifugalProcessPump.prefab");
+            return ctrl;
+        }
+
+        private static MotorDigitalTwinController BuildCompressorTwin(Transform parent)
+        {
+            GameObject root = new GameObject("RotaryScrewCompressor");
+            root.transform.SetParent(parent, false);
+            MotorDigitalTwinController ctrl = root.AddComponent<MotorDigitalTwinController>();
+
+            MotorComponentNode airend = CreatePart("AirendHousing", root.transform, PrimitiveType.Cube,
+                new Vector3(-0.35f, 0.05f, 0), new Vector3(0.95f, 0.65f, 0.72f), Quaternion.identity,
+                new Color(0.20f, 0.44f, 0.78f), new Vector3(0, 0.65f, 0), 0.45f, 0.52f);
+            MotorComponentNode rotors = CreatePart("ScrewRotors", root.transform, PrimitiveType.Cylinder,
+                new Vector3(-0.35f, 0.05f, 0), new Vector3(0.35f, 0.40f, 0.35f), Quaternion.Euler(0, 0, 90),
+                new Color(0.95f, 0.78f, 0.20f), Vector3.zero, 0.80f, 0.72f);
+            MotorComponentNode sepTank = CreatePart("OilSeparatorTank", root.transform, PrimitiveType.Cylinder,
+                new Vector3(0.68f, 0.15f, -0.45f), new Vector3(0.68f, 0.58f, 0.68f), Quaternion.identity,
+                new Color(0.92f, 0.46f, 0.14f), new Vector3(0.55f, 0.45f, -0.35f), 0.50f, 0.55f);
+            MotorComponentNode filter = CreatePart("IntakeFilter", root.transform, PrimitiveType.Cylinder,
+                new Vector3(-0.55f, 0.65f, 0), new Vector3(0.44f, 0.28f, 0.44f), Quaternion.identity,
+                new Color(0.18f, 0.76f, 0.94f), new Vector3(-0.35f, 0.8f, 0), 0.30f, 0.50f);
+            MotorComponentNode cooler = CreatePart("Aftercooler", root.transform, PrimitiveType.Cube,
+                new Vector3(0.1f, 0.75f, -0.55f), new Vector3(0.95f, 0.45f, 0.25f), Quaternion.identity,
+                new Color(0.88f, 0.92f, 0.96f), new Vector3(0, 0.8f, -0.45f), 0.75f, 0.70f);
+            MotorComponentNode drive = CreatePart("DriveMotor", root.transform, PrimitiveType.Cylinder,
+                new Vector3(0.68f, 0, 0.32f), new Vector3(0.72f, 0.44f, 0.72f), Quaternion.Euler(0, 0, 90),
+                new Color(0.18f, 0.72f, 0.52f), new Vector3(0.65f, 0, 0.45f), 0.50f, 0.55f);
+            MotorComponentNode plc = CreatePart("ControlPanel", root.transform, PrimitiveType.Cube,
+                new Vector3(-1.12f, 0.15f, 0.35f), new Vector3(0.42f, 0.75f, 0.38f), Quaternion.identity,
+                new Color(0.58f, 0.36f, 0.90f), new Vector3(-0.65f, 0, 0.45f), 0.35f, 0.50f);
+
+            ctrl.componentNodes.AddRange(new[] { airend, rotors, sepTank, filter, cooler, drive, plc });
+            ctrl.rotatingParts.AddRange(new[] { rotors.transform });
+            PrefabUtility.SaveAsPrefabAsset(root, "Assets/Prefabs/RotaryScrewCompressor.prefab");
+            return ctrl;
+        }
+
+        private static MotorDigitalTwinController BuildGearboxTwin(Transform parent)
+        {
+            GameObject root = new GameObject("HelicalGearboxAssembly");
+            root.transform.SetParent(parent, false);
+            MotorDigitalTwinController ctrl = root.AddComponent<MotorDigitalTwinController>();
+
+            MotorComponentNode housing = CreatePart("GearboxHousing", root.transform, PrimitiveType.Cube,
+                Vector3.zero, new Vector3(1.45f, 1.05f, 0.95f), Quaternion.identity,
+                new Color(0.20f, 0.44f, 0.72f), new Vector3(0, 0.85f, 0), 0.45f, 0.50f);
+            MotorComponentNode pinion = CreatePart("InputPinion", root.transform, PrimitiveType.Cylinder,
+                new Vector3(-0.55f, 0.15f, 0), new Vector3(0.45f, 0.35f, 0.45f), Quaternion.Euler(0, 0, 90),
+                new Color(0.95f, 0.48f, 0.15f), new Vector3(-0.85f, 0.25f, 0), 0.80f, 0.75f);
+            MotorComponentNode bullGear = CreatePart("HelicalBullGear", root.transform, PrimitiveType.Cylinder,
+                new Vector3(0.15f, -0.05f, 0), new Vector3(0.88f, 0.22f, 0.88f), Quaternion.Euler(0, 0, 90),
+                new Color(0.95f, 0.78f, 0.20f), Vector3.zero, 0.82f, 0.78f);
+            MotorComponentNode outShaft = CreatePart("OutputShaft", root.transform, PrimitiveType.Cylinder,
+                new Vector3(0.45f, -0.05f, 0), new Vector3(0.22f, 0.95f, 0.22f), Quaternion.Euler(0, 0, 90),
+                new Color(0.90f, 0.93f, 0.98f), new Vector3(1.1f, 0, 0), 0.90f, 0.82f);
+            MotorComponentNode bearings = CreatePart("TaperedBearings", root.transform, PrimitiveType.Cylinder,
+                new Vector3(0.68f, -0.05f, 0), new Vector3(0.44f, 0.10f, 0.44f), Quaternion.Euler(0, 0, 90),
+                new Color(0.18f, 0.74f, 0.55f), new Vector3(0.85f, -0.35f, 0), 0.85f, 0.78f);
+            MotorComponentNode breather = CreatePart("OilSumpBreather", root.transform, PrimitiveType.Cylinder,
+                new Vector3(-0.25f, 0.68f, 0), new Vector3(0.22f, 0.18f, 0.22f), Quaternion.identity,
+                new Color(0.18f, 0.78f, 0.95f), new Vector3(0, 1.15f, 0), 0.35f, 0.60f);
+            MotorComponentNode seals = CreatePart("OilSeals", root.transform, PrimitiveType.Cylinder,
+                new Vector3(-0.78f, 0.15f, 0), new Vector3(0.32f, 0.08f, 0.32f), Quaternion.Euler(0, 0, 90),
+                new Color(0.58f, 0.36f, 0.90f), new Vector3(-1.15f, 0, 0), 0.30f, 0.45f);
+
+            ctrl.componentNodes.AddRange(new[] { housing, pinion, bullGear, outShaft, bearings, breather, seals });
+            ctrl.rotatingParts.AddRange(new[] { pinion.transform, bullGear.transform, outShaft.transform });
+            PrefabUtility.SaveAsPrefabAsset(root, "Assets/Prefabs/HelicalGearboxAssembly.prefab");
+            return ctrl;
+        }
+
+        private static MotorComponentNode CreatePart(
+            string key, Transform parent, PrimitiveType primitive,
+            Vector3 localPos, Vector3 localScale, Quaternion localRot,
+            Color color, Vector3 explodedOffset, float metallic, float smoothness)
         {
             GameObject go = GameObject.CreatePrimitive(primitive);
             go.name = key;
@@ -177,44 +278,13 @@ namespace IndusXR.Editor
             {
                 for (int x = 0; x < size; x++)
                 {
-                    float v = 0.88f;
-
-                    switch (key)
-                    {
-                        case "MotorCasing":
-                            // Ribbed cooling fins along X
-                            v = (x % 16 < 6) ? 0.62f : 0.95f;
-                            break;
-                        case "Stator":
-                            // Copper coil windings
-                            v = ((x + y) % 10 < 5) ? 0.72f : 1.0f;
-                            break;
-                        case "Rotor":
-                            // Squirrel-cage lamination bars
-                            v = (x % 12 < 3) ? 0.55f : 0.92f;
-                            if (y % 8 == 0) v *= 0.88f;
-                            break;
-                        case "Shaft":
-                            // Brushed machined steel
-                            v = 0.85f + 0.15f * Mathf.Sin(y * 0.6f);
-                            break;
-                        case "Bearings":
-                            // Precision bearing raceway dots
-                            int cx = (x % 32) - 16;
-                            int cy = (y % 32) - 16;
-                            v = (cx * cx + cy * cy < 64) ? 0.60f : 0.96f;
-                            break;
-                        case "CoolingFan":
-                            // Radial blade louvers
-                            v = ((x * 2 + y) % 16 < 7) ? 0.60f : 0.98f;
-                            break;
-                        case "TerminalBox":
-                            // Electrical enclosure panel border + hazard stripe
-                            bool border = x < 8 || x > size - 8 || y < 8 || y > size - 8;
-                            bool stripe = y > size - 22 && ((x + y) % 16 < 8);
-                            v = stripe ? 0.55f : (border ? 0.70f : 0.95f);
-                            break;
-                    }
+                    float v = (x % 16 < 4 || y % 16 < 4) ? 0.80f : 0.96f;
+                    if (key.Contains("Casing") || key.Contains("Housing") || key.Contains("Aftercooler"))
+                        v = (x % 16 < 6) ? 0.65f : 0.96f;
+                    else if (key.Contains("Stator") || key.Contains("Impeller") || key.Contains("Gear"))
+                        v = ((x + y) % 10 < 5) ? 0.74f : 1.0f;
+                    else if (key.Contains("Shaft"))
+                        v = 0.86f + 0.14f * Mathf.Sin(y * 0.6f);
 
                     pixels[y * size + x] = new Color(v, v, v, 1f);
                 }
@@ -229,10 +299,7 @@ namespace IndusXR.Editor
             return AssetDatabase.LoadAssetAtPath<Texture2D>(texPath);
         }
 
-        private static void CreateHUD(
-            MaintenanceHUDController hud,
-            MotorDigitalTwinController motorController,
-            IndusXRBootstrapper bootstrapper)
+        private static void CreateHUD(MaintenanceHUDController hud, IndusXRBootstrapper bootstrapper)
         {
             GameObject canvasGo = new GameObject("HUDCanvas");
             Canvas canvas = canvasGo.AddComponent<Canvas>();
@@ -249,14 +316,13 @@ namespace IndusXR.Editor
                 esGo.AddComponent<StandaloneInputModule>();
             }
 
-            // 1. Top Telemetry & Connection Bar
             RectTransform topPanel = CreatePanel("TopTelemetryPanel", canvasGo.transform,
                 new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f),
                 new Vector2(0f, -16f), new Vector2(-32f, 92f), new Color(0.05f, 0.08f, 0.13f, 0.88f));
 
             hud.connectionStatusText = CreateUIText("ConnectionStatusText", topPanel,
                 new Vector2(20f, -10f), new Vector2(1150f, 30f), 19, FontStyle.Bold, new Color(0.22f, 0.74f, 0.97f),
-                "INDUSXR DIGITAL TWIN  |  READY");
+                "INDUSXR DIGITAL TWIN  |  READY (4 MACHINES LOADED)");
 
             hud.telemetryText = CreateUIText("TelemetryText", topPanel,
                 new Vector2(20f, -46f), new Vector2(1150f, 34f), 20, FontStyle.Normal, Color.white,
@@ -267,7 +333,6 @@ namespace IndusXR.Editor
                 "NORMAL");
             hud.alertBannerText.alignment = TextAnchor.MiddleRight;
 
-            // 2. Left Step Roadmap Sidebar (All 7 Steps Highlighted)
             RectTransform roadmapPanel = CreatePanel("StepRoadmapPanel", canvasGo.transform,
                 new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
                 new Vector2(16f, -120f), new Vector2(410f, 570f), new Color(0.05f, 0.08f, 0.13f, 0.86f));
@@ -280,7 +345,6 @@ namespace IndusXR.Editor
                 new Vector2(16f, -46f), new Vector2(378f, 512f), 15, FontStyle.Normal, new Color(0.85f, 0.90f, 0.95f),
                 "Waiting for procedure steps...");
 
-            // 3. Bottom Detailed Step + DOs / DON'Ts Panel
             RectTransform stepPanel = CreatePanel("StepGuidePanel", canvasGo.transform,
                 new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f),
                 new Vector2(16f, 16f), new Vector2(1320f, 355f), new Color(0.05f, 0.08f, 0.13f, 0.90f));
@@ -295,7 +359,7 @@ namespace IndusXR.Editor
 
             hud.instructionsText = CreateUIText("InstructionsText", stepPanel,
                 new Vector2(18f, -80f), new Vector2(730f, 215f), 16, FontStyle.Normal, new Color(0.88f, 0.92f, 0.96f),
-                "Click 'Launch Unity Digital Twin' in the React web portal (http://localhost:5173) to load detailed steps, checklist, and DOs/DON'Ts.");
+                "Click 'Launch Unity Digital Twin' on any machine (MACHINE-001..004) in the React portal (http://localhost:5173) to hydrate it here.");
 
             hud.dosText = CreateUIText("DosText", stepPanel,
                 new Vector2(768f, -80f), new Vector2(530f, 104f), 15, FontStyle.Normal, new Color(0.86f, 0.99f, 0.90f),
@@ -309,7 +373,6 @@ namespace IndusXR.Editor
                 new Vector2(18f, -306f), new Vector2(1280f, 40f), 16, FontStyle.Bold, new Color(1f, 0.55f, 0.25f),
                 "");
 
-            // 4. Bottom-Right Control Buttons (Step Navigation + 3D Tools + Complete)
             RectTransform controlsPanel = CreatePanel("ControlsPanel", canvasGo.transform,
                 new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f),
                 new Vector2(-16f, 16f), new Vector2(552f, 152f), new Color(0.05f, 0.08f, 0.13f, 0.90f));
@@ -324,11 +387,11 @@ namespace IndusXR.Editor
 
             Button xrayBtn = CreateButton("ToggleXRayButton", controlsPanel, "Toggle X-Ray",
                 new Vector2(12f, 14f), new Vector2(168f, 56f), new Color(0.18f, 0.38f, 0.62f));
-            UnityEventTools.AddPersistentListener(xrayBtn.onClick, motorController.ToggleXRayMode);
+            UnityEventTools.AddPersistentListener(xrayBtn.onClick, bootstrapper.ToggleActiveXRay);
 
             Button explodeBtn = CreateButton("ExplodeViewButton", controlsPanel, "Explode View",
                 new Vector2(192f, 14f), new Vector2(168f, 56f), new Color(0.25f, 0.45f, 0.52f));
-            UnityEventTools.AddPersistentListener(explodeBtn.onClick, motorController.ToggleExplodedView);
+            UnityEventTools.AddPersistentListener(explodeBtn.onClick, bootstrapper.ToggleActiveExplodedView);
 
             Button completeBtn = CreateButton("CompleteStepButton", controlsPanel, "Complete Step",
                 new Vector2(372f, 14f), new Vector2(168f, 56f), new Color(0.15f, 0.60f, 0.35f));

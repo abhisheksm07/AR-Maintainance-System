@@ -128,6 +128,7 @@ export default function MachineDetailsPage() {
           </div>
 
           <InductionMotor3DViewer
+            machineId={machine.machineId}
             highlightedComponent={selectedCompKey}
             xray={xray}
             exploded={exploded}
@@ -135,7 +136,10 @@ export default function MachineDetailsPage() {
           />
 
           <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.85rem', flexWrap: 'wrap' }}>
-            <button className="btn btn-primary" onClick={() => handleLaunchUnity('AR')}>
+            <Link to={`/ar/${machine.machineId}`} className="btn btn-primary">
+              <Smartphone size={14} /> Open Mobile WebAR
+            </Link>
+            <button className="btn btn-secondary" onClick={() => handleLaunchUnity('AR')}>
               <Smartphone size={14} /> Launch Unity Mobile AR
             </button>
             <button className="btn btn-secondary" onClick={() => handleLaunchUnity('VR')}>
@@ -167,12 +171,12 @@ export default function MachineDetailsPage() {
             </div>
 
             {selectedComp ? (
-              <div style={{ background: '#090e1a', padding: '0.85rem', borderRadius: '0.5rem', fontSize: '0.84rem' }}>
-                <div style={{ fontWeight: 700, color: '#38bdf8' }}>{selectedComp.name}</div>
-                <div className="mono" style={{ fontSize: '0.75rem', color: '#94a3b8', margin: '0.25rem 0' }}>
+              <div style={{ background: 'var(--bg-muted)', border: '1px solid var(--border-subtle)', padding: '0.85rem', borderRadius: '6px', fontSize: '0.84rem' }}>
+                <div style={{ fontWeight: 700, color: 'var(--accent-blue)' }}>{selectedComp.name}</div>
+                <div className="mono" style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', margin: '0.25rem 0' }}>
                   Part #: {selectedComp.partNumber} | Material: {selectedComp.material}
                 </div>
-                <p style={{ marginBottom: '0.35rem' }}>{selectedComp.description}</p>
+                <p style={{ marginBottom: '0.35rem', color: 'var(--text-primary)' }}>{selectedComp.description}</p>
                 <span className="badge badge-info">{selectedComp.normalOperatingRange}</span>
               </div>
             ) : (

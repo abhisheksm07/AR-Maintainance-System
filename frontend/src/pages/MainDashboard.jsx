@@ -67,17 +67,18 @@ export default function MainDashboard() {
                 justifyContent: 'space-between',
                 alignItems: 'center',
                 padding: '0.75rem',
-                background: '#090e1a',
-                borderRadius: '0.5rem',
+                background: 'var(--bg-muted)',
+                border: '1px solid var(--border-subtle)',
+                borderRadius: '6px',
                 marginBottom: '0.6rem'
               }}
             >
               <div>
-                <span className="mono" style={{ color: '#38bdf8', fontSize: '0.78rem', fontWeight: 700 }}>
+                <span className="mono" style={{ color: 'var(--accent-blue)', fontSize: '0.78rem', fontWeight: 700 }}>
                   {m.machineId}
                 </span>
-                <div style={{ fontWeight: 600, fontSize: '0.92rem' }}>{m.name}</div>
-                <div style={{ fontSize: '0.78rem', color: '#94a3b8' }}>{m.location}</div>
+                <div style={{ fontWeight: 600, fontSize: '0.92rem', color: 'var(--text-primary)' }}>{m.name}</div>
+                <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>{m.location}</div>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                 <span className={`badge ${m.status === 'OPERATIONAL' ? 'badge-ok' : 'badge-crit'}`}>
@@ -106,7 +107,7 @@ export default function MainDashboard() {
                   display: 'flex',
                   justifyContent: 'space-between',
                   padding: '0.65rem 0',
-                  borderBottom: '1px solid #1e293b',
+                  borderBottom: '1px solid var(--border-subtle)',
                   fontSize: '0.84rem'
                 }}
               >

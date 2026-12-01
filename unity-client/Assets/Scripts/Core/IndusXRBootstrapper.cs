@@ -23,8 +23,16 @@ namespace IndusXR.Core
 
         [Header("Scene Controllers")]
         public MotorDigitalTwinController motorController;
+        public List<MachineTwinEntry> machineTwins = new List<MachineTwinEntry>();
         public MaintenanceHUDController hudController;
         public LiveTelemetrySync telemetrySync;
+
+        [Serializable]
+        public class MachineTwinEntry
+        {
+            public string machineId;
+            public MotorDigitalTwinController controller;
+        }
 
         private string _activeToken;
         private BootstrapResponse _sessionData;
@@ -126,6 +134,8 @@ namespace IndusXR.Core
             _sessionData = JsonConvert.DeserializeObject<BootstrapResponse>(req.downloadHandler.text);
             Debug.Log($"[IndusXR] Hydrated {_sessionData.machine.machineId} in {_sessionData.mode} mode.");
 
+            ActivateMachineTwin(_sessionData.machine.machineId);
+
             if (hudController != null)
             {
                 hudController.SetConnectionStatus($"CONNECTED  |  {_sessionData.machine.machineId} ({_sessionData.machine.name})  |  TECH: {_sessionData.technicianName}");
@@ -142,6 +152,36 @@ namespace IndusXR.Core
             }
 
             ApplyStep(0);
+        }
+
+        private void ActivateMachineTwin(string machineId)
+        {
+            if (machineTwins == null || machineTwins.Count == 0) return;
+
+            MotorDigitalTwinController matched = null;
+            foreach (MachineTwinEntry entry in machineTwins)
+            {
+                if (entry?.controller == null) continue;
+                bool isMatch = string.Equals(entry.machineId, machineId, StringComparison.OrdinalIgnoreCase);
+                entry.controller.gameObject.SetActive(isMatch);
+                if (isMatch) matched = entry.controller;
+            }
+
+            if (matched != null)
+            {
+                motorController = matched;
+                if (telemetrySync != null) telemetrySync.motorController = matched;
+            }
+        }
+
+        public void ToggleActiveXRay()
+        {
+            if (motorController != null) motorController.ToggleXRayMode();
+        }
+
+        public void ToggleActiveExplodedView()
+        {
+            if (motorController != null) motorController.ToggleExplodedView();
         }
 
         public void ApplyStep(int index)

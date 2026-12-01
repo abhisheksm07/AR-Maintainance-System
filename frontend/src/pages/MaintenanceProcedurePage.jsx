@@ -102,7 +102,8 @@ export default function MaintenanceProcedurePage() {
       <div
         style={{
           height: '8px',
-          background: '#1e293b',
+          background: 'var(--bg-elevated)',
+          border: '1px solid var(--border-subtle)',
           borderRadius: '999px',
           overflow: 'hidden',
           marginBottom: '1rem'
@@ -112,7 +113,7 @@ export default function MaintenanceProcedurePage() {
           style={{
             width: `${progressPct}%`,
             height: '100%',
-            background: session.status === 'COMPLETED' ? '#22c55e' : 'linear-gradient(90deg, #38bdf8, #22c55e)',
+            background: session.status === 'COMPLETED' ? '#15803d' : '#0f4c81',
             transition: 'width 0.3s ease'
           }}
         />
@@ -127,23 +128,23 @@ export default function MaintenanceProcedurePage() {
             padding: '0.75rem 1rem',
             display: 'flex',
             alignItems: 'center',
-            gap: '0.6rem',
+            gap: '0.5rem',
             flexWrap: 'wrap'
           }}
         >
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontWeight: 700, fontSize: '0.82rem', color: '#38bdf8' }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontWeight: 700, fontSize: '0.8rem', color: 'var(--accent-blue)' }}>
             <Wrench size={14} /> Required Tools:
           </span>
           {procedure.requiredTools.map((tool, i) => (
             <span
               key={i}
               style={{
-                fontSize: '0.76rem',
-                background: '#0f172a',
-                border: '1px solid #334155',
+                fontSize: '0.75rem',
+                background: 'var(--bg-muted)',
+                border: '1px solid var(--border-subtle)',
                 padding: '0.2rem 0.55rem',
-                borderRadius: '0.35rem',
-                color: '#cbd5e1'
+                borderRadius: '4px',
+                color: 'var(--text-primary)'
               }}
             >
               {tool}
@@ -171,37 +172,37 @@ export default function MaintenanceProcedurePage() {
               onClick={() => handleSelectStep(idx)}
               style={{
                 textAlign: 'left',
-                padding: '0.6rem 0.7rem',
-                borderRadius: '0.5rem',
+                padding: '0.65rem 0.75rem',
+                borderRadius: '6px',
                 cursor: 'pointer',
                 background: isActive
-                  ? 'rgba(56, 189, 248, 0.16)'
+                  ? '#eff6ff'
                   : done
-                  ? 'rgba(34, 197, 94, 0.12)'
-                  : '#0f172a',
+                  ? '#ecfdf5'
+                  : 'var(--bg-surface)',
                 border: isActive
-                  ? '2px solid #38bdf8'
+                  ? '2px solid #0f4c81'
                   : done
-                  ? '1px solid rgba(34, 197, 94, 0.5)'
-                  : '1px solid #1e293b',
-                color: '#e2e8f0',
-                transition: 'all 0.15s ease'
+                  ? '1px solid #86efac'
+                  : '1px solid var(--border-subtle)',
+                color: 'var(--text-primary)',
+                transition: 'all 0.14s ease'
               }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.25rem' }}>
-                <span style={{ fontSize: '0.72rem', fontWeight: 800, color: isActive ? '#38bdf8' : done ? '#4ade80' : '#94a3b8' }}>
+                <span style={{ fontSize: '0.7rem', fontWeight: 800, color: isActive ? '#0f4c81' : done ? '#15803d' : 'var(--text-muted)' }}>
                   STEP {step.stepNumber}
                 </span>
                 {done ? (
-                  <CheckCircle2 size={14} color="#4ade80" />
+                  <CheckCircle2 size={14} color="#15803d" />
                 ) : step.isSafetyCritical ? (
-                  <ShieldAlert size={14} color="#f87171" />
+                  <ShieldAlert size={14} color="#dc2626" />
                 ) : null}
               </div>
               <div style={{ fontSize: '0.76rem', fontWeight: isActive ? 700 : 500, lineHeight: 1.25 }}>
                 {step.title}
               </div>
-              <div style={{ fontSize: '0.68rem', color: '#94a3b8', marginTop: '0.25rem' }}>
+              <div className="mono" style={{ fontSize: '0.68rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
                 {step.associatedComponentKey}
               </div>
             </button>
@@ -221,36 +222,36 @@ export default function MaintenanceProcedurePage() {
             <span className="badge badge-warn">Target Part: {currentStep.associatedComponentKey}</span>
           </div>
 
-          <h2 style={{ fontSize: '1.2rem', marginBottom: '0.5rem', color: '#f8fafc' }}>{currentStep.title}</h2>
-          <p style={{ color: '#cbd5e1', marginBottom: '0.9rem', lineHeight: 1.5 }}>{currentStep.instructions}</p>
+          <h2 style={{ fontSize: '1.15rem', marginBottom: '0.5rem', color: 'var(--text-primary)' }}>{currentStep.title}</h2>
+          <p style={{ color: 'var(--text-secondary)', marginBottom: '0.9rem', lineHeight: 1.5 }}>{currentStep.instructions}</p>
 
           {/* Expected Measurement & PPE */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.6rem', marginBottom: '0.9rem' }}>
             {currentStep.expectedMeasurement && (
-              <div style={{ background: '#090e1a', border: '1px solid #1e293b', borderRadius: '0.45rem', padding: '0.6rem 0.75rem' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.72rem', fontWeight: 700, color: '#38bdf8', marginBottom: '0.2rem' }}>
+              <div style={{ background: 'var(--bg-muted)', border: '1px solid var(--border-subtle)', borderRadius: '6px', padding: '0.6rem 0.75rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.7rem', fontWeight: 700, color: 'var(--accent-blue)', marginBottom: '0.2rem' }}>
                   <Gauge size={13} /> PASS CRITERIA / SPEC
                 </div>
-                <div style={{ fontSize: '0.82rem', fontWeight: 600, color: '#e2e8f0' }}>{currentStep.expectedMeasurement}</div>
+                <div className="mono" style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)' }}>{currentStep.expectedMeasurement}</div>
               </div>
             )}
             {currentStep.requiredPpe?.length > 0 && (
-              <div style={{ background: '#090e1a', border: '1px solid #1e293b', borderRadius: '0.45rem', padding: '0.6rem 0.75rem' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.72rem', fontWeight: 700, color: '#fbbf24', marginBottom: '0.2rem' }}>
+              <div style={{ background: 'var(--bg-muted)', border: '1px solid var(--border-subtle)', borderRadius: '6px', padding: '0.6rem 0.75rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.7rem', fontWeight: 700, color: '#b45309', marginBottom: '0.2rem' }}>
                   <HardHat size={13} /> STEP PPE REQUIRED
                 </div>
-                <div style={{ fontSize: '0.8rem', color: '#cbd5e1' }}>{currentStep.requiredPpe.join(' • ')}</div>
+                <div style={{ fontSize: '0.8rem', color: 'var(--text-primary)' }}>{currentStep.requiredPpe.join(' • ')}</div>
               </div>
             )}
           </div>
 
           {/* Detailed Sub-Steps Checklist */}
           {currentStep.detailedSteps?.length > 0 && (
-            <div style={{ background: '#090e1a', border: '1px solid #1e293b', borderRadius: '0.5rem', padding: '0.85rem', marginBottom: '0.9rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', fontWeight: 700, color: '#38bdf8', marginBottom: '0.5rem' }}>
+            <div style={{ background: 'var(--bg-muted)', border: '1px solid var(--border-subtle)', borderRadius: '6px', padding: '0.85rem', marginBottom: '0.9rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.78rem', fontWeight: 700, color: 'var(--accent-blue)', marginBottom: '0.5rem' }}>
                 <ListChecks size={15} /> DETAILED EXECUTION CHECKLIST
               </div>
-              <ol style={{ margin: 0, paddingLeft: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.4rem', fontSize: '0.84rem', color: '#cbd5e1' }}>
+              <ol style={{ margin: 0, paddingLeft: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.4rem', fontSize: '0.84rem', color: 'var(--text-primary)' }}>
                 {currentStep.detailedSteps.map((item, i) => (
                   <li key={i} style={{ lineHeight: 1.4 }}>{item}</li>
                 ))}
@@ -261,22 +262,22 @@ export default function MaintenanceProcedurePage() {
           {/* DO's and DON'Ts */}
           {(currentStep.dos?.length > 0 || currentStep.donts?.length > 0) && (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.65rem', marginBottom: '0.9rem' }}>
-              <div style={{ background: 'rgba(34, 197, 94, 0.08)', border: '1px solid rgba(34, 197, 94, 0.35)', borderRadius: '0.5rem', padding: '0.75rem' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontWeight: 700, fontSize: '0.8rem', color: '#4ade80', marginBottom: '0.4rem' }}>
+              <div style={{ background: '#ecfdf5', border: '1px solid #a7f3d0', borderRadius: '6px', padding: '0.75rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontWeight: 700, fontSize: '0.78rem', color: '#15803d', marginBottom: '0.4rem' }}>
                   <CheckCircle2 size={15} /> DOs (Best Practices)
                 </div>
-                <ul style={{ margin: 0, paddingLeft: '1.1rem', display: 'flex', flexDirection: 'column', gap: '0.35rem', fontSize: '0.8rem', color: '#dcfce7' }}>
+                <ul style={{ margin: 0, paddingLeft: '1.1rem', display: 'flex', flexDirection: 'column', gap: '0.35rem', fontSize: '0.8rem', color: '#14532d' }}>
                   {(currentStep.dos || []).map((d, i) => (
                     <li key={i} style={{ lineHeight: 1.35 }}>{d}</li>
                   ))}
                 </ul>
               </div>
 
-              <div style={{ background: 'rgba(239, 68, 68, 0.08)', border: '1px solid rgba(239, 68, 68, 0.35)', borderRadius: '0.5rem', padding: '0.75rem' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontWeight: 700, fontSize: '0.8rem', color: '#f87171', marginBottom: '0.4rem' }}>
+              <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '6px', padding: '0.75rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontWeight: 700, fontSize: '0.78rem', color: '#b91c1c', marginBottom: '0.4rem' }}>
                   <XCircle size={15} /> DON&apos;Ts (Prohibited)
                 </div>
-                <ul style={{ margin: 0, paddingLeft: '1.1rem', display: 'flex', flexDirection: 'column', gap: '0.35rem', fontSize: '0.8rem', color: '#fee2e2' }}>
+                <ul style={{ margin: 0, paddingLeft: '1.1rem', display: 'flex', flexDirection: 'column', gap: '0.35rem', fontSize: '0.8rem', color: '#7f1d1d' }}>
                   {(currentStep.donts || []).map((d, i) => (
                     <li key={i} style={{ lineHeight: 1.35 }}>{d}</li>
                   ))}
@@ -288,18 +289,18 @@ export default function MaintenanceProcedurePage() {
           {/* Safety Gate */}
           <div
             style={{
-              background: currentStep.isSafetyCritical ? 'rgba(239, 68, 68, 0.14)' : '#090e1a',
-              border: `1px solid ${currentStep.isSafetyCritical ? 'rgba(239, 68, 68, 0.45)' : '#334155'}`,
+              background: currentStep.isSafetyCritical ? '#fef2f2' : '#eff6ff',
+              border: `1px solid ${currentStep.isSafetyCritical ? '#fecaca' : '#bfdbfe'}`,
               padding: '0.85rem',
-              borderRadius: '0.5rem',
+              borderRadius: '6px',
               marginBottom: '1rem'
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontWeight: 700, color: currentStep.isSafetyCritical ? '#fca5a5' : '#38bdf8', marginBottom: '0.35rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontWeight: 700, color: currentStep.isSafetyCritical ? '#b91c1c' : '#0f4c81', marginBottom: '0.35rem' }}>
               <ShieldAlert size={16} />
               {currentStep.isSafetyCritical ? 'SAFETY-CRITICAL GATE' : 'Safety Precaution'}
             </div>
-            <p style={{ fontSize: '0.84rem' }}>{currentStep.safetyPrecautions}</p>
+            <p style={{ fontSize: '0.84rem', color: 'var(--text-primary)' }}>{currentStep.safetyPrecautions}</p>
 
             {currentStep.isSafetyCritical && !isStepCompleted && (
               <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.75rem', fontSize: '0.84rem', fontWeight: 600, cursor: 'pointer' }}>
@@ -351,8 +352,9 @@ export default function MaintenanceProcedurePage() {
             Synchronized 3D Kinematic Guidance ({currentStep.animationTrigger})
           </h2>
           <InductionMotor3DViewer
+            machineId={machine?.machineId || procedure.machineId}
             highlightedComponent={currentStep.associatedComponentKey}
-            xray={currentStep.associatedComponentKey === 'Stator' || currentStep.associatedComponentKey === 'Rotor'}
+            xray={['Stator', 'Rotor', 'Impeller', 'ScrewRotors'].includes(currentStep.associatedComponentKey)}
             exploded={currentStep.animationTrigger === 'EXPLODE_INTERNAL_CORE'}
             animationTrigger={currentStep.animationTrigger}
           />
