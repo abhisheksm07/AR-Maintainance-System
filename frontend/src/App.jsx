@@ -11,24 +11,28 @@ import FaultMonitoringPage from './pages/FaultMonitoringPage.jsx';
 import MaintenanceProcedurePage from './pages/MaintenanceProcedurePage.jsx';
 import MaintenanceHistoryPage from './pages/MaintenanceHistoryPage.jsx';
 import AdminDashboardPage from './pages/AdminDashboardPage.jsx';
+import MobileARPage from './pages/MobileARPage.jsx';
 
 export default function App() {
   return (
-    <div>
+    <div className="app-shell">
       <Navbar />
-      <Routes>
-        <Route path="/" element={<Navigate to="/dashboard" replace />} />
-        <Route path="/login" element={<LoginRegisterPage />} />
-        <Route path="/dashboard" element={<MainDashboard />} />
-        <Route path="/machines" element={<MachineLibrary />} />
-        <Route path="/machines/register" element={<MachineRegistrationPage />} />
-        <Route path="/machines/:machineId" element={<MachineDetailsPage />} />
-        <Route path="/scan" element={<QRScannerPage />} />
-        <Route path="/monitoring/:machineId" element={<FaultMonitoringPage />} />
-        <Route path="/procedures/:procedureCode" element={<MaintenanceProcedurePage />} />
-        <Route path="/history" element={<MaintenanceHistoryPage />} />
-        <Route path="/admin" element={<AdminDashboardPage />} />
-      </Routes>
+      <div className="main-workspace">
+        <Routes>
+          <Route path="/" element={<Navigate to="/dashboard" replace />} />
+          <Route path="/login" element={<LoginRegisterPage />} />
+          <Route path="/dashboard" element={<MainDashboard />} />
+          <Route path="/machines" element={<MachineLibrary />} />
+          <Route path="/machines/register" element={<MachineRegistrationPage />} />
+          <Route path="/machines/:machineId" element={<MachineDetailsPage />} />
+          <Route path="/scan" element={<QRScannerPage />} />
+          <Route path="/monitoring/:machineId" element={<FaultMonitoringPage />} />
+          <Route path="/procedures/:procedureCode" element={<MaintenanceProcedurePage />} />
+          <Route path="/history" element={<MaintenanceHistoryPage />} />
+          <Route path="/admin" element={<AdminDashboardPage />} />
+          <Route path="/ar/:machineId" element={<MobileARPage />} />
+        </Routes>
+      </div>
     </div>
   );
 }

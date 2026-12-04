@@ -1,5 +1,9 @@
 fileFormatVersion: 2
+<<<<<<< HEAD:unity-client/AR Maintainance System/Assets/Scripts/Core.meta
 guid: 1d960b7e94f48e44fa80a73ec9d27b8f
+=======
+guid: f923e51c9f1905231bd4ce0cb4279792
+>>>>>>> bf05cf0720e11fca678cfa0371420c7cceaa9c57:unity-client/Assets/Scripts/Core.meta
 folderAsset: yes
 DefaultImporter:
   externalObjects: {}

@@ -25,6 +25,35 @@ export async function evaluateAndRecordTelemetry(machine, rawMetrics, io) {
   let operatingStatus = 'NORMAL';
   const detectedFaults = [];
 
+  const faultMap =
+    machine.machineId === 'MACHINE-002'
+      ? {
+          overheatComp: 'VoluteCasing',
+          vibComp: 'BearingHousing',
+          torqueComp: 'PumpShaft',
+          proc: 'PROC-PMP-CAVITATION-01'
+        }
+      : machine.machineId === 'MACHINE-003'
+      ? {
+          overheatComp: 'AirendHousing',
+          vibComp: 'ScrewRotors',
+          torqueComp: 'DriveMotor',
+          proc: 'PROC-CMP-OVERPRESSURE-01'
+        }
+      : machine.machineId === 'MACHINE-004'
+      ? {
+          overheatComp: 'OilSumpBreather',
+          vibComp: 'TaperedBearings',
+          torqueComp: 'HelicalBullGear',
+          proc: 'PROC-GBX-WEAR-01'
+        }
+      : {
+          overheatComp: 'CoolingFan',
+          vibComp: 'Bearings',
+          torqueComp: 'Shaft',
+          proc: 'PROC-MTR-OVERHEAT-01'
+        };
+
   if (rawMetrics.temperatureC > thresholds.temperatureMaxC) {
     operatingStatus = 'CRITICAL';
     detectedFaults.push({
@@ -33,8 +62,8 @@ export async function evaluateAndRecordTelemetry(machine, rawMetrics, io) {
       parameterName: 'Temperature (°C)',
       observedValue: rawMetrics.temperatureC,
       thresholdValue: thresholds.temperatureMaxC,
-      affectedComponentKey: 'CoolingFan',
-      recommendedProcedureCode: 'PROC-MTR-OVERHEAT-01'
+      affectedComponentKey: faultMap.overheatComp,
+      recommendedProcedureCode: faultMap.proc
     });
   }
 
@@ -46,8 +75,8 @@ export async function evaluateAndRecordTelemetry(machine, rawMetrics, io) {
       parameterName: 'Vibration (mm/s)',
       observedValue: rawMetrics.vibrationMmS,
       thresholdValue: thresholds.vibrationMaxMmS,
-      affectedComponentKey: 'Bearings',
-      recommendedProcedureCode: 'PROC-MTR-OVERHEAT-01'
+      affectedComponentKey: faultMap.vibComp,
+      recommendedProcedureCode: faultMap.proc
     });
   }
 
@@ -59,8 +88,8 @@ export async function evaluateAndRecordTelemetry(machine, rawMetrics, io) {
       parameterName: 'Torque (Nm)',
       observedValue: rawMetrics.torqueNm,
       thresholdValue: thresholds.torqueMaxNm,
-      affectedComponentKey: 'Shaft',
-      recommendedProcedureCode: 'PROC-MTR-OVERHEAT-01'
+      affectedComponentKey: faultMap.torqueComp,
+      recommendedProcedureCode: faultMap.proc
     });
   }
 

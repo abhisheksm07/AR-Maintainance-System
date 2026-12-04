@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.EventSystems;
 
 namespace IndusXR.DigitalTwin
 {
@@ -19,7 +20,8 @@ namespace IndusXR.DigitalTwin
         {
             if (target == null) return;
 
-            if (Input.GetMouseButton(0))
+            bool pointerOverUI = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
+            if (!pointerOverUI && Input.GetMouseButton(0))
             {
                 _yaw += Input.GetAxis("Mouse X") * orbitSpeed * Time.deltaTime;
                 _pitch -= Input.GetAxis("Mouse Y") * orbitSpeed * Time.deltaTime;

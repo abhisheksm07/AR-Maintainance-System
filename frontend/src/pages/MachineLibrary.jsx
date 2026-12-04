@@ -80,28 +80,28 @@ export default function MachineLibrary() {
                 </span>
               </div>
 
-              <div style={{ fontSize: '0.82rem', color: '#cbd5e1', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                <MapPin size={14} color="#38bdf8" /> {m.location}
+              <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                <MapPin size={14} color="#0f4c81" /> {m.location}
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem', background: '#090e1a', padding: '0.7rem', borderRadius: '0.5rem', fontSize: '0.8rem' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem', background: 'var(--bg-muted)', border: '1px solid var(--border-subtle)', padding: '0.7rem', borderRadius: '6px', fontSize: '0.8rem' }}>
                 <div>
-                  <span style={{ color: '#94a3b8', display: 'block', fontSize: '0.72rem' }}>Power / Voltage</span>
+                  <span style={{ color: 'var(--text-secondary)', display: 'block', fontSize: '0.72rem' }}>Power / Voltage</span>
                   <strong>{m.specifications?.ratedPowerKw} kW / {m.specifications?.voltageV} V</strong>
                 </div>
                 <div>
-                  <span style={{ color: '#94a3b8', display: 'block', fontSize: '0.72rem' }}>Rated Speed</span>
+                  <span style={{ color: 'var(--text-secondary)', display: 'block', fontSize: '0.72rem' }}>Rated Speed</span>
                   <strong>{m.specifications?.ratedRpm} RPM</strong>
                 </div>
               </div>
 
               <div>
-                <div style={{ fontSize: '0.78rem', color: '#94a3b8', marginBottom: '0.35rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                  <Layers size={13} color="#38bdf8" /> {m.components?.length || 0} Sub-Components
+                <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginBottom: '0.35rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                  <Layers size={13} color="#0f4c81" /> {m.components?.length || 0} Sub-Components
                 </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
                   {m.components?.map((c) => (
-                    <span key={c.componentKey} style={{ fontSize: '0.72rem', background: '#1e293b', padding: '0.18rem 0.45rem', borderRadius: '0.3rem' }}>
+                    <span key={c.componentKey} style={{ fontSize: '0.72rem', background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)', color: 'var(--text-primary)', padding: '0.18rem 0.45rem', borderRadius: '4px' }}>
                       {c.componentKey}
                     </span>
                   ))}

@@ -41,6 +41,8 @@ namespace IndusXR.Core
     {
         public string procedureCode;
         public string title;
+        public int estimatedMinutes;
+        public List<string> requiredTools;
         public List<StepDto> steps;
     }
 
@@ -50,6 +52,11 @@ namespace IndusXR.Core
         public int stepNumber;
         public string title;
         public string instructions;
+        public List<string> detailedSteps;
+        public List<string> dos;
+        public List<string> donts;
+        public List<string> requiredPpe;
+        public string expectedMeasurement;
         public string safetyPrecautions;
         public bool isSafetyCritical;
         public string associatedComponentKey;

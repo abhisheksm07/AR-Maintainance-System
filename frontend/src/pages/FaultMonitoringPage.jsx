@@ -96,19 +96,19 @@ export default function FaultMonitoringPage() {
         </div>
 
         <div className="card">
-          <span style={{ fontSize: '0.78rem', color: '#94a3b8' }}>Bearing Vibration</span>
-          <div style={{ fontSize: '1.85rem', fontWeight: 700, color: latest.vibrationMmS > 4.5 ? '#ef4444' : '#38bdf8' }}>
+          <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>Bearing Vibration</span>
+          <div style={{ fontSize: '1.85rem', fontWeight: 700, color: latest.vibrationMmS > 4.5 ? '#dc2626' : '#0f4c81' }}>
             {latest.vibrationMmS} mm/s
           </div>
-          <span style={{ fontSize: '0.74rem', color: '#94a3b8' }}>Max Threshold: 4.5 mm/s</span>
+          <span style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>Max Threshold: 4.5 mm/s</span>
         </div>
 
         <div className="card">
-          <span style={{ fontSize: '0.78rem', color: '#94a3b8' }}>Shaft Torque</span>
-          <div style={{ fontSize: '1.85rem', fontWeight: 700, color: latest.torqueNm > 65 ? '#f59e0b' : '#f8fafc' }}>
+          <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>Shaft Torque</span>
+          <div style={{ fontSize: '1.85rem', fontWeight: 700, color: latest.torqueNm > 65 ? '#d97706' : 'var(--text-primary)' }}>
             {latest.torqueNm} Nm
           </div>
-          <span style={{ fontSize: '0.74rem', color: '#94a3b8' }}>Max Threshold: 65.0 Nm</span>
+          <span style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>Max Threshold: 65.0 Nm</span>
         </div>
       </div>
 

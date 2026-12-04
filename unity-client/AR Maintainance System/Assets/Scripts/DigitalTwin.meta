@@ -1,5 +1,9 @@
 fileFormatVersion: 2
+<<<<<<< HEAD:unity-client/AR Maintainance System/Assets/Scripts/DigitalTwin.meta
 guid: 2217d18b7c92ed042857fff99680136c
+=======
+guid: 898a4d1a57fde5d7cb9098151cc9a193
+>>>>>>> bf05cf0720e11fca678cfa0371420c7cceaa9c57:unity-client/Assets/Scripts/DigitalTwin.meta
 folderAsset: yes
 DefaultImporter:
   externalObjects: {}

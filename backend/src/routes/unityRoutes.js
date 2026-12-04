@@ -8,6 +8,19 @@ import { requireAuth, verifyUnityLaunchToken } from '../middleware/authMiddlewar
 
 const router = express.Router();
 
+// Stores the most recently issued Unity launch session in memory for seamless Editor Play-mode handoff
+let latestLaunchSession = null;
+
+// GET /api/unity/latest-session - Returns the latest launch token issued by the web portal
+router.get('/latest-session', (req, res) => {
+  if (!latestLaunchSession) {
+    return res.status(404).json({
+      message: 'No active Unity launch session yet. Click Launch Unity Digital Twin in the web portal.'
+    });
+  }
+  res.json(latestLaunchSession);
+});
+
 // POST /api/unity/launch-token - Issue short-lived 15-minute launch token for Unity XR client
 router.post('/launch-token', requireAuth, async (req, res) => {
   try {
@@ -46,6 +59,16 @@ router.post('/launch-token', requireAuth, async (req, res) => {
     const deepLinkUri = `indusxr://launch?token=${launchToken}&api=${encodeURIComponent(
       `http://localhost:${process.env.PORT || 5000}/api`
     )}`;
+
+    latestLaunchSession = {
+      launchToken,
+      deepLinkUri,
+      sessionId: session._id,
+      machineId: upperId,
+      procedureCode: procedureCode || 'PROC-MTR-OVERHEAT-01',
+      mode: selectedMode,
+      issuedAt: new Date().toISOString()
+    };
 
     res.json({
       launchToken,

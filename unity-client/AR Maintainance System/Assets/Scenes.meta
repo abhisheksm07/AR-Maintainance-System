@@ -1,5 +1,9 @@
 fileFormatVersion: 2
+<<<<<<< HEAD:unity-client/AR Maintainance System/Assets/Scenes.meta
 guid: 9c53962885c2c4f449125a979d6ad240
+=======
+guid: 80a8c646d1593c992b46938d36f6c390
+>>>>>>> bf05cf0720e11fca678cfa0371420c7cceaa9c57:unity-client/Assets/Scenes.meta
 folderAsset: yes
 DefaultImporter:
   externalObjects: {}
