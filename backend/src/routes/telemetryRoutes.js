@@ -85,5 +85,22 @@ router.patch('/faults/:faultId/resolve', async (req, res) => {
     res.status(500).json({ message: 'Failed to resolve fault', error: error.message });
   }
 });
+// GET /api/telemetry/:machineId/live - Latest sensor packet + active unacknowledged faults for Unity Digital Twin
+router.get('/:machineId/live', async (req, res) => {
+  try {
+    const { machineId } = req.params;
+    const [latestReading, activeFaults] = await Promise.all([
+      SensorReading.findOne({ machineId }).sort({ timestamp: -1 }).lean(),
+      FaultRecord.find({ machineId, resolved: false }).sort({ detectedAt: -1 }).limit(3).lean()
+    ]);
 
+    res.json({
+      machineId,
+      reading: latestReading || null,
+      activeFaults
+    });
+  } catch (err) {
+    res.status(500).json({ message: 'Failed to fetch live telemetry', error: err.message });
+  }
+});
 export default router;

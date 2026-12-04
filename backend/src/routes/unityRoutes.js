@@ -127,5 +127,42 @@ router.post('/progress', verifyUnityLaunchToken, async (req, res) => {
     res.status(500).json({ message: 'Failed to sync Unity progress', error: error.message });
   }
 });
+// GET /api/unity/latest-dev-session - Allows Unity Editor to auto-connect without manual token copy-paste
+router.get('/latest-dev-session', async (req, res) => {
+  try {
+    const latest = await MaintenanceHistory.findOne({ status: 'IN_PROGRESS' })
+      .sort({ createdAt: -1 })
+      .lean();
+    const machineId = latest?.machineId || 'MACHINE-001';
+    const procedureCode = latest?.procedureCode || 'PROC-MTR-OVERHEAT-01';
+    const mode = (latest?.executionMode || 'UNITY_DIGITAL_TWIN').replace('UNITY_', '');
 
+    const session = latest || await MaintenanceHistory.create({
+      machineId,
+      procedureCode,
+      technicianName: 'Senior Field Technician',
+      technicianBadgeId: 'TECH-104',
+      executionMode: `UNITY_${mode}`,
+      status: 'IN_PROGRESS',
+      completedSteps: []
+    });
+
+    const launchToken = jwt.sign(
+      {
+        machineId,
+        procedureCode,
+        mode,
+        sessionId: session._id.toString(),
+        technicianName: session.technicianName,
+        badgeId: session.technicianBadgeId
+      },
+      process.env.UNITY_LAUNCH_SECRET || 'indusxr_unity_bridge_secret_2026',
+      { expiresIn: '1h' }
+    );
+
+    res.json({ launchToken });
+  } catch (err) {
+    res.status(500).json({ message: 'Failed to fetch dev session', error: err.message });
+  }
+});
 export default router;
