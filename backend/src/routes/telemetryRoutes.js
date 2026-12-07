@@ -90,6 +90,7 @@ router.patch('/:machineId/faults/resolve-component', async (req, res) => {
     const {
       componentKey,
       resolutionNotes,
+      completedSteps,
       technicianName = 'Senior Field Technician',
       technicianBadgeId = 'TECH-104',
       executionMode = 'UNITY_DIGITAL_TWIN'
@@ -125,6 +126,18 @@ router.patch('/:machineId/faults/resolve-component', async (req, res) => {
         activeFaults.find((f) => f.recommendedProcedureCode)?.recommendedProcedureCode ||
         `FAULT-FIX-${componentKey.toUpperCase()}`;
 
+      const stepsArr = Array.isArray(completedSteps) && completedSteps.length > 0 ? completedSteps : [
+        { stepNumber: 1, label: 'Isolate & LOTO', stateChange: 'Power isolated', completedAt: new Date(), safetyVerified: true },
+        { stepNumber: 2, label: 'Repair Component', stateChange: 'Component serviced', completedAt: new Date(), safetyVerified: true },
+        { stepNumber: 3, label: 'Verify & Save Audit', stateChange: 'Verification complete', completedAt: new Date(), safetyVerified: true }
+      ];
+
+      const stateChangeTimeline = stepsArr
+        .map((s) => `Step ${s.stepNumber} (${s.label || 'Step'}): ${s.stateChange || 'Completed'}`)
+        .join(' | ');
+
+      const finalNotes = `${resolutionNotes || 'Resolved component fault'} | Component: ${componentKey} | Cleared: ${faultSummary} | Steps: ${stateChangeTimeline}`;
+
       auditRecord = await MaintenanceHistory.create({
         machineId,
         procedureCode,
@@ -132,8 +145,14 @@ router.patch('/:machineId/faults/resolve-component', async (req, res) => {
         technicianBadgeId,
         executionMode,
         status: 'COMPLETED',
-        completedSteps: [{ stepNumber: 1, completedAt: new Date(), safetyVerified: true }],
-        notes: `${resolutionNotes || 'Resolved component fault'} | Component: ${componentKey} | Cleared: ${faultSummary}`,
+        completedSteps: stepsArr.map(s => ({
+          stepNumber: s.stepNumber || 1,
+          label: s.label || '',
+          stateChange: s.stateChange || '',
+          completedAt: s.completedAt ? new Date(s.completedAt) : new Date(),
+          safetyVerified: s.safetyVerified !== undefined ? s.safetyVerified : true
+        })),
+        notes: finalNotes,
         completedAt: new Date()
       });
     }
@@ -144,6 +163,11 @@ router.patch('/:machineId/faults/resolve-component', async (req, res) => {
     });
     if (remainingOpen === 0) {
       await Machine.updateOne({ machineId }, { status: 'OPERATIONAL' });
+      setSimulationScenario(machineId, 'NORMAL');
+    }
+    const io = req.app.get('io');
+    if (io && auditRecord) {
+      io.emit('audit:created', auditRecord);
     }
 
     res.json({
@@ -178,3 +202,4 @@ router.get('/:machineId/live', async (req, res) => {
 });
 
 export default router;
+

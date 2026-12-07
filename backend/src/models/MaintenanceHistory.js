@@ -1,8 +1,10 @@
-import mongoose from 'mongoose';
+﻿import mongoose from 'mongoose';
 
 const completedStepLogSchema = new mongoose.Schema(
   {
     stepNumber: { type: Number, required: true },
+    label: { type: String, default: '' },
+    stateChange: { type: String, default: '' },
     completedAt: { type: Date, default: Date.now },
     safetyVerified: { type: Boolean, default: false }
   },
@@ -33,3 +35,4 @@ const maintenanceHistorySchema = new mongoose.Schema(
 );
 
 export default mongoose.model('MaintenanceHistory', maintenanceHistorySchema);
+

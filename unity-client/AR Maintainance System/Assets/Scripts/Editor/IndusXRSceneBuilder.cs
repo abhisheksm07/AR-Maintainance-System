@@ -20,13 +20,19 @@ public class IndusXRSceneBuilder : EditorWindow
         GameObject existingCanvas = GameObject.Find("MaintenanceHUDCanvas");
         if (existingCanvas != null) DestroyImmediate(existingCanvas);
 
+        GameObject existingLighting = GameObject.Find("StudioLightingRig");
+        if (existingLighting != null) DestroyImmediate(existingLighting);
+
+        GameObject existingFloor = GameObject.Find("ReflectiveFloorGrid");
+        if (existingFloor != null) DestroyImmediate(existingFloor);
+
         // 2. Create Root Motor Assembly
         GameObject motorRoot = new GameObject("ElectricInductionMotor");
         motorRoot.transform.position = Vector3.zero;
         MotorDigitalTwinController twinController = motorRoot.AddComponent<MotorDigitalTwinController>();
 
         // Helper to create URP-compatible PBR materials
-        Material MakeMat(Color color, float metallic, float smoothness, bool transparent = false)
+        Material MakeMat(Color color, float metallic, float smoothness, bool transparent = false, Color emissionColor = default)
         {
             Shader shader = Shader.Find("Universal Render Pipeline/Lit");
             if (shader == null) shader = Shader.Find("Standard");
@@ -45,6 +51,13 @@ public class IndusXRSceneBuilder : EditorWindow
                 mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
                 mat.renderQueue = 3000;
             }
+
+            if (emissionColor != default && emissionColor != Color.black)
+            {
+                mat.EnableKeyword("_EMISSION");
+                mat.SetColor("_EmissionColor", emissionColor);
+            }
+
             return mat;
         }
 
@@ -63,37 +76,70 @@ public class IndusXRSceneBuilder : EditorWindow
 
             foreach (Renderer r in partObj.GetComponentsInChildren<Renderer>())
             {
-                r.sharedMaterial = mat;
+                if (r.sharedMaterial == null || r.sharedMaterial.shader.name == "Standard" || r.sharedMaterial.shader.name.Contains("Error"))
+                {
+                    r.sharedMaterial = mat;
+                }
                 // Remove child colliders so raycasts hit the parent MotorComponentNode collider cleanly
                 Collider childCol = r.GetComponent<Collider>();
-                if (childCol != null) DestroyImmediate(childCol);
+                if (childCol != null && childCol != col) DestroyImmediate(childCol);
             }
 
             // Fit parent BoxCollider to combined child bounds
             Bounds bounds = new Bounds(partObj.transform.position, Vector3.zero);
-            foreach (Renderer r in partObj.GetComponentsInChildren<Renderer>())
+            Renderer[] renderers = partObj.GetComponentsInChildren<Renderer>();
+            if (renderers.Length > 0)
             {
-                bounds.Encapsulate(r.bounds);
+                bounds = renderers[0].bounds;
+                foreach (Renderer r in renderers)
+                {
+                    bounds.Encapsulate(r.bounds);
+                }
+                col.center = partObj.transform.InverseTransformPoint(bounds.center);
+                col.size = bounds.size;
             }
-            col.center = partObj.transform.InverseTransformPoint(bounds.center);
-            col.size = bounds.size;
+            else
+            {
+                col.size = Vector3.one;
+            }
 
             twinController.componentNodes.Add(node);
             return node;
         }
 
         // ------------------------------------------------------------------
-        // BUILD ALL 7 ELECTRIC INDUCTION MOTOR COMPONENTS
+        // BUILD ALL 7 ELECTRIC INDUCTION MOTOR COMPONENTS (Holographic X-Ray)
         // ------------------------------------------------------------------
 
-        // 1. MotorCasing (Finned Cast-Iron Cylinder + Mounting Base)
-        Material casingMat = MakeMat(new Color(0.22f, 0.28f, 0.36f, 0.92f), 0.65f, 0.45f, true);
+        // 1. MotorCasing (Translucent Glass/Holographic Cylinder + End-Bells + Baseplate)
+        Material casingMat = MakeMat(new Color(0.18f, 0.72f, 0.94f, 0.22f), 0.8f, 0.9f, true, new Color(0f, 0.35f, 0.65f));
+        Material endBellMat = MakeMat(new Color(0.24f, 0.32f, 0.44f, 0.9f), 0.7f, 0.6f);
+        Material baseplateMat = MakeMat(new Color(0.15f, 0.18f, 0.24f, 1f), 0.75f, 0.5f);
+
         CreatePart("MotorCasing", Vector3.zero, casingMat, (parent) =>
         {
+            // Main holographic shell cylinder
             GameObject shell = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             shell.transform.SetParent(parent.transform, false);
             shell.transform.localRotation = Quaternion.Euler(0, 0, 90);
             shell.transform.localScale = new Vector3(1.5f, 0.85f, 1.5f);
+            foreach (Renderer r in shell.GetComponentsInChildren<Renderer>()) r.sharedMaterial = casingMat;
+
+            // Front End-Bell
+            GameObject frontBell = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            frontBell.transform.SetParent(parent.transform, false);
+            frontBell.transform.localPosition = new Vector3(0.92f, 0, 0);
+            frontBell.transform.localRotation = Quaternion.Euler(0, 0, 90);
+            frontBell.transform.localScale = new Vector3(1.52f, 0.08f, 1.52f);
+            foreach (Renderer r in frontBell.GetComponentsInChildren<Renderer>()) r.sharedMaterial = endBellMat;
+
+            // Rear End-Bell
+            GameObject rearBell = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            rearBell.transform.SetParent(parent.transform, false);
+            rearBell.transform.localPosition = new Vector3(-0.92f, 0, 0);
+            rearBell.transform.localRotation = Quaternion.Euler(0, 0, 90);
+            rearBell.transform.localScale = new Vector3(1.52f, 0.08f, 1.52f);
+            foreach (Renderer r in rearBell.GetComponentsInChildren<Renderer>()) r.sharedMaterial = endBellMat;
 
             // Cooling fins
             for (int i = -5; i <= 5; i++)
@@ -103,47 +149,83 @@ public class IndusXRSceneBuilder : EditorWindow
                 fin.transform.localPosition = new Vector3(i * 0.14f, 0, 0);
                 fin.transform.localRotation = Quaternion.Euler(0, 0, 90);
                 fin.transform.localScale = new Vector3(1.62f, 0.02f, 1.62f);
+                foreach (Renderer r in fin.GetComponentsInChildren<Renderer>()) r.sharedMaterial = casingMat;
             }
 
-            // Mounting base plate
+            // Slotted industrial mounting baseplate with corner bolts
             GameObject baseFeet = GameObject.CreatePrimitive(PrimitiveType.Cube);
             baseFeet.transform.SetParent(parent.transform, false);
             baseFeet.transform.localPosition = new Vector3(0, -0.78f, 0);
             baseFeet.transform.localScale = new Vector3(1.5f, 0.14f, 1.4f);
+            foreach (Renderer r in baseFeet.GetComponentsInChildren<Renderer>()) r.sharedMaterial = baseplateMat;
+
+            // Corner mounting bolts (4 bolts)
+            float[] boltX = { -0.65f, 0.65f };
+            float[] boltZ = { -0.55f, 0.55f };
+            foreach (float bx in boltX)
+            {
+                foreach (float bz in boltZ)
+                {
+                    GameObject bolt = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                    bolt.transform.SetParent(parent.transform, false);
+                    bolt.transform.localPosition = new Vector3(bx, -0.88f, bz);
+                    bolt.transform.localScale = new Vector3(0.08f, 0.06f, 0.08f);
+                    foreach (Renderer r in bolt.GetComponentsInChildren<Renderer>()) r.sharedMaterial = endBellMat;
+                }
+            }
         });
 
-        // 2. Stator (Copper Windings Core)
-        Material statorMat = MakeMat(new Color(0.85f, 0.48f, 0.08f, 1f), 0.85f, 0.6f);
+        // 2. Stator (Glowing Copper Winding Coils Core + Inner Cyan Flux Ring)
+        Material statorMat = MakeMat(new Color(0.92f, 0.52f, 0.12f, 1f), 0.85f, 0.7f, false, new Color(0.6f, 0.3f, 0.05f));
+        Material fluxRingMat = MakeMat(new Color(0.15f, 0.85f, 0.98f, 0.6f), 0.9f, 0.9f, true, new Color(0.1f, 0.6f, 0.9f));
+
         CreatePart("Stator", new Vector3(0, 0, 0), statorMat, (parent) =>
         {
             GameObject core = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             core.transform.SetParent(parent.transform, false);
             core.transform.localRotation = Quaternion.Euler(0, 0, 90);
             core.transform.localScale = new Vector3(1.26f, 0.65f, 1.26f);
+            foreach (Renderer r in core.GetComponentsInChildren<Renderer>()) r.sharedMaterial = statorMat;
+
+            // Inner cyan energy/flux ring around Rotor and Drive-End Bearing
+            GameObject fluxRing = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            fluxRing.transform.SetParent(parent.transform, false);
+            fluxRing.transform.localPosition = new Vector3(0.45f, 0, 0);
+            fluxRing.transform.localRotation = Quaternion.Euler(0, 0, 90);
+            fluxRing.transform.localScale = new Vector3(0.92f, 0.35f, 0.92f);
+            foreach (Renderer r in fluxRing.GetComponentsInChildren<Renderer>())
+            {
+                r.sharedMaterial = fluxRingMat;
+                twinController.fluxRingRenderers.Add(r);
+            }
         });
 
         // 3. Rotor (Squirrel-Cage Aluminum Core)
-        Material rotorMat = MakeMat(new Color(0.45f, 0.52f, 0.60f, 1f), 0.85f, 0.55f);
-        CreatePart("Rotor", new Vector3(0.45f, 0, 0), rotorMat, (parent) =>
+        Material rotorMat = MakeMat(new Color(0.52f, 0.60f, 0.68f, 1f), 0.88f, 0.65f);
+        MotorComponentNode rotorNode = CreatePart("Rotor", new Vector3(0.45f, 0, 0), rotorMat, (parent) =>
         {
             GameObject rotor = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             rotor.transform.SetParent(parent.transform, false);
             rotor.transform.localRotation = Quaternion.Euler(0, 0, 90);
             rotor.transform.localScale = new Vector3(0.85f, 0.58f, 0.85f);
+            foreach (Renderer r in rotor.GetComponentsInChildren<Renderer>()) r.sharedMaterial = rotorMat;
+            twinController.rotatingParts.Add(rotor.transform);
         });
 
         // 4. Shaft (Drive-End to Non-Drive-End Steel Shaft)
-        Material shaftMat = MakeMat(new Color(0.88f, 0.90f, 0.94f, 1f), 0.92f, 0.75f);
-        CreatePart("Shaft", new Vector3(0.85f, 0, 0), shaftMat, (parent) =>
+        Material shaftMat = MakeMat(new Color(0.90f, 0.92f, 0.96f, 1f), 0.95f, 0.8f);
+        MotorComponentNode shaftNode = CreatePart("Shaft", new Vector3(0.85f, 0, 0), shaftMat, (parent) =>
         {
             GameObject shaft = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             shaft.transform.SetParent(parent.transform, false);
             shaft.transform.localRotation = Quaternion.Euler(0, 0, 90);
             shaft.transform.localScale = new Vector3(0.22f, 1.35f, 0.22f);
+            foreach (Renderer r in shaft.GetComponentsInChildren<Renderer>()) r.sharedMaterial = shaftMat;
+            twinController.rotatingParts.Add(shaft.transform);
         });
 
         // 5. Bearings (Drive End & Non-Drive End)
-        Material bearingMat = MakeMat(new Color(0.22f, 0.74f, 0.97f, 1f), 0.85f, 0.7f);
+        Material bearingMat = MakeMat(new Color(0.22f, 0.74f, 0.97f, 1f), 0.88f, 0.75f);
         CreatePart("Bearings", new Vector3(1.15f, 0, 0), bearingMat, (parent) =>
         {
             GameObject de = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
@@ -151,23 +233,27 @@ public class IndusXRSceneBuilder : EditorWindow
             de.transform.localPosition = new Vector3(0.88f, 0, 0);
             de.transform.localRotation = Quaternion.Euler(0, 0, 90);
             de.transform.localScale = new Vector3(0.44f, 0.08f, 0.44f);
+            foreach (Renderer r in de.GetComponentsInChildren<Renderer>()) r.sharedMaterial = bearingMat;
 
             GameObject nde = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             nde.transform.SetParent(parent.transform, false);
             nde.transform.localPosition = new Vector3(-0.88f, 0, 0);
             nde.transform.localRotation = Quaternion.Euler(0, 0, 90);
             nde.transform.localScale = new Vector3(0.44f, 0.08f, 0.44f);
+            foreach (Renderer r in nde.GetComponentsInChildren<Renderer>()) r.sharedMaterial = bearingMat;
         });
 
         // 6. CoolingFan (Non-Drive End Radial Fan + Blades)
-        Material fanMat = MakeMat(new Color(0.13f, 0.77f, 0.37f, 1f), 0.35f, 0.5f);
-        CreatePart("CoolingFan", new Vector3(-0.95f, 0, 0), fanMat, (parent) =>
+        Material fanMat = MakeMat(new Color(0.13f, 0.77f, 0.37f, 1f), 0.4f, 0.6f);
+        MotorComponentNode fanNode = CreatePart("CoolingFan", new Vector3(-0.95f, 0, 0), fanMat, (parent) =>
         {
             GameObject hub = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             hub.transform.SetParent(parent.transform, false);
             hub.transform.localPosition = new Vector3(-1.12f, 0, 0);
             hub.transform.localRotation = Quaternion.Euler(0, 0, 90);
             hub.transform.localScale = new Vector3(0.36f, 0.1f, 0.36f);
+            foreach (Renderer r in hub.GetComponentsInChildren<Renderer>()) r.sharedMaterial = fanMat;
+            twinController.rotatingParts.Add(hub.transform);
 
             for (int b = 0; b < 8; b++)
             {
@@ -177,22 +263,65 @@ public class IndusXRSceneBuilder : EditorWindow
                 blade.transform.localPosition = new Vector3(-1.12f, Mathf.Cos(angle) * 0.34f, Mathf.Sin(angle) * 0.34f);
                 blade.transform.localRotation = Quaternion.Euler(angle * Mathf.Rad2Deg, 0, 0);
                 blade.transform.localScale = new Vector3(0.16f, 0.42f, 0.03f);
+                foreach (Renderer r in blade.GetComponentsInChildren<Renderer>()) r.sharedMaterial = fanMat;
+                twinController.rotatingParts.Add(blade.transform);
             }
         });
 
-        // 7. TerminalBox (Top IP55 Enclosure + Lid)
-        Material tboxMat = MakeMat(new Color(0.30f, 0.36f, 0.45f, 1f), 0.65f, 0.5f);
+        // 7. TerminalBox (Top IP55 Enclosure + Lid + Twin Status LEDs + Conduit Cables)
+        Material tboxMat = MakeMat(new Color(0.30f, 0.36f, 0.45f, 1f), 0.7f, 0.5f);
+        Material ledMat = MakeMat(new Color(0.15f, 0.85f, 0.35f, 1f), 0.5f, 0.9f, false, new Color(0.2f, 1f, 0.4f));
+        Material conduitMat = MakeMat(new Color(0.12f, 0.14f, 0.18f, 1f), 0.8f, 0.4f);
+
         CreatePart("TerminalBox", new Vector3(0, 0.65f, 0), tboxMat, (parent) =>
         {
             GameObject boxBase = GameObject.CreatePrimitive(PrimitiveType.Cube);
             boxBase.transform.SetParent(parent.transform, false);
             boxBase.transform.localPosition = new Vector3(0.1f, 0.92f, 0);
             boxBase.transform.localScale = new Vector3(0.52f, 0.30f, 0.52f);
+            foreach (Renderer r in boxBase.GetComponentsInChildren<Renderer>()) r.sharedMaterial = tboxMat;
 
             GameObject lid = GameObject.CreatePrimitive(PrimitiveType.Cube);
             lid.transform.SetParent(parent.transform, false);
             lid.transform.localPosition = new Vector3(0.1f, 1.10f, 0);
             lid.transform.localScale = new Vector3(0.56f, 0.06f, 0.56f);
+            foreach (Renderer r in lid.GetComponentsInChildren<Renderer>()) r.sharedMaterial = tboxMat;
+
+            // Twin status LED indicator spheres
+            GameObject led1 = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            led1.transform.SetParent(parent.transform, false);
+            led1.transform.localPosition = new Vector3(-0.02f, 1.14f, 0.15f);
+            led1.transform.localScale = new Vector3(0.06f, 0.06f, 0.06f);
+            foreach (Renderer r in led1.GetComponentsInChildren<Renderer>())
+            {
+                r.sharedMaterial = ledMat;
+                twinController.terminalLedRenderers.Add(r);
+            }
+
+            GameObject led2 = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            led2.transform.SetParent(parent.transform, false);
+            led2.transform.localPosition = new Vector3(0.22f, 1.14f, 0.15f);
+            led2.transform.localScale = new Vector3(0.06f, 0.06f, 0.06f);
+            foreach (Renderer r in led2.GetComponentsInChildren<Renderer>())
+            {
+                r.sharedMaterial = ledMat;
+                twinController.terminalLedRenderers.Add(r);
+            }
+
+            // Two dark conduit cables connecting into casing
+            GameObject conduit1 = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            conduit1.transform.SetParent(parent.transform, false);
+            conduit1.transform.localPosition = new Vector3(-0.05f, 0.72f, -0.35f);
+            conduit1.transform.localRotation = Quaternion.Euler(90, 0, 0);
+            conduit1.transform.localScale = new Vector3(0.08f, 0.35f, 0.08f);
+            foreach (Renderer r in conduit1.GetComponentsInChildren<Renderer>()) r.sharedMaterial = conduitMat;
+
+            GameObject conduit2 = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            conduit2.transform.SetParent(parent.transform, false);
+            conduit2.transform.localPosition = new Vector3(0.25f, 0.72f, -0.35f);
+            conduit2.transform.localRotation = Quaternion.Euler(90, 0, 0);
+            conduit2.transform.localScale = new Vector3(0.08f, 0.35f, 0.08f);
+            foreach (Renderer r in conduit2.GetComponentsInChildren<Renderer>()) r.sharedMaterial = conduitMat;
         });
 
         // 3. Configure Main Camera with OrbitCameraRig
@@ -205,7 +334,87 @@ public class IndusXRSceneBuilder : EditorWindow
             rig.distance = 3.6f;
         }
 
-        // 4. Create Maintenance HUD Canvas
+        // 4. Create 3-Point Studio Lighting Rig
+        GameObject lightingRig = new GameObject("StudioLightingRig");
+        
+        // Key Light (Cool directional light)
+        GameObject keyLightObj = new GameObject("KeyLight");
+        keyLightObj.transform.SetParent(lightingRig.transform, false);
+        keyLightObj.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
+        Light keyLight = keyLightObj.AddComponent<Light>();
+        keyLight.type = LightType.Directional;
+        keyLight.color = new Color(0.92f, 0.96f, 1f);
+        keyLight.intensity = 1.2f;
+
+        // Rim Light (Cyan directional light)
+        GameObject rimLightObj = new GameObject("RimLight");
+        rimLightObj.transform.SetParent(lightingRig.transform, false);
+        rimLightObj.transform.rotation = Quaternion.Euler(-30f, 160f, 0f);
+        Light rimLight = rimLightObj.AddComponent<Light>();
+        rimLight.type = LightType.Directional;
+        rimLight.color = new Color(0.2f, 0.82f, 1f);
+        rimLight.intensity = 0.9f;
+
+        // Fill Light (Warm copper fill light)
+        GameObject fillLightObj = new GameObject("FillLight");
+        fillLightObj.transform.SetParent(lightingRig.transform, false);
+        fillLightObj.transform.rotation = Quaternion.Euler(30f, 60f, 0f);
+        Light fillLight = fillLightObj.AddComponent<Light>();
+        fillLight.type = LightType.Directional;
+        fillLight.color = new Color(1f, 0.72f, 0.5f);
+        fillLight.intensity = 0.5f;
+
+        // 5. Dark Reflective Floor Grid Plane Beneath Motor
+        GameObject floorPlane = GameObject.CreatePrimitive(PrimitiveType.Plane);
+        floorPlane.name = "ReflectiveFloorGrid";
+        floorPlane.transform.position = new Vector3(0f, -1.3f, 0f);
+        floorPlane.transform.localScale = new Vector3(2.5f, 1f, 2.5f);
+        Material floorMat = MakeMat(new Color(0.08f, 0.11f, 0.16f, 1f), 0.9f, 0.8f);
+        foreach (Renderer r in floorPlane.GetComponentsInChildren<Renderer>()) r.sharedMaterial = floorMat;
+
+        // 6. Floating 3D World-Space Telemetry Callout Labels
+        GameObject calloutsRoot = new GameObject("TelemetryCallouts3D");
+        calloutsRoot.transform.SetParent(motorRoot.transform, false);
+        
+        // Helper to create world space callout
+        void CreateCallout(string name, Vector3 localPos, string textVal)
+        {
+            GameObject co = new GameObject(name);
+            co.transform.SetParent(calloutsRoot.transform, false);
+            co.transform.localPosition = localPos;
+            Canvas coCanvas = co.AddComponent<Canvas>();
+            coCanvas.renderMode = RenderMode.WorldSpace;
+            co.AddComponent<CanvasScaler>();
+            RectTransform rt = co.GetComponent<RectTransform>();
+            rt.sizeDelta = new Vector2(1.2f, 0.3f);
+            rt.localScale = new Vector3(0.005f, 0.005f, 0.005f);
+
+            GameObject bg = new GameObject("Bg");
+            bg.transform.SetParent(co.transform, false);
+            Image bgImg = bg.AddComponent<Image>();
+            bgImg.color = new Color(0.06f, 0.09f, 0.16f, 0.85f);
+            RectTransform bgRt = bg.GetComponent<RectTransform>();
+            bgRt.anchorMin = Vector2.zero; bgRt.anchorMax = Vector2.one;
+            bgRt.offsetMin = Vector2.zero; bgRt.offsetMax = Vector2.zero;
+
+            GameObject txt = new GameObject("Text");
+            txt.transform.SetParent(bg.transform, false);
+            Text t = txt.AddComponent<Text>();
+            t.text = textVal;
+            t.supportRichText = true; t.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"); t.fontSize = 18;
+            t.alignment = TextAnchor.MiddleCenter;
+            t.color = new Color(0.22f, 0.74f, 0.97f);
+            RectTransform txtRt = txt.GetComponent<RectTransform>();
+            txtRt.anchorMin = Vector2.zero; txtRt.anchorMax = Vector2.one;
+            txtRt.offsetMin = Vector2.zero; txtRt.offsetMax = Vector2.zero;
+        }
+
+        CreateCallout("CalloutTemp", new Vector3(0f, 1.35f, 0.4f), "TEMP: 78.4°C [OPTIMAL]");
+        CreateCallout("CalloutVib", new Vector3(-0.6f, 0.8f, 0.6f), "VIB: 1.2 mm/s");
+        CreateCallout("CalloutRpm", new Vector3(0.6f, 0.8f, 0.6f), "RPM: 1480 RPM");
+        CreateCallout("CalloutBearing", new Vector3(1.15f, 0.45f, 0.5f), "DE BEARING: STABLE");
+
+        // 7. Create Maintenance HUD Canvas
         GameObject canvasObj = new GameObject("MaintenanceHUDCanvas");
         Canvas canvas = canvasObj.AddComponent<Canvas>();
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
@@ -276,7 +485,7 @@ public class IndusXRSceneBuilder : EditorWindow
         CreateButton("BtnToggleXRay", "Toggle X-Ray", new Vector2(0.76f, 0.66f), new Vector2(0.99f, 0.96f), new Color(0.01f, 0.52f, 0.78f), () => twinController.ToggleXRayMode());
         CreateButton("BtnToggleExplode", "Explode View", new Vector2(0.76f, 0.34f), new Vector2(0.99f, 0.64f), new Color(0.01f, 0.52f, 0.78f), () => twinController.ToggleExplodedView());
 
-        // 5. Create Component Inspector Panel (Top-Right)
+        // 8. Create Component Inspector Panel (Top-Right)
         GameObject inspectorPanelObj = new GameObject("ComponentInspectorPanel");
         inspectorPanelObj.transform.SetParent(canvasObj.transform, false);
         Image inspectorImg = inspectorPanelObj.AddComponent<Image>();
@@ -360,7 +569,7 @@ public class IndusXRSceneBuilder : EditorWindow
         // Start hidden by default
         inspectorPanelObj.SetActive(false);
 
-        // 6. Create SystemController, Bootstrapper, LiveTelemetrySync, and ComponentInspectorController
+        // 9. Create SystemController, Bootstrapper, LiveTelemetrySync, and ComponentInspectorController
         GameObject sysObj = new GameObject("SystemController");
         IndusXRBootstrapper bootstrapper = sysObj.AddComponent<IndusXRBootstrapper>();
         LiveTelemetrySync telemetrySync = sysObj.AddComponent<LiveTelemetrySync>();
@@ -383,6 +592,6 @@ public class IndusXRSceneBuilder : EditorWindow
         inspectorCtrl.closeInspectorButton = closeBtn;
 
         Selection.activeGameObject = sysObj;
-        Debug.Log("[IndusXR] Built complete 7-component Electric Induction Motor, Orbit Camera, HUD Canvas, Component Inspector, and SystemController!");
+        Debug.Log("[IndusXR] Built holographic X-ray digital twin scene with lighting, floor grid, and telemetry callouts!");
     }
 }

@@ -16,7 +16,7 @@ namespace IndusXR.Core
     {
         public MotorDigitalTwinController motorController;
         public MaintenanceHUDController hudController;
-        public float pollIntervalSeconds = 1.0f;
+        public float pollIntervalSeconds = 0.5f;
 
         public string apiBaseUrl = "http://localhost:5000/api";
         public string machineId = "MACHINE-001";

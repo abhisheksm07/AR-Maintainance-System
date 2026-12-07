@@ -12,6 +12,8 @@ namespace IndusXR.DigitalTwin
     {
         public List<MotorComponentNode> componentNodes = new List<MotorComponentNode>();
         public List<Transform> rotatingParts = new List<Transform>();
+        public List<Renderer> terminalLedRenderers = new List<Renderer>();
+        public List<Renderer> fluxRingRenderers = new List<Renderer>();
         public Animator motorAnimator;
 
         private float _targetExplode = 0f;
@@ -22,6 +24,7 @@ namespace IndusXR.DigitalTwin
         private float _currentRpmScale = 1f;
         private string _activeTrigger = "";
         private bool _hasActiveFault = false;
+        private bool _isLotoIsolated = false;
         private Vector3 _baseRootPosition;
 
         private void Awake()
@@ -46,6 +49,67 @@ namespace IndusXR.DigitalTwin
         public void ToggleExplodedView()
         {
             _targetExplode = _targetExplode > 0.5f ? 0f : 1f;
+        }
+
+        public void SetExplodedState(bool exploded)
+        {
+            _targetExplode = exploded ? 1f : 0f;
+        }
+
+        public void SetLotoIsolatedState(bool isolated)
+        {
+            _isLotoIsolated = isolated;
+            _targetRpmScale = isolated ? 0f : 1f;
+
+            Color ledColor = isolated ? new Color(1f, 0.55f, 0f) : new Color(0.15f, 0.85f, 0.35f); // Amber vs Green
+            foreach (var r in terminalLedRenderers)
+            {
+                if (r != null)
+                {
+                    r.material.color = ledColor;
+                    if (r.material.HasProperty("_EmissionColor"))
+                    {
+                        r.material.EnableKeyword("_EMISSION");
+                        r.material.SetColor("_EmissionColor", ledColor * 2f);
+                    }
+                }
+            }
+
+            float fluxAlpha = isolated ? 0.05f : 0.6f;
+            foreach (var r in fluxRingRenderers)
+            {
+                if (r != null)
+                {
+                    Color c = r.material.color;
+                    c.a = fluxAlpha;
+                    r.material.color = c;
+                }
+            }
+        }
+
+        public void ApplyStepRepairVisuals(string componentKey)
+        {
+            foreach (MotorComponentNode node in componentNodes)
+            {
+                if (node.componentKey == componentKey)
+                {
+                    node.SetFaultHighlighted(false);
+                    foreach (Renderer r in node.GetComponentsInChildren<Renderer>())
+                    {
+                        if (r != null)
+                        {
+                            Material mat = r.material;
+                            Color repairedColor = new Color(0.13f, 0.85f, 0.65f); // Calibrated emerald/cyan
+                            mat.color = repairedColor;
+                            if (mat.HasProperty("_EmissionColor"))
+                            {
+                                mat.EnableKeyword("_EMISSION");
+                                mat.SetColor("_EmissionColor", repairedColor * 1.5f);
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         public void ToggleXRayMode()
@@ -176,7 +240,7 @@ namespace IndusXR.DigitalTwin
             }
 
             // Subtle fault vibration shake when critical fault is active
-            if (_hasActiveFault)
+            if (_hasActiveFault && !_isLotoIsolated)
             {
                 float shakeX = Mathf.Sin(Time.time * 48f) * 0.012f;
                 float shakeY = Mathf.Cos(Time.time * 55f) * 0.010f;

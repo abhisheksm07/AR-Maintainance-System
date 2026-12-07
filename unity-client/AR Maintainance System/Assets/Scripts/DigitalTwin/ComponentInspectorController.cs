@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.EventSystems;
@@ -27,6 +27,19 @@ namespace IndusXR.DigitalTwin
         public Button closeInspectorButton;
 
         private MotorComponentNode _selectedNode;
+        private int _resolutionStage = 0;
+        private bool _isSubmitting = false;
+        private System.Collections.Generic.List<CompletedStepDto> _completedSteps = new System.Collections.Generic.List<CompletedStepDto>();
+
+        [System.Serializable]
+        public class CompletedStepDto
+        {
+            public int stepNumber;
+            public string label;
+            public string stateChange;
+            public string completedAt;
+            public bool safetyVerified;
+        }
 
         private void Start()
         {
@@ -37,11 +50,13 @@ namespace IndusXR.DigitalTwin
 
             if (resolveFaultButton != null)
             {
+                resolveFaultButton.onClick.RemoveListener(OnResolveFaultClicked);
                 resolveFaultButton.onClick.AddListener(OnResolveFaultClicked);
             }
 
             if (closeInspectorButton != null)
             {
+                closeInspectorButton.onClick.RemoveListener(CloseInspector);
                 closeInspectorButton.onClick.AddListener(CloseInspector);
             }
         }
@@ -69,7 +84,12 @@ namespace IndusXR.DigitalTwin
 
         public void SelectComponent(MotorComponentNode node)
         {
-            _selectedNode = node;
+            if (_selectedNode != node)
+            {
+                _selectedNode = node;
+                _resolutionStage = 0;
+                _completedSteps.Clear();
+            }
             if (motorController != null && node != null)
             {
                 motorController.HighlightComponent(node.componentKey);
@@ -86,6 +106,8 @@ namespace IndusXR.DigitalTwin
         public void CloseInspector()
         {
             _selectedNode = null;
+            _resolutionStage = 0;
+            _completedSteps.Clear();
             if (motorController != null)
             {
                 motorController.HighlightComponent("");
@@ -126,38 +148,134 @@ namespace IndusXR.DigitalTwin
                 TelemetryFaultDto fault = telemetrySync.GetActiveFaultForComponent(_selectedNode.componentKey);
                 if (fault != null && !fault.resolved)
                 {
-                    faultStatusText.text = $"<color=#F87171><b>ACTIVE FAULT [{fault.severity}]:</b> {fault.faultType}\n{fault.description}</color>";
-                    if (resolveFaultButton != null) resolveFaultButton.gameObject.SetActive(true);
+                    if (_resolutionStage == 0)
+                    {
+                        faultStatusText.text = $"<color=#F87171><b>ACTIVE FAULT [{fault.severity}]:</b> {fault.faultType}\n{fault.description}</color>\n<color=#FBBF24><b>GUIDED RESOLUTION:</b> Click button to begin Step 1 (Isolate & LOTO).</color>";
+                    }
+                    else if (_resolutionStage == 1)
+                    {
+                        faultStatusText.text = $"<color=#F87171><b>ACTIVE FAULT [{fault.severity}]:</b> {fault.faultType}</color>\n<color=#FBBF24><b>STEP 1/3 COMPLETED:</b> Isolate & LOTO verified.\nReady for Step 2 (Repair Component).</color>";
+                    }
+                    else if (_resolutionStage == 2)
+                    {
+                        faultStatusText.text = $"<color=#F87171><b>ACTIVE FAULT [{fault.severity}]:</b> {fault.faultType}</color>\n<color=#FBBF24><b>STEP 2/3 COMPLETED:</b> Repair done.\nReady for Step 3 (Verify & Save Audit).</color>";
+                    }
+
+                    if (resolveFaultButton != null)
+                    {
+                        resolveFaultButton.gameObject.SetActive(true);
+                        Text btnText = resolveFaultButton.GetComponentInChildren<Text>();
+                        if (btnText != null)
+                        {
+                            if (_resolutionStage == 0) btnText.text = "Step 1/3: Isolate & LOTO";
+                            else if (_resolutionStage == 1) btnText.text = "Step 2/3: Repair Component";
+                            else if (_resolutionStage == 2) btnText.text = "Step 3/3: Verify & Save Audit";
+                        }
+                    }
                 }
                 else
                 {
                     faultStatusText.text = "<color=#4ADE80><b>STATUS:</b> NOMINAL (NO ACTIVE FAULTS)</color>";
                     if (resolveFaultButton != null) resolveFaultButton.gameObject.SetActive(false);
+                    _resolutionStage = 0;
+                    _completedSteps.Clear();
                 }
             }
         }
 
         private void OnResolveFaultClicked()
         {
-            if (_selectedNode == null || telemetrySync == null) return;
-            StartCoroutine(ResolveFaultRequest(_selectedNode.componentKey));
+            if (_selectedNode == null || telemetrySync == null || _isSubmitting) return;
+
+            if (_resolutionStage == 0)
+            {
+                _resolutionStage = 1;
+                if (motorController != null)
+                {
+                    motorController.SetLotoIsolatedState(true);
+                }
+                _completedSteps.Add(new CompletedStepDto
+                {
+                    stepNumber = 1,
+                    label = "Isolate & LOTO",
+                    stateChange = "Power disconnected, LOTO padlock applied",
+                    completedAt = System.DateTime.UtcNow.ToString("o"),
+                    safetyVerified = true
+                });
+                UpdateHudBanner("Step 1/3 Complete: Isolate & LOTO verified.");
+                UpdateInspectorDisplay();
+            }
+            else if (_resolutionStage == 1)
+            {
+                _resolutionStage = 2;
+                if (motorController != null)
+                {
+                    motorController.SetExplodedState(true);
+                    motorController.ApplyStepRepairVisuals(_selectedNode.componentKey);
+                }
+                _completedSteps.Add(new CompletedStepDto
+                {
+                    stepNumber = 2,
+                    label = "Repair Component",
+                    stateChange = "Worn components replaced, torque verified",
+                    completedAt = System.DateTime.UtcNow.ToString("o"),
+                    safetyVerified = true
+                });
+                UpdateHudBanner("Step 2/3 Complete: Repair done.");
+                UpdateInspectorDisplay();
+            }
+            else if (_resolutionStage == 2)
+            {
+                _resolutionStage = 3;
+                _completedSteps.Add(new CompletedStepDto
+                {
+                    stepNumber = 3,
+                    label = "Verify & Save Audit",
+                    stateChange = "Diagnostics nominal, audit log saved",
+                    completedAt = System.DateTime.UtcNow.ToString("o"),
+                    safetyVerified = true
+                });
+                UpdateHudBanner("Step 3/3: Verifying & Saving Audit...");
+                StartCoroutine(ResolveFaultRequest(_selectedNode.componentKey));
+            }
+        }
+
+        private void UpdateHudBanner(string message)
+        {
+            GameObject hudCanvasObj = GameObject.Find("MaintenanceHUDCanvas");
+            if (hudCanvasObj != null)
+            {
+                Text[] texts = hudCanvasObj.GetComponentsInChildren<Text>(true);
+                foreach (var t in texts)
+                {
+                    if (t.name.Contains("Instruction") || t.name.Contains("Banner") || t.name.Contains("Status") || t.name.Contains("Step"))
+                    {
+                        t.text = message;
+                    }
+                }
+            }
         }
 
         private IEnumerator ResolveFaultRequest(string componentKey)
         {
+            _isSubmitting = true;
+            if (resolveFaultButton != null) resolveFaultButton.interactable = false;
+
             string baseUrl = telemetrySync.apiBaseUrl;
             string machineId = telemetrySync.machineId;
             if (string.IsNullOrEmpty(baseUrl)) baseUrl = "http://localhost:5000/api";
             if (string.IsNullOrEmpty(machineId)) machineId = "MACHINE-001";
 
             string url = $"{baseUrl.TrimEnd('/')}/telemetry/{machineId}/faults/resolve-component";
+
             string json = JsonConvert.SerializeObject(new
             {
                 componentKey = componentKey,
                 technicianName = technicianName,
                 technicianBadgeId = technicianBadgeId,
                 executionMode = "UNITY_DIGITAL_TWIN",
-                resolutionNotes = $"Resolved {componentKey} fault via Unity 3D Component Inspector"
+                completedSteps = _completedSteps,
+                resolutionNotes = $"Completed 3-step guided resolution for {componentKey} via Unity Digital Twin"
             });
 
             using UnityWebRequest req = new UnityWebRequest(url, "PATCH");
@@ -168,14 +286,26 @@ namespace IndusXR.DigitalTwin
 
             yield return req.SendWebRequest();
 
+            _isSubmitting = false;
+            if (resolveFaultButton != null) resolveFaultButton.interactable = true;
+
             if (req.result == UnityWebRequest.Result.Success)
             {
-                Debug.Log($"[IndusXR] Successfully resolved fault for component {componentKey}");
+                Debug.Log($"[IndusXR] Successfully resolved fault for component {componentKey} with 3-step audit");
+                UpdateHudBanner("Fault Resolved & Audit Logged Successfully!");
+                if (motorController != null)
+                {
+                    motorController.SetExplodedState(false);
+                    motorController.SetLotoIsolatedState(false);
+                }
+                _resolutionStage = 0;
+                _completedSteps.Clear();
                 UpdateInspectorDisplay();
             }
             else
             {
                 Debug.LogError($"[IndusXR] Failed to resolve fault for {componentKey}: {req.error}");
+                UpdateHudBanner($"Fault Resolution Failed: {req.error}");
             }
         }
     }
