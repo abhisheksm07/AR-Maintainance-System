@@ -1,4 +1,4 @@
-using System.Collections;
+﻿using System.Collections;
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.EventSystems;
@@ -8,16 +8,15 @@ using IndusXR.Core;
 
 namespace IndusXR.DigitalTwin
 {
-    /// <summary>
-    /// Raycasts on mouse click onto any MotorComponentNode, highlights it, displays its specs
-    /// and active fault status in a UI inspection card, and sends a PATCH request to
-    /// /telemetry/{machineId}/faults/resolve-component when the Resolve Fault button is clicked.
-    /// </summary>
     public class ComponentInspectorController : MonoBehaviour
     {
         [Header("References")]
         public MotorDigitalTwinController motorController;
         public LiveTelemetrySync telemetrySync;
+
+        [Header("Audit Metadata")]
+        public string technicianName = "Senior Field Technician";
+        public string technicianBadgeId = "TECH-104";
 
         [Header("UI Panel & Fields")]
         public GameObject inspectorPanel;
@@ -155,7 +154,10 @@ namespace IndusXR.DigitalTwin
             string json = JsonConvert.SerializeObject(new
             {
                 componentKey = componentKey,
-                resolutionNotes = "Resolved via Unity 3D Component Inspector"
+                technicianName = technicianName,
+                technicianBadgeId = technicianBadgeId,
+                executionMode = "UNITY_DIGITAL_TWIN",
+                resolutionNotes = $"Resolved {componentKey} fault via Unity 3D Component Inspector"
             });
 
             using UnityWebRequest req = new UnityWebRequest(url, "PATCH");

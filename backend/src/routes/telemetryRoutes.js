@@ -1,7 +1,8 @@
-import express from 'express';
+﻿import express from 'express';
 import Machine from '../models/Machine.js';
 import FaultRecord from '../models/FaultRecord.js';
 import SensorReading from '../models/SensorReading.js';
+import MaintenanceHistory from '../models/MaintenanceHistory.js';
 import {
   setSimulationScenario,
   getSimulationScenario,
@@ -10,7 +11,6 @@ import {
 
 const router = express.Router();
 
-// GET /api/telemetry/:machineId - Latest readings + active faults + simulation scenario
 router.get('/:machineId', async (req, res) => {
   try {
     const machineId = req.params.machineId.toUpperCase();
@@ -30,7 +30,6 @@ router.get('/:machineId', async (req, res) => {
   }
 });
 
-// POST /api/telemetry/:machineId/simulate - Switch simulation scenario (NORMAL | OVERHEAT | BEARING_WEAR | OVERLOAD)
 router.post('/:machineId/simulate', async (req, res) => {
   try {
     const machineId = req.params.machineId.toUpperCase();
@@ -62,7 +61,6 @@ router.post('/:machineId/simulate', async (req, res) => {
   }
 });
 
-// PATCH /api/telemetry/faults/:faultId/resolve - Mark fault resolved
 router.patch('/faults/:faultId/resolve', async (req, res) => {
   try {
     const fault = await FaultRecord.findByIdAndUpdate(
@@ -85,14 +83,27 @@ router.patch('/faults/:faultId/resolve', async (req, res) => {
     res.status(500).json({ message: 'Failed to resolve fault', error: error.message });
   }
 });
-// PATCH /api/telemetry/:machineId/faults/resolve-component - Mark unresolved FaultRecord documents matching machineId and req.body.componentKey as resolved: true with resolvedAt and resolutionNotes
+
 router.patch('/:machineId/faults/resolve-component', async (req, res) => {
   try {
     const machineId = req.params.machineId.toUpperCase();
-    const { componentKey, resolutionNotes } = req.body;
+    const {
+      componentKey,
+      resolutionNotes,
+      technicianName = 'Senior Field Technician',
+      technicianBadgeId = 'TECH-104',
+      executionMode = 'UNITY_DIGITAL_TWIN'
+    } = req.body;
+
     if (!componentKey) {
       return res.status(400).json({ message: 'componentKey is required' });
     }
+
+    const activeFaults = await FaultRecord.find({
+      machineId,
+      affectedComponentKey: componentKey,
+      resolved: false
+    }).lean();
 
     const updateResult = await FaultRecord.updateMany(
       { machineId, affectedComponentKey: componentKey, resolved: false },
@@ -104,6 +115,28 @@ router.patch('/:machineId/faults/resolve-component', async (req, res) => {
         }
       }
     );
+
+    let auditRecord = null;
+    if (activeFaults.length > 0) {
+      const faultSummary = activeFaults
+        .map((f) => `${f.faultType} (${f.observedValue} vs ${f.thresholdValue})`)
+        .join(', ');
+      const procedureCode =
+        activeFaults.find((f) => f.recommendedProcedureCode)?.recommendedProcedureCode ||
+        `FAULT-FIX-${componentKey.toUpperCase()}`;
+
+      auditRecord = await MaintenanceHistory.create({
+        machineId,
+        procedureCode,
+        technicianName,
+        technicianBadgeId,
+        executionMode,
+        status: 'COMPLETED',
+        completedSteps: [{ stepNumber: 1, completedAt: new Date(), safetyVerified: true }],
+        notes: `${resolutionNotes || 'Resolved component fault'} | Component: ${componentKey} | Cleared: ${faultSummary}`,
+        completedAt: new Date()
+      });
+    }
 
     const remainingOpen = await FaultRecord.countDocuments({
       machineId,
@@ -118,6 +151,7 @@ router.patch('/:machineId/faults/resolve-component', async (req, res) => {
       machineId,
       componentKey,
       updateResult,
+      auditRecord,
       remainingOpen
     });
   } catch (error) {
@@ -125,7 +159,6 @@ router.patch('/:machineId/faults/resolve-component', async (req, res) => {
   }
 });
 
-// GET /api/telemetry/:machineId/live - Latest sensor packet + active unacknowledged faults for Unity Digital Twin
 router.get('/:machineId/live', async (req, res) => {
   try {
     const { machineId } = req.params;
@@ -143,4 +176,5 @@ router.get('/:machineId/live', async (req, res) => {
     res.status(500).json({ message: 'Failed to fetch live telemetry', error: err.message });
   }
 });
+
 export default router;
