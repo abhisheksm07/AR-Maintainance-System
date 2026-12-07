@@ -12,7 +12,8 @@ const faultRecordSchema = new mongoose.Schema(
     recommendedProcedureCode: { type: String, required: true },
     source: { type: String, enum: ['SIMULATED', 'HARDWARE'], default: 'SIMULATED' },
     resolved: { type: Boolean, default: false },
-    resolvedAt: { type: Date, default: null }
+    resolvedAt: { type: Date, default: null },
+    resolutionNotes: { type: String, default: '' }
   },
   { timestamps: true }
 );

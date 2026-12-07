@@ -1,7 +1,6 @@
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.UI;
-using TMPro;
 using IndusXR.Core;
 using IndusXR.DigitalTwin;
 using IndusXR.UI;
@@ -224,12 +223,12 @@ public class IndusXRSceneBuilder : EditorWindow
         panelRect.offsetMin = Vector2.zero;
         panelRect.offsetMax = Vector2.zero;
 
-        TextMeshProUGUI CreateLabel(string name, Vector2 minAnchor, Vector2 maxAnchor, float fontSize, Color col)
+        Text CreateLabel(string name, Vector2 minAnchor, Vector2 maxAnchor, float fontSize, Color col)
         {
             GameObject go = new GameObject(name);
             go.transform.SetParent(panel.transform, false);
-            TextMeshProUGUI tmp = go.AddComponent<TextMeshProUGUI>();
-            tmp.fontSize = fontSize;
+            Text tmp = go.AddComponent<Text>();
+            tmp.supportRichText = true; tmp.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"); tmp.fontSize = (int)fontSize;
             tmp.color = col;
             RectTransform rt = go.GetComponent<RectTransform>();
             rt.anchorMin = minAnchor;
@@ -243,12 +242,6 @@ public class IndusXRSceneBuilder : EditorWindow
         hud.stepTitleText = CreateLabel("StepTitleText", new Vector2(0f, 0.55f), new Vector2(0.75f, 0.80f), 18, Color.white);
         hud.instructionsText = CreateLabel("InstructionsText", new Vector2(0f, 0.25f), new Vector2(0.75f, 0.56f), 14, new Color(0.82f, 0.86f, 0.92f));
         hud.safetyWarningText = CreateLabel("SafetyWarningText", new Vector2(0f, 0.02f), new Vector2(0.75f, 0.25f), 13, new Color(0.98f, 0.45f, 0.45f));
-
-        // 5. Create SystemController & Bootstrapper
-        GameObject sysObj = new GameObject("SystemController");
-        IndusXRBootstrapper bootstrapper = sysObj.AddComponent<IndusXRBootstrapper>();
-        bootstrapper.motorController = twinController;
-        bootstrapper.hudController = hud;
 
         // Wire Interactive UI Buttons
         void CreateButton(string name, string label, Vector2 minAnchor, Vector2 maxAnchor, Color bgColor, UnityEngine.Events.UnityAction onClick)
@@ -268,10 +261,10 @@ public class IndusXRSceneBuilder : EditorWindow
 
             GameObject txtGo = new GameObject("Text");
             txtGo.transform.SetParent(btnGo.transform, false);
-            TextMeshProUGUI tmp = txtGo.AddComponent<TextMeshProUGUI>();
+            Text tmp = txtGo.AddComponent<Text>();
             tmp.text = label;
-            tmp.fontSize = 14;
-            tmp.alignment = TextAlignmentOptions.Center;
+            tmp.supportRichText = true; tmp.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"); tmp.fontSize = 14;
+            tmp.alignment = TextAnchor.MiddleCenter;
             tmp.color = Color.white;
             RectTransform trt = txtGo.GetComponent<RectTransform>();
             trt.anchorMin = Vector2.zero;
@@ -282,9 +275,114 @@ public class IndusXRSceneBuilder : EditorWindow
 
         CreateButton("BtnToggleXRay", "Toggle X-Ray", new Vector2(0.76f, 0.66f), new Vector2(0.99f, 0.96f), new Color(0.01f, 0.52f, 0.78f), () => twinController.ToggleXRayMode());
         CreateButton("BtnToggleExplode", "Explode View", new Vector2(0.76f, 0.34f), new Vector2(0.99f, 0.64f), new Color(0.01f, 0.52f, 0.78f), () => twinController.ToggleExplodedView());
-        CreateButton("BtnCompleteStep", "Complete Step", new Vector2(0.76f, 0.02f), new Vector2(0.99f, 0.32f), new Color(0.13f, 0.65f, 0.30f), () => bootstrapper.CompleteCurrentStep(true));
+
+        // 5. Create Component Inspector Panel (Top-Right)
+        GameObject inspectorPanelObj = new GameObject("ComponentInspectorPanel");
+        inspectorPanelObj.transform.SetParent(canvasObj.transform, false);
+        Image inspectorImg = inspectorPanelObj.AddComponent<Image>();
+        inspectorImg.color = new Color(0.06f, 0.09f, 0.16f, 0.94f);
+        RectTransform inspectorRect = inspectorPanelObj.GetComponent<RectTransform>();
+        inspectorRect.anchorMin = new Vector2(0.68f, 0.35f);
+        inspectorRect.anchorMax = new Vector2(0.98f, 0.96f);
+        inspectorRect.offsetMin = Vector2.zero;
+        inspectorRect.offsetMax = Vector2.zero;
+
+        Text CreateInspectorLabel(string name, Vector2 minAnchor, Vector2 maxAnchor, float fontSize, Color col, string text)
+        {
+            GameObject go = new GameObject(name);
+            go.transform.SetParent(inspectorPanelObj.transform, false);
+            Text tmp = go.AddComponent<Text>();
+            tmp.text = text;
+            tmp.supportRichText = true; tmp.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"); tmp.fontSize = (int)fontSize;
+            tmp.color = col;
+            RectTransform rt = go.GetComponent<RectTransform>();
+            rt.anchorMin = minAnchor;
+            rt.anchorMax = maxAnchor;
+            rt.offsetMin = new Vector2(14, 8);
+            rt.offsetMax = new Vector2(-14, -8);
+            return tmp;
+        }
+
+        Text titleTxt = CreateInspectorLabel("InspectorTitle", new Vector2(0f, 0.85f), new Vector2(1f, 1f), 16, new Color(0.22f, 0.74f, 0.97f), "COMPONENT INSPECTOR");
+        Text specsTxt = CreateInspectorLabel("ComponentSpecsText", new Vector2(0f, 0.40f), new Vector2(1f, 0.84f), 13, Color.white, "Click any 3D motor component to inspect specifications and fault status.");
+        Text faultTxt = CreateInspectorLabel("FaultStatusText", new Vector2(0f, 0.22f), new Vector2(1f, 0.40f), 13, new Color(0.35f, 0.95f, 0.55f), "STATUS: NOMINAL");
+
+        // Resolve Fault Button
+        GameObject resolveBtnGo = new GameObject("ResolveFaultButton");
+        resolveBtnGo.transform.SetParent(inspectorPanelObj.transform, false);
+        Image resolveImg = resolveBtnGo.AddComponent<Image>();
+        resolveImg.color = new Color(0.15f, 0.65f, 0.30f);
+        Button resolveBtn = resolveBtnGo.AddComponent<Button>();
+        RectTransform resolveRt = resolveBtnGo.GetComponent<RectTransform>();
+        resolveRt.anchorMin = new Vector2(0.05f, 0.05f);
+        resolveRt.anchorMax = new Vector2(0.65f, 0.20f);
+        resolveRt.offsetMin = Vector2.zero;
+        resolveRt.offsetMax = Vector2.zero;
+
+        GameObject resolveTxtGo = new GameObject("Text");
+        resolveTxtGo.transform.SetParent(resolveBtnGo.transform, false);
+        Text resolveTmp = resolveTxtGo.AddComponent<Text>();
+        resolveTmp.text = "Resolve Fault";
+        resolveTmp.supportRichText = true; resolveTmp.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"); resolveTmp.fontSize = 14;
+        resolveTmp.alignment = TextAnchor.MiddleCenter;
+        resolveTmp.color = Color.white;
+        RectTransform resolveTrt = resolveTxtGo.GetComponent<RectTransform>();
+        resolveTrt.anchorMin = Vector2.zero;
+        resolveTrt.anchorMax = Vector2.one;
+        resolveTrt.offsetMin = Vector2.zero;
+        resolveTrt.offsetMax = Vector2.zero;
+
+        // Close Button
+        GameObject closeBtnGo = new GameObject("CloseButton");
+        closeBtnGo.transform.SetParent(inspectorPanelObj.transform, false);
+        Image closeImg = closeBtnGo.AddComponent<Image>();
+        closeImg.color = new Color(0.28f, 0.34f, 0.44f);
+        Button closeBtn = closeBtnGo.AddComponent<Button>();
+        RectTransform closeRt = closeBtnGo.GetComponent<RectTransform>();
+        closeRt.anchorMin = new Vector2(0.70f, 0.05f);
+        closeRt.anchorMax = new Vector2(0.95f, 0.20f);
+        closeRt.offsetMin = Vector2.zero;
+        closeRt.offsetMax = Vector2.zero;
+
+        GameObject closeTxtGo = new GameObject("Text");
+        closeTxtGo.transform.SetParent(closeBtnGo.transform, false);
+        Text closeTmp = closeTxtGo.AddComponent<Text>();
+        closeTmp.text = "Close";
+        closeTmp.supportRichText = true; closeTmp.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"); closeTmp.fontSize = 14;
+        closeTmp.alignment = TextAnchor.MiddleCenter;
+        closeTmp.color = Color.white;
+        RectTransform closeTrt = closeTxtGo.GetComponent<RectTransform>();
+        closeTrt.anchorMin = Vector2.zero;
+        closeTrt.anchorMax = Vector2.one;
+        closeTrt.offsetMin = Vector2.zero;
+        closeTrt.offsetMax = Vector2.zero;
+
+        // Start hidden by default
+        inspectorPanelObj.SetActive(false);
+
+        // 6. Create SystemController, Bootstrapper, LiveTelemetrySync, and ComponentInspectorController
+        GameObject sysObj = new GameObject("SystemController");
+        IndusXRBootstrapper bootstrapper = sysObj.AddComponent<IndusXRBootstrapper>();
+        LiveTelemetrySync telemetrySync = sysObj.AddComponent<LiveTelemetrySync>();
+        ComponentInspectorController inspectorCtrl = sysObj.AddComponent<ComponentInspectorController>();
+
+        bootstrapper.motorController = twinController;
+        bootstrapper.hudController = hud;
+        bootstrapper.telemetrySync = telemetrySync;
+
+        telemetrySync.motorController = twinController;
+        telemetrySync.hudController = hud;
+
+        inspectorCtrl.motorController = twinController;
+        inspectorCtrl.telemetrySync = telemetrySync;
+        inspectorCtrl.inspectorPanel = inspectorPanelObj;
+        inspectorCtrl.panelTitleText = titleTxt;
+        inspectorCtrl.componentSpecsText = specsTxt;
+        inspectorCtrl.faultStatusText = faultTxt;
+        inspectorCtrl.resolveFaultButton = resolveBtn;
+        inspectorCtrl.closeInspectorButton = closeBtn;
 
         Selection.activeGameObject = sysObj;
-        Debug.Log("[IndusXR] Built complete 7-component Electric Induction Motor, Orbit Camera, HUD Canvas, and SystemController!");
+        Debug.Log("[IndusXR] Built complete 7-component Electric Induction Motor, Orbit Camera, HUD Canvas, Component Inspector, and SystemController!");
     }
 }

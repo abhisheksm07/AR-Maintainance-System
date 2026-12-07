@@ -85,6 +85,46 @@ router.patch('/faults/:faultId/resolve', async (req, res) => {
     res.status(500).json({ message: 'Failed to resolve fault', error: error.message });
   }
 });
+// PATCH /api/telemetry/:machineId/faults/resolve-component - Mark unresolved FaultRecord documents matching machineId and req.body.componentKey as resolved: true with resolvedAt and resolutionNotes
+router.patch('/:machineId/faults/resolve-component', async (req, res) => {
+  try {
+    const machineId = req.params.machineId.toUpperCase();
+    const { componentKey, resolutionNotes } = req.body;
+    if (!componentKey) {
+      return res.status(400).json({ message: 'componentKey is required' });
+    }
+
+    const updateResult = await FaultRecord.updateMany(
+      { machineId, affectedComponentKey: componentKey, resolved: false },
+      {
+        $set: {
+          resolved: true,
+          resolvedAt: new Date(),
+          ...(resolutionNotes ? { resolutionNotes } : {})
+        }
+      }
+    );
+
+    const remainingOpen = await FaultRecord.countDocuments({
+      machineId,
+      resolved: false
+    });
+    if (remainingOpen === 0) {
+      await Machine.updateOne({ machineId }, { status: 'OPERATIONAL' });
+    }
+
+    res.json({
+      message: 'Component faults resolved successfully',
+      machineId,
+      componentKey,
+      updateResult,
+      remainingOpen
+    });
+  } catch (error) {
+    res.status(500).json({ message: 'Failed to resolve component faults', error: error.message });
+  }
+});
+
 // GET /api/telemetry/:machineId/live - Latest sensor packet + active unacknowledged faults for Unity Digital Twin
 router.get('/:machineId/live', async (req, res) => {
   try {
