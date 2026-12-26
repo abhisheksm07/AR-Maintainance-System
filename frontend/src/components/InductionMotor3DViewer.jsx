@@ -8,6 +8,7 @@ import { getMachine3DConfig, isAnchorMesh } from '../data/machine3DConfig.js';
 import { buildRealisticMaterial, LIGHTING_PRESETS } from '../data/pbrMaterials.js';
 import { createXRProp, createGuideArrow3D } from '../data/xrActionProps.js';
 import { getActiveBeat } from '../data/stepChoreography.js';
+import { createIndustrialEnvironment } from '../data/industrialEnvironment.js';
 
 const HDRI_PATHS = {
   studio: '/assets/hdri/studio_small_09_1k.hdr',
@@ -45,6 +46,7 @@ export default function InductionMotor3DViewer({
   showAllPins = false,
   partLabels = [],
   showPartLabels = false,
+  showEnvironment = true,
   animationState = null,
   choreography = null,
   choreoPlaying = true,
@@ -79,6 +81,7 @@ export default function InductionMotor3DViewer({
     showAllPins,
     partLabels,
     showPartLabels,
+    showEnvironment,
     animationState,
     choreography,
     choreoPlaying,
@@ -112,6 +115,7 @@ export default function InductionMotor3DViewer({
       showAllPins,
       partLabels,
       showPartLabels,
+      showEnvironment,
       animationState,
       choreography,
       choreoPlaying,
@@ -141,7 +145,7 @@ export default function InductionMotor3DViewer({
         entry.mat.envMapIntensity = p.envIntensity * entry.envScale;
       }
     }
-  }, [highlightedComponent, xray, exploded, animationTrigger, modelScale, modelOffset, autoRotate, effectivePresetKey, callout, stepPins, showAllPins, partLabels, showPartLabels, animationState, choreography, choreoPlaying, choreoSpeed, choreoReplayKey, choreoSeek, pinSafeInsets]);
+  }, [highlightedComponent, xray, exploded, animationTrigger, modelScale, modelOffset, autoRotate, effectivePresetKey, callout, stepPins, showAllPins, partLabels, showPartLabels, showEnvironment, animationState, choreography, choreoPlaying, choreoSpeed, choreoReplayKey, choreoSeek, pinSafeInsets]);
 
   useEffect(() => {
     if (resetSignal > 0 && controlsRef.current && cameraRef.current) {
@@ -255,12 +259,20 @@ export default function InductionMotor3DViewer({
     floor.receiveShadow = true;
     scene.add(floor);
 
+    let grid = null;
     if (!transparentBackground) {
-      const grid = new THREE.GridHelper(8, 20, 0xc7c0b0, 0xe2ddd0);
+      grid = new THREE.GridHelper(8, 20, 0xc7c0b0, 0xe2ddd0);
       grid.position.y = -0.952;
       grid.material.transparent = true;
       grid.material.opacity = 0.45;
+      grid.visible = !stateRef.current.showEnvironment;
       scene.add(grid);
+    }
+
+    const envRig = !transparentBackground ? createIndustrialEnvironment(machineId, -0.95) : null;
+    if (envRig) {
+      envRig.group.visible = Boolean(stateRef.current.showEnvironment);
+      scene.add(envRig.group);
     }
 
     const machineGroup = new THREE.Group();
@@ -716,6 +728,7 @@ export default function InductionMotor3DViewer({
         showAllPins: renderAllPins,
         partLabels: activeLabels,
         showPartLabels: renderPartLabels,
+        showEnvironment: renderEnv,
         animationState: animState,
         choreography: activeChoreo,
         choreoPlaying: isChoreoPlaying,
@@ -834,6 +847,26 @@ export default function InductionMotor3DViewer({
 
       // Smooth explode transition + one-shot 3/4 wide camera pull-back so all layers separate cleanly
       const desiredExplode = effectiveExplode || anim === 'EXPLODE_INTERNAL_CORE' ? 1 : 0;
+
+      // Toggle connected open industrial bay vs bare reference grid & drive live wire/pipe pulses
+      if (grid) {
+        grid.visible = !renderEnv;
+      }
+      if (envRig) {
+        const showBay = Boolean(renderEnv && !transparentBackground);
+        envRig.group.visible = showBay;
+        if (showBay) {
+          const isLotoLocked =
+            (activeBeat?.prop?.type === 'BreakerUnit' && activeBeat?.prop?.action === 'FLIP_OFF') ||
+            (activeBeat?.prop?.type === 'LotoPadlock' && activeBeat?.prop?.action === 'CLAMP');
+          const isPowered = mode !== 'FAILED' && mode !== 'START_FAILURE' && !isLotoLocked;
+          envRig.update(t, dt, {
+            isPowered,
+            flowSpeed,
+            exploded: desiredExplode === 1
+          });
+        }
+      }
       if (desiredExplode !== prevDesiredExplode) {
         const [cx, cy, cz] = cfg.cameraOffset || [2.6, 1.65, 2.9];
         if (desiredExplode === 1) {
@@ -1218,6 +1251,7 @@ export default function InductionMotor3DViewer({
       particleGeo.dispose();
       particleMat.dispose();
       particleTex.dispose();
+      envRig?.dispose();
       propPool.forEach((p) => p.dispose());
       arrowPool.forEach((a) => a.dispose());
       controls.dispose();

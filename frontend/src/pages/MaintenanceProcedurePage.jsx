@@ -10,6 +10,7 @@ import {
   ChevronRight,
   Clock,
   Eye,
+  Factory,
   Gauge,
   HardHat,
   Layers,
@@ -87,6 +88,7 @@ export default function MaintenanceProcedurePage() {
   const [exploded, setExploded] = useState(false);
   const [showAllPins, setShowAllPins] = useState(true);
   const [showPartLabels, setShowPartLabels] = useState(false);
+  const [showEnvironment, setShowEnvironment] = useState(true);
   const [latestReading, setLatestReading] = useState(null);
   const [choreoPlaying, setChoreoPlaying] = useState(true);
   const [choreoSpeed, setChoreoSpeed] = useState(1);
@@ -138,6 +140,12 @@ export default function MaintenanceProcedurePage() {
           const sessionRes = await sessionPromiseRef.current.promise;
           if (active) setSession(sessionRes.data.session);
         } catch (sessionErr) {
+          // If the running backend enforces single-active-session lock (409), resume it seamlessly
+          const existingSession = sessionErr.response?.data?.session;
+          if (sessionErr.response?.status === 409 && existingSession) {
+            if (active) setSession(existingSession);
+            return;
+          }
           sessionPromiseRef.current = { key: '', promise: null };
           if (active) {
             setLoadError(
@@ -509,6 +517,7 @@ export default function MaintenanceProcedurePage() {
               showAllPins={showAllPins}
               partLabels={machine?.components || []}
               showPartLabels={showPartLabels}
+              showEnvironment={showEnvironment}
               animationState={animationState}
               choreography={stepChoreography}
               choreoPlaying={choreoPlaying}
@@ -645,6 +654,14 @@ export default function MaintenanceProcedurePage() {
               onClick={() => setShowPartLabels((v) => !v)}
             >
               <Tag size={14} /> Labels
+            </button>
+            <button
+              type="button"
+              className={`cockpit-tool-btn${showEnvironment ? ' is-active' : ''}`}
+              aria-pressed={showEnvironment}
+              onClick={() => setShowEnvironment((v) => !v)}
+            >
+              <Factory size={14} /> Bay
             </button>
             <button
               type="button"

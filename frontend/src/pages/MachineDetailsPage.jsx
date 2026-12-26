@@ -11,6 +11,7 @@ import {
   Download,
   ExternalLink,
   Eye,
+  Factory,
   Glasses,
   Info,
   Layers,
@@ -46,6 +47,7 @@ export default function MachineDetailsPage() {
   const [xray, setXray] = useState(false);
   const [exploded, setExploded] = useState(false);
   const [showPartLabels, setShowPartLabels] = useState(true);
+  const [showEnvironment, setShowEnvironment] = useState(true);
   const [latestReading, setLatestReading] = useState(null);
   const [previewMode, setPreviewMode] = useState('');
   const [unityLaunchInfo, setUnityLaunchInfo] = useState(null);
@@ -330,6 +332,14 @@ export default function MachineDetailsPage() {
               >
                 <Tag size={14} /> Labels
               </button>
+              <button
+                type="button"
+                className={`btn btn-secondary btn-sm${showEnvironment ? ' is-active' : ''}`}
+                aria-pressed={showEnvironment}
+                onClick={() => setShowEnvironment((value) => !value)}
+              >
+                <Factory size={14} /> Bay
+              </button>
             </div>
           </div>
 
@@ -346,6 +356,7 @@ export default function MachineDetailsPage() {
               exploded={exploded}
               partLabels={machine.components || []}
               showPartLabels={showPartLabels}
+              showEnvironment={showEnvironment}
               animationState={animationState}
               onSelectComponent={(key) => setSelectedCompKey(key)}
             />
