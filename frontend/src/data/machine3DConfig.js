@@ -36,13 +36,13 @@ export const MACHINE_3D_CONFIGS = {
       return null;
     },
     explodeVectors: {
-      MotorCasing: [0, 0.25, 0],
-      Stator: [0, 0, -0.38],
-      Rotor: [0.55, 0, 0],
-      Shaft: [0.85, 0, 0],
-      Bearings: [0.42, 0.22, 0],
-      CoolingFan: [-0.82, 0, 0],
-      TerminalBox: [0, 0.62, 0]
+      MotorCasing: [0, 0.92, 0],
+      Stator: [0, 0, 0],
+      Rotor: [0.95, 0, 0],
+      Shaft: [1.62, 0, 0],
+      Bearings: [0, 0, 0],
+      CoolingFan: [-1.45, 0, 0],
+      TerminalBox: [0, 1.55, 0]
     }
   },
 
@@ -58,7 +58,10 @@ export const MACHINE_3D_CONFIGS = {
       if (n.includes('coupling') || n.includes('motor')) return 'CouplingGuard';
       return 'VoluteCasing';
     },
-    isOuterShell: (n) => n.includes('volute casing') || n.includes('casing joint bolt'),
+    isOuterShell: (n) =>
+      n.includes('volute casing') ||
+      n.includes('casing joint bolt') ||
+      n.includes('bearing housing'),
     getSpinGroup: (n) => {
       if (
         n.includes('pump shaft') ||
@@ -71,13 +74,13 @@ export const MACHINE_3D_CONFIGS = {
       return null;
     },
     explodeVectors: {
-      VoluteCasing: [0.42, 0.28, 0],
-      Impeller: [0.68, 0, 0],
-      MechanicalSeal: [0.18, 0.36, 0],
-      PumpShaft: [-0.15, 0, 0],
-      BearingHousing: [-0.28, -0.18, 0],
-      SuctionFlange: [0.95, 0, 0],
-      CouplingGuard: [-0.72, 0, 0]
+      VoluteCasing: [0.15, 1.05, 0],
+      Impeller: [0.95, 0, 0],
+      MechanicalSeal: [0.22, 0.55, 0],
+      PumpShaft: [-0.32, 0, 0],
+      BearingHousing: [-0.35, 0.65, 0],
+      SuctionFlange: [1.62, 0, 0],
+      CouplingGuard: [-1.25, 0, 0]
     }
   },
 
@@ -119,23 +122,25 @@ export const MACHINE_3D_CONFIGS = {
       return 'AirendHousing';
     },
     isOuterShell: (n) =>
-      n.includes('cylinder barrel') ||
-      n.includes('cylinder head') ||
-      n.includes('crankcase') ||
-      n.includes('belt guard'),
+      !n.includes('oil') &&
+      (n.includes('cylinder barrel') ||
+        n.includes('cylinder head') ||
+        n.includes('crankcase') ||
+        n.includes('belt guard') ||
+        n.includes('air receiver')),
     getSpinGroup: (n) => {
       if (n.includes('flywheel')) return { group: 'comp_flywheel', speed: 0.7 };
       if (n.includes('motor pulley')) return { group: 'comp_motor_pulley', speed: 2.2 };
       return null;
     },
     explodeVectors: {
-      AirendHousing: [0, 0.38, -0.18],
-      ScrewRotors: [0, 0.22, 0.22],
-      OilSeparatorTank: [0, -0.25, 0],
-      IntakeFilter: [0.22, 0.55, -0.45],
-      Aftercooler: [-0.15, 0.62, 0.15],
-      DriveMotor: [0.22, 0.18, 0.55],
-      ControlPanel: [-0.52, 0.45, 0.22]
+      AirendHousing: [0, 1.08, -0.15],
+      ScrewRotors: [0, 0.55, 0.25],
+      OilSeparatorTank: [0, -0.12, 0],
+      IntakeFilter: [0.15, 1.35, -0.85],
+      Aftercooler: [0.95, 0.65, 0.12],
+      DriveMotor: [-0.45, 0.18, 1.05],
+      ControlPanel: [-0.95, 0.55, -0.12]
     }
   },
 
@@ -183,13 +188,13 @@ export const MACHINE_3D_CONFIGS = {
       return null;
     },
     explodeVectors: {
-      GearboxHousing: [0, 0.55, 0],
-      InputPinion: [-0.45, 0.18, -0.42],
-      HelicalBullGear: [0, 0.25, 0],
-      OutputShaft: [0.52, 0, 0.38],
-      TaperedBearings: [0.35, 0.32, 0.12],
-      OilSumpBreather: [-0.25, 0.62, 0.25],
-      OilSeals: [0.55, 0.12, -0.15]
+      GearboxHousing: [0, 1.05, 0],
+      InputPinion: [-0.42, 0.28, -1.05],
+      HelicalBullGear: [0, 0.35, 0],
+      OutputShaft: [0.92, 0.15, 0.95],
+      TaperedBearings: [0, 0.25, 0],
+      OilSumpBreather: [0.55, 1.25, 0.35],
+      OilSeals: [-0.75, 0.15, 0.55]
     }
   },
 
@@ -207,16 +212,19 @@ export const MACHINE_3D_CONFIGS = {
       if (n.includes('carrying bar') || n.includes('guiding bar') || n.includes('support column')) return 'CarryingBar';
       return 'FixedFramePlate';
     },
-    isOuterShell: (n) => n.includes('frame plate') || n.includes('pressure plate') || n.includes('end plate'),
+    isOuterShell: (n) =>
+      !n.includes('foot') &&
+      !n.includes('roller') &&
+      (n.includes('frame plate') || n.includes('pressure plate') || n.includes('end plate')),
     getSpinGroup: () => null,
     explodeVectors: {
-      FixedFramePlate: [-0.55, 0, 0],
+      FixedFramePlate: [-1.18, 0, 0],
       PlatePack: [0, 0, 0],
-      PlateGaskets: [0, 0.35, 0],
-      PressurePlate: [0.65, 0, 0],
-      TieBolts: [0, -0.35, 0.4],
-      PortConnections: [-0.7, 0.25, 0],
-      CarryingBar: [0, 0.55, 0]
+      PlateGaskets: [0, 0.92, 0],
+      PressurePlate: [1.18, 0, 0],
+      TieBolts: [0, -0.25, 0.82],
+      PortConnections: [-1.68, 0.15, 0],
+      CarryingBar: [0, 1.18, 0]
     }
   },
 
@@ -234,7 +242,11 @@ export const MACHINE_3D_CONFIGS = {
       if (n.includes('piston')) return 'PistonAssembly';
       return 'CylinderBarrel';
     },
-    isOuterShell: (n) => n.includes('cylinder barrel') || n.includes('oil tank') || n.includes('pump housing'),
+    isOuterShell: (n) =>
+      n.includes('cylinder barrel') ||
+      n.includes('oil tank') ||
+      n.includes('pump housing') ||
+      n.includes('pump end plate'),
     getSpinGroup: (n) => {
       if (n.includes('pump drive gear') || n.includes('pump drive shaft') || n.includes('drive coupling')) {
         return { group: 'hyd_pump_drive', speed: 1.4 };
@@ -245,13 +257,13 @@ export const MACHINE_3D_CONFIGS = {
       return null;
     },
     explodeVectors: {
-      CylinderBarrel: [0, 0.25, 0],
-      PistonRod: [0.75, 0, 0],
-      PistonAssembly: [0.35, 0.2, 0],
-      RodSeals: [0.55, 0.35, 0],
-      GearPump: [-0.6, 0, 0.35],
-      DirectionalValve: [-0.2, 0.55, 0.25],
-      HydraulicHoses: [0, 0.35, -0.35]
+      CylinderBarrel: [0, 0.85, 0],
+      PistonRod: [1.35, 0.32, 0],
+      PistonAssembly: [-1.15, 0.32, 0],
+      RodSeals: [0.55, 0.92, 0],
+      GearPump: [-1.05, -0.05, 0.52],
+      DirectionalValve: [0.78, 0.32, -0.62],
+      HydraulicHoses: [0, 0.28, 0.92]
     }
   },
 
@@ -277,14 +289,15 @@ export const MACHINE_3D_CONFIGS = {
       }
       return null;
     },
+    spinAxis: 'z',
     explodeVectors: {
-      RingGear: [0, 0.35, 0],
-      SunGear: [-0.65, 0, 0],
-      PlanetGears: [0, 0.15, 0.25],
-      PlanetCarrier: [0.55, 0, 0],
-      CarrierBearings: [0.35, 0.4, 0],
-      OilSeals: [0.75, 0.15, 0],
-      HousingCover: [0.85, 0, 0]
+      RingGear: [0, 0.88, 0],
+      SunGear: [0, 0, -1.25],
+      PlanetGears: [0, 0.12, -0.35],
+      PlanetCarrier: [0, 0, 0.78],
+      CarrierBearings: [0, 0.22, 0],
+      OilSeals: [0, 0, 1.38],
+      HousingCover: [0, 0.65, -0.88]
     }
   },
 
@@ -300,16 +313,20 @@ export const MACHINE_3D_CONFIGS = {
       if (n.includes('wedge') || n.includes('seat ring')) return 'WedgeGate';
       return 'ValveBody';
     },
-    isOuterShell: (n) => n.includes('valve body') || n.includes('bonnet'),
+    isOuterShell: (n) =>
+      !n.includes('gasket') &&
+      !n.includes('stud') &&
+      !n.includes('nut') &&
+      (n.includes('valve body') || n.includes('bonnet')),
     getSpinGroup: () => null,
     explodeVectors: {
-      ValveBody: [0, -0.25, 0],
-      WedgeGate: [0, 0.15, 0],
-      ValveStem: [0, 0.65, 0],
-      StemPacking: [0, 0.45, 0],
-      BonnetGasket: [0, 0.25, 0],
-      GlandFollower: [0, 0.55, 0],
-      Handwheel: [0, 0.9, 0]
+      ValveBody: [0, -0.10, 0],
+      WedgeGate: [0, 0.25, 0.95],
+      ValveStem: [0, 1.05, 0],
+      StemPacking: [0, 0.62, -0.52],
+      BonnetGasket: [0, 0.30, -0.48],
+      GlandFollower: [0, 0.88, 0.48],
+      Handwheel: [0, 1.62, 0]
     }
   },
 
@@ -325,7 +342,11 @@ export const MACHINE_3D_CONFIGS = {
       if (n.includes('main stator') || n.includes('output terminals')) return 'StatorWindings';
       return 'AlternatorHousing';
     },
-    isOuterShell: (n) => n.includes('alternator frame') || n.includes('nde bracket') || n.includes('sae adaptor') || n.includes('terminal box lid'),
+    isOuterShell: (n) =>
+      n.includes('alternator frame') ||
+      n.includes('nde bracket') ||
+      n.includes('sae adaptor') ||
+      n.includes('terminal box'),
     getSpinGroup: (n) => {
       if (
         n.includes('alternator shaft') ||
@@ -343,13 +364,13 @@ export const MACHINE_3D_CONFIGS = {
       return null;
     },
     explodeVectors: {
-      AlternatorHousing: [0, 0.3, 0],
-      StatorWindings: [0, 0, -0.38],
-      ClawRotor: [0.55, 0, 0],
-      RectifierBridge: [-0.6, 0.25, 0],
-      VoltageRegulator: [0, 0.65, 0],
-      AltBearings: [0.42, 0.25, 0],
-      CoolingPulley: [0.85, 0, 0]
+      AlternatorHousing: [0, 1.02, 0],
+      StatorWindings: [0, 0, 0],
+      ClawRotor: [0.92, 0, 0],
+      RectifierBridge: [-0.88, 0.18, 0],
+      VoltageRegulator: [-0.15, 1.38, 0],
+      AltBearings: [-1.45, 0, 0],
+      CoolingPulley: [1.55, 0, 0]
     }
   },
 
@@ -367,7 +388,9 @@ export const MACHINE_3D_CONFIGS = {
       if (n.includes('turbine')) return 'TurbineHousing';
       return 'CenterHousing';
     },
-    isOuterShell: (n) => n.includes('compressor housing') || n.includes('turbine housing') || n.includes('heat shield'),
+    isOuterShell: (n) =>
+      !n.includes('bolt') &&
+      (n.includes('compressor housing') || n.includes('turbine housing') || n.includes('heat shield')),
     getSpinGroup: (n) => {
       if (
         n.includes('compressor wheel') ||
@@ -384,13 +407,13 @@ export const MACHINE_3D_CONFIGS = {
       return null;
     },
     explodeVectors: {
-      CompressorHousing: [0.65, 0, 0],
-      CompressorWheel: [0.4, 0, 0],
-      CenterHousing: [0, 0.25, 0],
-      JournalBearings: [0, 0.42, 0],
-      TurbineWheel: [-0.4, 0, 0],
-      TurbineHousing: [-0.65, 0, 0],
-      WastegateActuator: [-0.2, 0.6, 0.35]
+      CompressorHousing: [-1.38, 0, 0],
+      CompressorWheel: [-0.78, 0, 0],
+      CenterHousing: [0, 0.78, 0],
+      JournalBearings: [0, 1.12, 0],
+      TurbineWheel: [0.78, 0, 0],
+      TurbineHousing: [1.42, 0, 0],
+      WastegateActuator: [0.28, 1.15, 0.68]
     }
   }
 };
@@ -409,7 +432,7 @@ export function getMachine3DConfig(machineId, fallbackModelUrl) {
 }
 
 export function isAnchorMesh(rawName = '') {
-  const n = rawName.toLowerCase();
+  const n = rawName.replace(/_+/g, ' ').toLowerCase();
   return (
     n.includes('display stand') ||
     n.includes('baseplate') ||

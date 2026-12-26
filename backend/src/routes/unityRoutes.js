@@ -4,18 +4,78 @@ import Machine from '../models/Machine.js';
 import MaintenanceProcedure from '../models/MaintenanceProcedure.js';
 import MaintenanceHistory from '../models/MaintenanceHistory.js';
 import FaultRecord from '../models/FaultRecord.js';
+import TroubleshootGuide from '../models/TroubleshootGuide.js';
 import { requireAuth, verifyUnityLaunchToken } from '../middleware/authMiddleware.js';
+import { setSimulationScenario } from '../services/telemetryEngine.js';
+import { getDatasetInfo } from '../data/benchmarkDatasets.js';
 
 const router = express.Router();
 
-// Stores the most recently issued Unity launch session in memory for seamless Editor Play-mode handoff
+// Stores the most recently issued Unity launch session in memory for live Editor Play-Mode handoff
 let latestLaunchSession = null;
+let lastLaunchSeq = Date.now();
+let lastUnityHeartbeat = null;
 
-// GET /api/unity/latest-session - Returns the latest launch token issued by the web portal
+const HEARTBEAT_TTL_MS = 10000;
+
+function getUnityStatusSnapshot() {
+  const ageMs = lastUnityHeartbeat ? Date.now() - lastUnityHeartbeat.receivedAtMs : null;
+  const connected = ageMs !== null && ageMs <= HEARTBEAT_TTL_MS;
+  return {
+    connected,
+    ageMs,
+    heartbeat: lastUnityHeartbeat
+      ? {
+          sessionId: lastUnityHeartbeat.sessionId,
+          machineId: lastUnityHeartbeat.machineId,
+          mode: lastUnityHeartbeat.mode,
+          clientKind: lastUnityHeartbeat.clientKind,
+          lastSeenAt: lastUnityHeartbeat.lastSeenAt
+        }
+      : null,
+    latestSession: latestLaunchSession
+      ? {
+          launchSeq: latestLaunchSession.launchSeq,
+          sessionId: latestLaunchSession.sessionId,
+          machineId: latestLaunchSession.machineId,
+          procedureCode: latestLaunchSession.procedureCode,
+          mode: latestLaunchSession.mode,
+          issuedAt: latestLaunchSession.issuedAt
+        }
+      : null
+  };
+}
+
+// GET /api/unity/status - Live 2-way connection status shown on the web portal Launch drawer
+router.get('/status', (req, res) => {
+  res.json(getUnityStatusSnapshot());
+});
+
+// POST /api/unity/heartbeat - Sent periodically by Unity Editor Play Mode or built executable
+router.post('/heartbeat', (req, res) => {
+  const { sessionId = '', machineId = '', mode = 'DIGITAL_TWIN', clientKind = 'UNITY_EDITOR' } = req.body || {};
+  lastUnityHeartbeat = {
+    sessionId,
+    machineId: String(machineId).toUpperCase(),
+    mode,
+    clientKind,
+    lastSeenAt: new Date().toISOString(),
+    receivedAtMs: Date.now()
+  };
+
+  const io = req.app.get('io');
+  if (io) {
+    io.emit('unity:heartbeat', getUnityStatusSnapshot());
+  }
+
+  res.json({ ok: true, connected: true });
+});
+
+// GET /api/unity/latest-session - Polled by Unity Play Mode for live machine/mode hot-switching
 router.get('/latest-session', (req, res) => {
   if (!latestLaunchSession) {
     return res.status(404).json({
-      message: 'No active Unity launch session yet. Click Launch Unity Digital Twin in the web portal.'
+      message: 'No active Unity launch session yet. Click Launch Unity digital twin in the web portal.'
     });
   }
   res.json(latestLaunchSession);
@@ -32,10 +92,16 @@ router.post('/launch-token', requireAuth, async (req, res) => {
     const validModes = ['DIGITAL_TWIN', 'AR', 'VR'];
     const selectedMode = validModes.includes(mode) ? mode : 'DIGITAL_TWIN';
 
-    // Create active MaintenanceHistory session so Unity progress updates attach directly to MongoDB
+    // Pick machine's actual procedure if caller didn't pass one
+    let resolvedProcCode = procedureCode;
+    if (!resolvedProcCode) {
+      const firstProc = await MaintenanceProcedure.findOne({ machineId: upperId }).lean();
+      resolvedProcCode = firstProc?.procedureCode || 'PROC-MTR-OVERHEAT-01';
+    }
+
     const session = await MaintenanceHistory.create({
       machineId: upperId,
-      procedureCode: procedureCode || 'PROC-MTR-OVERHEAT-01',
+      procedureCode: resolvedProcCode,
       technicianName: req.user.name,
       technicianBadgeId: req.user.badgeId,
       executionMode: `UNITY_${selectedMode}`,
@@ -46,7 +112,7 @@ router.post('/launch-token', requireAuth, async (req, res) => {
     const launchToken = jwt.sign(
       {
         machineId: upperId,
-        procedureCode: procedureCode || 'PROC-MTR-OVERHEAT-01',
+        procedureCode: resolvedProcCode,
         mode: selectedMode,
         sessionId: session._id.toString(),
         technicianName: req.user.name,
@@ -56,40 +122,58 @@ router.post('/launch-token', requireAuth, async (req, res) => {
       { expiresIn: '15m' }
     );
 
-    const deepLinkUri = `indusxr://launch?token=${launchToken}&api=${encodeURIComponent(
-      `http://localhost:${process.env.PORT || 5000}/api`
-    )}`;
+    const apiUrl = `http://localhost:${process.env.PORT || 5000}/api`;
+    const deepLinkUri = `indusxr://launch?token=${launchToken}&api=${encodeURIComponent(apiUrl)}`;
 
+    lastLaunchSeq += 1;
     latestLaunchSession = {
+      launchSeq: lastLaunchSeq,
       launchToken,
       deepLinkUri,
       sessionId: session._id,
       machineId: upperId,
-      procedureCode: procedureCode || 'PROC-MTR-OVERHEAT-01',
+      procedureCode: resolvedProcCode,
       mode: selectedMode,
       issuedAt: new Date().toISOString()
     };
 
+    const io = req.app.get('io');
+    if (io) {
+      io.emit('unity:launch', {
+        launchSeq: latestLaunchSession.launchSeq,
+        sessionId: latestLaunchSession.sessionId,
+        machineId: upperId,
+        procedureCode: resolvedProcCode,
+        mode: selectedMode,
+        issuedAt: latestLaunchSession.issuedAt
+      });
+    }
+
     res.json({
+      launchSeq: latestLaunchSession.launchSeq,
       launchToken,
       deepLinkUri,
       sessionId: session._id,
-      expiresInSeconds: 900
+      machineId: upperId,
+      procedureCode: resolvedProcCode,
+      expiresInSeconds: 900,
+      unityStatus: getUnityStatusSnapshot()
     });
   } catch (error) {
     res.status(500).json({ message: 'Failed to generate Unity launch token', error: error.message });
   }
 });
 
-// GET /api/unity/bootstrap - Hydrate Unity scene with full machine, components, active faults & procedure steps
+// GET /api/unity/bootstrap - Hydrate Unity scene with machine, procedure, faults, guides & dataset provenance
 router.get('/bootstrap', verifyUnityLaunchToken, async (req, res) => {
   try {
     const { machineId, procedureCode, mode, sessionId, technicianName } = req.unitySession;
-    const [machine, procedure, openFaults, session] = await Promise.all([
+    const [machine, procedure, openFaults, session, troubleshootGuides] = await Promise.all([
       Machine.findOne({ machineId }).lean(),
       MaintenanceProcedure.findOne({ procedureCode }).lean(),
       FaultRecord.find({ machineId, resolved: false }).lean(),
-      MaintenanceHistory.findById(sessionId).lean()
+      MaintenanceHistory.findById(sessionId).lean(),
+      TroubleshootGuide.find({ machineId }).lean()
     ]);
 
     if (!machine) return res.status(404).json({ message: 'Target machine not found' });
@@ -101,14 +185,16 @@ router.get('/bootstrap', verifyUnityLaunchToken, async (req, res) => {
       machine,
       procedure,
       openFaults,
-      session
+      session,
+      troubleshootGuides,
+      datasetInfo: getDatasetInfo(machineId)
     });
   } catch (error) {
     res.status(500).json({ message: 'Unity bootstrap failed', error: error.message });
   }
 });
 
-// POST /api/unity/progress - Receive step completions from Unity C# client
+// POST /api/unity/progress - Receive step completions from Unity C# client (safety-gate enforced)
 router.post('/progress', verifyUnityLaunchToken, async (req, res) => {
   try {
     const { sessionId } = req.unitySession;
@@ -118,19 +204,48 @@ router.post('/progress', verifyUnityLaunchToken, async (req, res) => {
     if (!session) return res.status(404).json({ message: 'Session not found' });
 
     const procedure = await MaintenanceProcedure.findOne({ procedureCode: session.procedureCode });
-    if (!session.completedSteps.some((s) => s.stepNumber === Number(stepNumber))) {
+    if (!procedure) return res.status(404).json({ message: 'Procedure definition missing' });
+
+    const targetStep = procedure.steps.find((s) => s.stepNumber === Number(stepNumber));
+    if (!targetStep) return res.status(400).json({ message: 'Invalid step number' });
+
+    // Enforce sequential LOTO safety gate identically to web PATCH /api/maintenance/sessions/:id/step
+    const priorUnverifiedSafety = procedure.steps.find(
+      (s) =>
+        s.stepNumber < targetStep.stepNumber &&
+        s.isSafetyCritical &&
+        !session.completedSteps.some((c) => c.stepNumber === s.stepNumber && c.safetyVerified)
+    );
+    if (priorUnverifiedSafety) {
+      return res.status(403).json({
+        message: `Safety Lock: Step ${priorUnverifiedSafety.stepNumber} (${priorUnverifiedSafety.title}) must be safety-verified before proceeding.`
+      });
+    }
+
+    if (targetStep.isSafetyCritical && !safetyVerified) {
+      return res.status(400).json({
+        message: 'Explicit safety verification is required for this safety-critical step.'
+      });
+    }
+
+    if (!session.completedSteps.some((s) => s.stepNumber === targetStep.stepNumber)) {
       session.completedSteps.push({
-        stepNumber: Number(stepNumber),
+        stepNumber: targetStep.stepNumber,
         completedAt: new Date(),
         safetyVerified: Boolean(safetyVerified)
       });
     }
     if (notes) session.notes = notes;
 
-    if (procedure && session.completedSteps.length >= procedure.steps.length) {
+    if (session.completedSteps.length >= procedure.steps.length) {
       session.status = 'COMPLETED';
       session.completedAt = new Date();
       await Machine.updateOne({ machineId: session.machineId }, { status: 'OPERATIONAL' });
+      await FaultRecord.updateMany(
+        { machineId: session.machineId, resolved: false },
+        { resolved: true, resolvedAt: new Date() }
+      );
+      setSimulationScenario(session.machineId, 'NORMAL');
     }
 
     await session.save();
@@ -150,9 +265,14 @@ router.post('/progress', verifyUnityLaunchToken, async (req, res) => {
     res.status(500).json({ message: 'Failed to sync Unity progress', error: error.message });
   }
 });
-// GET /api/unity/latest-dev-session - Allows Unity Editor to auto-connect without manual token copy-paste
+
+// GET /api/unity/latest-dev-session - Prefers web-portal latestLaunchSession, else creates a dev session
 router.get('/latest-dev-session', async (req, res) => {
   try {
+    if (latestLaunchSession) {
+      return res.json(latestLaunchSession);
+    }
+
     const latest = await MaintenanceHistory.findOne({ status: 'IN_PROGRESS' })
       .sort({ createdAt: -1 })
       .lean();
@@ -160,15 +280,17 @@ router.get('/latest-dev-session', async (req, res) => {
     const procedureCode = latest?.procedureCode || 'PROC-MTR-OVERHEAT-01';
     const mode = (latest?.executionMode || 'UNITY_DIGITAL_TWIN').replace('UNITY_', '');
 
-    const session = latest || await MaintenanceHistory.create({
-      machineId,
-      procedureCode,
-      technicianName: 'Senior Field Technician',
-      technicianBadgeId: 'TECH-104',
-      executionMode: `UNITY_${mode}`,
-      status: 'IN_PROGRESS',
-      completedSteps: []
-    });
+    const session =
+      latest ||
+      (await MaintenanceHistory.create({
+        machineId,
+        procedureCode,
+        technicianName: 'Senior Field Technician',
+        technicianBadgeId: 'TECH-104',
+        executionMode: `UNITY_${mode}`,
+        status: 'IN_PROGRESS',
+        completedSteps: []
+      }));
 
     const launchToken = jwt.sign(
       {
@@ -183,9 +305,21 @@ router.get('/latest-dev-session', async (req, res) => {
       { expiresIn: '1h' }
     );
 
-    res.json({ launchToken });
+    lastLaunchSeq += 1;
+    latestLaunchSession = {
+      launchSeq: lastLaunchSeq,
+      launchToken,
+      sessionId: session._id,
+      machineId,
+      procedureCode,
+      mode,
+      issuedAt: new Date().toISOString()
+    };
+
+    res.json(latestLaunchSession);
   } catch (err) {
     res.status(500).json({ message: 'Failed to fetch dev session', error: err.message });
   }
 });
+
 export default router;

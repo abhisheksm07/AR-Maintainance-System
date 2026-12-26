@@ -6,6 +6,7 @@ namespace IndusXR.Core
     [Serializable]
     public class LatestSessionResponse
     {
+        public long launchSeq;
         public string launchToken;
         public string deepLinkUri;
         public string sessionId;
@@ -22,6 +23,8 @@ namespace IndusXR.Core
         public float rpm;
         public float vibrationMmS;
         public float torqueNm;
+        public string source;
+        public string datasetRef;
         public string createdAt;
     }
 
@@ -41,6 +44,7 @@ namespace IndusXR.Core
     {
         public string machineId;
         public string scenario;
+        public DatasetInfoDto datasetInfo;
         public List<TelemetryReadingDto> readings;
         public List<TelemetryFaultDto> faults;
     }

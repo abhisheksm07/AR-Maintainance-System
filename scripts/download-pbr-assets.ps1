@@ -35,7 +35,6 @@ $sets = @(
   @{ Folder = 'cast_iron';      Id = 'Metal049A' },
   @{ Folder = 'brushed_steel';  Id = 'Metal027' },
   @{ Folder = 'copper';         Id = 'Metal032' },
-  @{ Folder = 'painted_metal';  Id = 'PaintedMetal015' },
   @{ Folder = 'rubber';         Id = 'Rubber004' }
 )
 

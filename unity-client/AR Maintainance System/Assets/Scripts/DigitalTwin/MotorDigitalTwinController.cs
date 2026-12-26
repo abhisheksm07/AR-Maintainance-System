@@ -14,11 +14,15 @@ namespace IndusXR.DigitalTwin
         public List<Transform> rotatingParts = new List<Transform>();
         public List<Renderer> terminalLedRenderers = new List<Renderer>();
         public List<Renderer> fluxRingRenderers = new List<Renderer>();
+        public List<string> outerShellKeys = new List<string>();
+        public Vector3 rotationAxis = Vector3.up;
+        public bool isGlbModel = false;
         public Animator motorAnimator;
 
         private float _targetExplode = 0f;
         private float _currentExplode = 0f;
         private bool _xrayEnabled = false;
+        public bool IsXRayEnabled => _xrayEnabled;
         private float _liveRpm = 1480f;
         private float _targetRpmScale = 1f;
         private float _currentRpmScale = 1f;
@@ -91,23 +95,9 @@ namespace IndusXR.DigitalTwin
         {
             foreach (MotorComponentNode node in componentNodes)
             {
-                if (node.componentKey == componentKey)
+                if (node != null && node.componentKey == componentKey)
                 {
-                    node.SetFaultHighlighted(false);
-                    foreach (Renderer r in node.GetComponentsInChildren<Renderer>())
-                    {
-                        if (r != null)
-                        {
-                            Material mat = r.material;
-                            Color repairedColor = new Color(0.13f, 0.85f, 0.65f); // Calibrated emerald/cyan
-                            mat.color = repairedColor;
-                            if (mat.HasProperty("_EmissionColor"))
-                            {
-                                mat.EnableKeyword("_EMISSION");
-                                mat.SetColor("_EmissionColor", repairedColor * 1.5f);
-                            }
-                        }
-                    }
+                    node.SetRepairedVisual();
                 }
             }
         }
@@ -120,12 +110,20 @@ namespace IndusXR.DigitalTwin
         public void SetXRay(bool enabled)
         {
             _xrayEnabled = enabled;
+            bool hasExplicitOuterKeys = outerShellKeys != null && outerShellKeys.Count > 0;
             foreach (MotorComponentNode node in componentNodes)
             {
-                if (node.componentKey == "MotorCasing" ||
-                    node.componentKey == "VoluteCasing" ||
-                    node.componentKey == "AirendHousing" ||
-                    node.componentKey == "GearboxHousing")
+                if (node == null) continue;
+                bool isShell = node.isOuterShell ||
+                    (hasExplicitOuterKeys && outerShellKeys.Contains(node.componentKey)) ||
+                    (!hasExplicitOuterKeys && (
+                        node.componentKey == "MotorCasing" ||
+                        node.componentKey == "VoluteCasing" ||
+                        node.componentKey == "AirendHousing" ||
+                        node.componentKey == "GearboxHousing"
+                    ));
+
+                if (isShell)
                 {
                     node.SetXRayAlpha(_xrayEnabled ? 0.22f : 1.0f);
                 }
@@ -228,13 +226,13 @@ namespace IndusXR.DigitalTwin
             float effectiveRpm = _liveRpm * _currentRpmScale;
             if (effectiveRpm > 0.1f && rotatingParts != null)
             {
-                // Unity Cylinder primitives have their longitudinal axis along local Y
+                Vector3 axis = rotationAxis.sqrMagnitude > 0.001f ? rotationAxis.normalized : Vector3.up;
                 float degreesPerSecond = (effectiveRpm / 60f) * 360f * 0.15f;
                 foreach (Transform part in rotatingParts)
                 {
                     if (part != null)
                     {
-                        part.Rotate(Vector3.up, degreesPerSecond * Time.deltaTime, Space.Self);
+                        part.Rotate(axis, degreesPerSecond * Time.deltaTime, Space.Self);
                     }
                 }
             }

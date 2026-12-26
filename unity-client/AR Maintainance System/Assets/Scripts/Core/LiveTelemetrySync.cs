@@ -38,9 +38,9 @@ namespace IndusXR.Core
 
         private void Start()
         {
-            if (!string.IsNullOrEmpty(machineId))
+            if (_pollRoutine == null && !string.IsNullOrEmpty(machineId))
             {
-                StartCoroutine(PollTelemetryLoop());
+                _pollRoutine = StartCoroutine(PollTelemetryLoop());
             }
         }
 
@@ -108,9 +108,23 @@ namespace IndusXR.Core
                 motorController.SetFaultedComponents(faultedComponents);
             }
 
-            if (hudController != null && latest != null)
+            if (hudController != null)
             {
-                hudController.RenderTelemetry(latest, alertSummary, hasCritical);
+                if (data.datasetInfo != null)
+                {
+                    hudController.RenderDatasetInfo(data.datasetInfo);
+                }
+
+                if (latest != null)
+                {
+                    string srcLabel = !string.IsNullOrEmpty(latest.source)
+                        ? latest.source
+                        : (data.datasetInfo != null ? data.datasetInfo.source : "");
+                    string srcText = !string.IsNullOrEmpty(latest.datasetRef)
+                        ? $"{srcLabel} · {latest.datasetRef}"
+                        : srcLabel;
+                    hudController.RenderTelemetry(latest, alertSummary, hasCritical, srcText);
+                }
             }
         }
 

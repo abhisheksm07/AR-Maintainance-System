@@ -1,27 +1,28 @@
 """
 Blender headless PBR upgrade pipeline for IndusXR Engine-X GLB models.
 
-What it does (for every .glb in frontend/public/assets/models/, skipping *_legacy.glb):
-  1. Clears scene and imports the .glb while preserving EVERY exact object/node name
-     (critical so machine3DConfig.js keeps 7/7 component mapping!).
-  2. Generates real Cube-Projected UVs (TEXCOORD_0) at uniform scale on every mesh
-     that lacks UVs — fixing the root cause (UV = 0/650) why Three.js ignored bumpMaps!
-  3. Assigns real CC0 photographed PBR image textures (BaseColor, NormalGL, Roughness,
-     Metalness) from assets-pipeline/textures/<category>/ matched by CAD part name.
-  4. Adds subtle crevice Ambient Occlusion multiplied into Base Color via Cycles bake
-     (or AO shader node when textures are missing) so cooling fins & bolt heads pop.
-  5. Exports clean glTF 2.0 binary (.glb) with embedded PBR textures (+Y Up, NO Join).
+Key improvements over raw Engine-X GLBs (which have UV=0 and TEX=0):
+  1. Preserves EVERY exact object/node name (keeps 7/7 component mapping in web & Unity).
+  2. Generates clean Cube-Projected UVs (TEXCOORD_0) at consistent physical scale.
+  3. Bakes real tinted BaseColor maps directly as image files (NO ShaderNodeMix nodes
+     that Blender's glTF 2.0 exporter silently drops!), using the downloaded CC0
+     ambientCG 1K PBR sets in assets-pipeline/textures/.
+  4. Wires glTF-compliant Principled BSDF channels:
+       - Base Color (sRGB, tinted photo texture -> baseColorTexture)
+       - Roughness (Non-Color -> metallicRoughnessTexture G)
+       - Metalness (Non-Color -> metallicRoughnessTexture B)
+       - NormalGL  (Non-Color -> ShaderNodeNormalMap -> normalTexture)
+       - Occlusion (when AmbientOcclusion map exists, via glTF Material Output node)
+  5. Uses authentic per-machine OEM industrial enamel colors instead of one flat blue.
 
 Usage:
   blender --background --python scripts/blender-pbr-upgrade.py
   blender --background --python scripts/blender-pbr-upgrade.py -- --model electric_induction_motor.glb
-  blender --background --python scripts/blender-pbr-upgrade.py -- --no-bake   # fast pass
 """
 
 import os
 import sys
 import glob
-import math
 import bpy  # type: ignore
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -29,16 +30,31 @@ ROOT_DIR = os.path.abspath(os.path.join(SCRIPT_DIR, ".."))
 MODELS_DIR = os.path.join(ROOT_DIR, "frontend", "public", "assets", "models")
 OUT_DIR = os.path.join(ROOT_DIR, "assets-pipeline", "textured")
 TEX_DIR = os.path.join(ROOT_DIR, "assets-pipeline", "textures")
+TINTED_DIR = os.path.join(TEX_DIR, "_tinted")
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 ONLY_MODEL = None
-NO_BAKE = "--no-bake" in argv
 if "--model" in argv:
     idx = argv.index("--model")
     if idx + 1 < len(argv):
         ONLY_MODEL = argv[idx + 1]
 
 os.makedirs(OUT_DIR, exist_ok=True)
+os.makedirs(TINTED_DIR, exist_ok=True)
+
+# Authentic OEM industrial enamel body colors per machine file
+MACHINE_ENAMEL_COLORS = {
+    "electric_induction_motor.glb": (0.12, 0.34, 0.62, 1.0),  # ABB Industrial Blue
+    "centrifugal_process_pump.glb": (0.09, 0.36, 0.44, 1.0),  # KSB Deep Process Teal
+    "rotary_screw_compressor.glb":  (0.24, 0.31, 0.38, 1.0),  # Atlas Industrial Slate
+    "gearbox_assy.glb":             (0.18, 0.27, 0.39, 1.0),  # SEW Charcoal-Blue
+    "plate_heat_exchanger.glb":     (0.11, 0.32, 0.56, 1.0),  # Alfa Laval Frame Blue
+    "hydraulic_cylinder.glb":       (0.76, 0.52, 0.08, 1.0),  # Industrial Hydraulic Ochre
+    "planetary_gearbox.glb":        (0.22, 0.26, 0.31, 1.0),  # Hardened Gunmetal Grey
+    "gate_valve.glb":               (0.20, 0.24, 0.28, 1.0),  # Ductile Cast Iron Grey
+    "synchronous_alternator.glb":   (0.16, 0.22, 0.30, 1.0),  # Stamford Deep Navy-Grey
+    "turbocharger.glb":             (0.58, 0.61, 0.65, 1.0),  # Cast Aluminum Housing
+}
 
 
 def find_tex(folder, suffixes):
@@ -56,54 +72,101 @@ def load_img(path, non_color=False):
     if not path:
         return None
     img = bpy.data.images.load(path, check_existing=True)
-    if non_color:
-        img.colorspace_settings.name = "Non-Color"
+    img.colorspace_settings.name = "Non-Color" if non_color else "sRGB"
     return img
 
 
-def classify_part(name):
+def make_tinted_color_map(src_path, tint_rgba, cache_key, strength=0.65):
+    """Creates a glTF-safe tinted sRGB JPG/PNG baked on disk (no ShaderNodeMix lost on export)."""
+    if not src_path:
+        return None
+    out_path = os.path.join(TINTED_DIR, f"{cache_key}.png")
+    if os.path.exists(out_path):
+        return out_path
+
+    src = bpy.data.images.load(src_path, check_existing=False)
+    w, h = src.size
+    # Read flat RGBA float pixels and tint RGB toward OEM enamel color while preserving grain/scratches
+    try:
+        import numpy as np  # bundled inside Blender
+        px = np.array(src.pixels[:], dtype=np.float32).reshape((h, w, 4))
+        rgb = px[:, :, :3]
+        # Normalize luminance slightly so dark metals still take colored paint realistically
+        lum = np.clip(rgb.mean(axis=2, keepdims=True) * 1.35 + 0.25, 0.15, 1.25)
+        tint = np.array(tint_rgba[:3], dtype=np.float32).reshape((1, 1, 3))
+        tinted = np.clip(rgb * (1.0 - strength) + (tint * lum) * strength, 0.0, 1.0)
+        px[:, :, :3] = tinted
+        px[:, :, 3] = 1.0
+
+        dst = bpy.data.images.new(name=f"tinted_{cache_key}", width=w, height=h, alpha=False)
+        dst.colorspace_settings.name = "sRGB"
+        dst.pixels.foreach_set(px.ravel())
+        dst.filepath_raw = out_path
+        dst.file_format = "PNG"
+        dst.save()
+        bpy.data.images.remove(dst)
+    finally:
+        bpy.data.images.remove(src)
+
+    return out_path
+
+
+def classify_part(name, model_filename):
     n = name.lower()
-    if any(k in n for k in ["hot water channel"]):
-        return ("fluid_hot", (0.90, 0.29, 0.18, 0.62), 0.05, 0.16, None)
-    if any(k in n for k in ["cold water channel"]):
-        return ("fluid_cold", (0.06, 0.65, 0.91, 0.62), 0.05, 0.16, None)
+    enamel = MACHINE_ENAMEL_COLORS.get(model_filename, (0.17, 0.31, 0.46, 1.0))
+
+    if "hot water channel" in n:
+        return ("fluid_hot", (0.90, 0.29, 0.18, 0.62), 0.05, 0.16, None, 0.0)
+    if "cold water channel" in n:
+        return ("fluid_cold", (0.06, 0.65, 0.91, 0.62), 0.05, 0.16, None, 0.0)
     if any(k in n for k in ["hydraulic oil", "gear oil", "crankcase oil"]):
-        return ("fluid_oil", (0.85, 0.60, 0.14, 0.72), 0.08, 0.12, None)
+        return ("fluid_oil", (0.85, 0.60, 0.14, 0.72), 0.08, 0.12, None, 0.0)
     if any(k in n for k in ["sight glass", "gauge"]):
-        return ("glass", (0.86, 0.93, 1.0, 0.42), 0.05, 0.06, None)
+        return ("glass", (0.86, 0.93, 1.0, 0.42), 0.05, 0.06, None, 0.0)
     if any(k in n for k in ["coil", "winding", "damper", "armature"]):
-        return ("copper", (0.72, 0.38, 0.16, 1.0), 0.90, 0.28, "copper")
+        return ("copper", (0.80, 0.44, 0.20, 1.0), 0.94, 0.26, "copper", 0.55)
     if any(k in n for k in ["turbine housing", "turbine inlet", "turbine outlet"]):
-        return ("inconel_cast", (0.36, 0.27, 0.22, 1.0), 0.75, 0.58, "cast_iron")
+        return ("inconel_cast", (0.38, 0.26, 0.20, 1.0), 0.72, 0.58, "cast_iron", 0.62)
     if any(k in n for k in ["turbine wheel", "turbine blade", "heat shield"]):
-        return ("inconel", (0.45, 0.40, 0.36, 1.0), 0.90, 0.34, "brushed_steel")
+        return ("inconel", (0.48, 0.42, 0.36, 1.0), 0.90, 0.32, "brushed_steel", 0.55)
     if any(k in n for k in ["journal bearing", "thrust bearing", "thrust washer", "yoke nut", "backseat bushing", "banjo", "grease fitting"]):
-        return ("bronze", (0.76, 0.57, 0.27, 1.0), 0.90, 0.28, "brushed_steel")
+        return ("bronze", (0.79, 0.58, 0.25, 1.0), 0.92, 0.26, "brushed_steel", 0.72)
     if any(k in n for k in ["gasket", "seal", "packing", "hose", "belt", "spider", "wiper", "cable gland", "lining"]):
-        return ("rubber", (0.13, 0.15, 0.17, 1.0), 0.04, 0.82, "rubber")
+        return ("rubber", (0.12, 0.13, 0.15, 1.0), 0.03, 0.84, "rubber", 0.35)
     if "handwheel" in n:
-        return ("handwheel", (0.72, 0.15, 0.14, 1.0), 0.22, 0.35, "painted_metal")
+        return ("handwheel", (0.72, 0.13, 0.12, 1.0), 0.18, 0.36, "painted_metal", 0.78)
     if any(k in n for k in ["belt guard", "coupling guard", "tightening bolt cover"]):
-        return ("safety_yellow", (0.89, 0.63, 0.04, 1.0), 0.18, 0.34, "painted_metal")
+        return ("safety_yellow", (0.90, 0.64, 0.04, 1.0), 0.15, 0.34, "painted_metal", 0.80)
     if any(k in n for k in ["hot water inlet", "hot water outlet"]):
-        return ("hot_port", (0.78, 0.24, 0.17, 1.0), 0.28, 0.42, "cast_iron")
+        return ("hot_port", (0.78, 0.24, 0.17, 1.0), 0.25, 0.42, "cast_iron", 0.78)
     if any(k in n for k in ["cold water inlet", "cold water outlet"]):
-        return ("cold_port", (0.11, 0.44, 0.65, 1.0), 0.28, 0.42, "cast_iron")
+        return ("cold_port", (0.10, 0.44, 0.68, 1.0), 0.25, 0.42, "cast_iron", 0.78)
     if "piston rod" in n:
-        return ("chrome", (0.91, 0.93, 0.95, 1.0), 0.98, 0.09, "brushed_steel")
+        return ("chrome", (0.93, 0.95, 0.97, 1.0), 0.98, 0.08, "brushed_steel", 0.40)
     if any(k in n for k in ["shaft", "stem", "gear", "pinion", "bearing", "bolt", "nut", "stud", "key", "tie rod", "actuator rod", "clamp", "piston", "connecting rod", "valve spool", "heat transfer plate", "start plate", "end plate", "carrying bar", "guiding bar", "compressor wheel", "compressor blade", "splitter blade", "impeller"]):
-        return ("steel", (0.80, 0.83, 0.87, 1.0), 0.92, 0.24, "brushed_steel")
+        return ("steel", (0.82, 0.85, 0.89, 1.0), 0.92, 0.24, "brushed_steel", 0.35)
     if any(k in n for k in ["compressor housing", "compressor inlet", "compressor backplate", "intercooler", "aftercooler"]):
-        return ("aluminum", (0.73, 0.77, 0.81, 1.0), 0.86, 0.34, "cast_iron")
+        return ("aluminum", (0.76, 0.79, 0.83, 1.0), 0.88, 0.32, "cast_iron", 0.40)
     if any(k in n for k in ["display stand", "baseplate", "base frame", "base plate", "saddle plate", "foot"]):
-        return ("stand", (0.16, 0.19, 0.23, 1.0), 0.32, 0.62, "cast_iron")
+        return ("stand", (0.14, 0.16, 0.19, 1.0), 0.30, 0.65, "cast_iron", 0.55)
     if any(k in n for k in ["air receiver", "oil tank", "separator"]):
-        return ("tank", (0.14, 0.34, 0.54, 1.0), 0.30, 0.34, "painted_metal")
-    return ("enamel_cast", (0.17, 0.31, 0.46, 1.0), 0.42, 0.44, "cast_iron")
+        return ("tank", (0.14, 0.34, 0.54, 1.0), 0.28, 0.34, "painted_metal", 0.78)
+
+    slug = os.path.splitext(model_filename)[0]
+    return (f"enamel_{slug}", enamel, 0.36, 0.40, "painted_metal", 0.78)
 
 
-def build_material(name):
-    preset_key, color, metallic, roughness, tex_folder = classify_part(name)
+def get_or_create_ao_group():
+    name = "glTF Material Output"
+    if name in bpy.data.node_groups:
+        return bpy.data.node_groups[name]
+    ng = bpy.data.node_groups.new(name, "ShaderNodeTree")
+    ng.interface.new_socket(name="Occlusion", in_out="INPUT", socket_type="NodeSocketFloat")
+    return ng
+
+
+def build_material(name, model_filename):
+    preset_key, color, metallic, roughness, tex_folder, tint_strength = classify_part(name, model_filename)
     mat_name = f"PBR_{preset_key}"
     if mat_name in bpy.data.materials:
         return bpy.data.materials[mat_name]
@@ -120,61 +183,55 @@ def build_material(name):
     bsdf.inputs["Base Color"].default_value = color
     bsdf.inputs["Metallic"].default_value = metallic
     bsdf.inputs["Roughness"].default_value = roughness
+
     if color[3] < 1.0:
         bsdf.inputs["Alpha"].default_value = color[3]
-        mat.blend_method = "BLEND" if hasattr(mat, "blend_method") else "HASHED"
+        if hasattr(mat, "blend_method"):
+            mat.blend_method = "BLEND"
 
-    # Coat sheen on painted industrial enamel & fluids
-    if preset_key in ("enamel_cast", "tank", "handwheel", "safety_yellow", "fluid_hot", "fluid_cold", "fluid_oil", "glass"):
+    if preset_key.startswith("enamel_") or preset_key in ("tank", "handwheel", "safety_yellow", "fluid_hot", "fluid_cold", "fluid_oil", "glass"):
         if "Coat Weight" in bsdf.inputs:
             bsdf.inputs["Coat Weight"].default_value = 0.55
             bsdf.inputs["Coat Roughness"].default_value = 0.22
 
-    # Attach real CC0 photographed PBR image maps when present
+    # Attach real CC0 photographed PBR image maps directly (100% glTF 2.0 exporter compatible!)
     if tex_folder:
-        tex_coord = nt.nodes.new("ShaderNodeTexCoord")
-        mapping = nt.nodes.new("ShaderNodeMapping")
-        mapping.inputs["Scale"].default_value = (4.0, 4.0, 4.0)
-        nt.links.new(tex_coord.outputs["UV"], mapping.inputs["Vector"])
-
         c_path = find_tex(tex_folder, ["color", "albedo", "diff"])
         r_path = find_tex(tex_folder, ["roughness", "rough"])
-        n_path = find_tex(tex_folder, ["normalgl", "normal"])
+        n_path = find_tex(tex_folder, ["normalgl"]) or find_tex(tex_folder, ["normal"])
         m_path = find_tex(tex_folder, ["metalness", "metallic"])
+        ao_path = find_tex(tex_folder, ["ambientocclusion", "ao"])
 
-        if c_path and preset_key not in ("enamel_cast", "tank", "handwheel", "safety_yellow", "hot_port", "cold_port"):
+        if c_path:
+            final_c_path = make_tinted_color_map(c_path, color, preset_key, tint_strength) if tint_strength > 0 else c_path
             tex_c = nt.nodes.new("ShaderNodeTexImage")
-            tex_c.image = load_img(c_path, non_color=False)
-            nt.links.new(mapping.outputs["Vector"], tex_c.inputs["Vector"])
-            # Multiply real photo texture subtly with target industrial tint
-            mix = nt.nodes.new("ShaderNodeMix")
-            mix.data_type = "RGBA"
-            mix.blend_type = "MULTIPLY"
-            mix.inputs["Factor"].default_value = 0.55
-            mix.inputs["A"].default_value = color
-            nt.links.new(tex_c.outputs["Color"], mix.inputs["B"])
-            nt.links.new(mix.outputs["Result"], bsdf.inputs["Base Color"])
+            tex_c.image = load_img(final_c_path, non_color=False)
+            nt.links.new(tex_c.outputs["Color"], bsdf.inputs["Base Color"])
 
         if r_path:
             tex_r = nt.nodes.new("ShaderNodeTexImage")
             tex_r.image = load_img(r_path, non_color=True)
-            nt.links.new(mapping.outputs["Vector"], tex_r.inputs["Vector"])
             nt.links.new(tex_r.outputs["Color"], bsdf.inputs["Roughness"])
 
-        if m_path:
+        if m_path and preset_key not in ("rubber", "handwheel", "safety_yellow") and not preset_key.startswith("enamel_"):
             tex_m = nt.nodes.new("ShaderNodeTexImage")
             tex_m.image = load_img(m_path, non_color=True)
-            nt.links.new(mapping.outputs["Vector"], tex_m.inputs["Vector"])
             nt.links.new(tex_m.outputs["Color"], bsdf.inputs["Metallic"])
 
         if n_path:
             tex_n = nt.nodes.new("ShaderNodeTexImage")
             tex_n.image = load_img(n_path, non_color=True)
-            nt.links.new(mapping.outputs["Vector"], tex_n.inputs["Vector"])
             nmap = nt.nodes.new("ShaderNodeNormalMap")
-            nmap.inputs["Strength"].default_value = 0.65
+            nmap.inputs["Strength"].default_value = 0.75
             nt.links.new(tex_n.outputs["Color"], nmap.inputs["Color"])
             nt.links.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
+
+        if ao_path:
+            tex_ao = nt.nodes.new("ShaderNodeTexImage")
+            tex_ao.image = load_img(ao_path, non_color=True)
+            gltf_out = nt.nodes.new("ShaderNodeGroup")
+            gltf_out.node_tree = get_or_create_ao_group()
+            nt.links.new(tex_ao.outputs["Color"], gltf_out.inputs["Occlusion"])
 
     return mat
 
@@ -188,7 +245,7 @@ def ensure_uvs(obj):
     bpy.context.view_layer.objects.active = obj
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.uv.cube_project(cube_size=0.35, correct_aspect=True, clip_to_bounds=False)
+    bpy.ops.uv.cube_project(cube_size=0.25, correct_aspect=True, clip_to_bounds=False)
     bpy.ops.object.mode_set(mode="OBJECT")
 
 
@@ -204,25 +261,21 @@ def process_glb(src_path):
     print(f"  Found {len(meshes)} meshes")
 
     for obj in meshes:
-        # Ensure clean smooth normals for curved cylinders/volutes
+        ensure_uvs(obj)
+
+        # Smooth shading for curved industrial geometry (compatible across Blender 3.x/4.x/5.x)
         bpy.ops.object.select_all(action="DESELECT")
         obj.select_set(True)
         bpy.context.view_layer.objects.active = obj
         try:
-            bpy.ops.object.shade_auto_smooth()
+            bpy.ops.object.shade_smooth()
         except Exception:
             pass
 
-        ensure_uvs(obj)
-
-        mat = build_material(obj.name)
+        mat = build_material(obj.name, filename)
         obj.data.materials.clear()
         obj.data.materials.append(mat)
 
-    if not NO_BAKE:
-        print("  Note: Run Cycles AO bake interactively inside Blender for per-part 1024px AO atlases, or use --no-bake for instant UV+PBR export.")
-
-    # Export preserving EVERY exact node name (no joining!)
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.export_scene.gltf(
         filepath=out_path,
@@ -232,6 +285,7 @@ def process_glb(src_path):
         export_texcoords=True,
         export_normals=True,
         export_materials="EXPORT",
+        export_image_format="AUTO",
         export_apply=False,
     )
     mb = os.path.getsize(out_path) / (1024 * 1024)
@@ -250,7 +304,7 @@ def main():
         return
     for f in files:
         process_glb(f)
-    print("\nAll done! Next: node scripts/optimize-models.mjs")
+    print("\nAll done! Next: node scripts/optimize-models.mjs && node scripts/sync-machines-to-unity.mjs")
 
 
 if __name__ == "__main__":

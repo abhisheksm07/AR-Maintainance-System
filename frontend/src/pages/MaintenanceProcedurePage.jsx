@@ -442,6 +442,16 @@ export default function MaintenanceProcedurePage() {
               callout={activeCallout}
               stepPins={stepPins}
               showAllPins={showAllPins}
+              pinSafeInsets={
+                isFullscreen
+                  ? {
+                      left: leftOpen ? 268 : 28,
+                      right: rightOpen ? 338 : 28,
+                      top: 66,
+                      bottom: 84
+                    }
+                  : { left: 28, right: 28, top: 48, bottom: 76 }
+              }
               onSelectPin={handleSelectPin}
               onSelectComponent={(compKey) => {
                 const idx = procedure.steps.findIndex((s) => s.associatedComponentKey === compKey);

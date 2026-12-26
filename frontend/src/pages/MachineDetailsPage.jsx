@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { io } from 'socket.io-client';
 import {
   Activity,
   AlertTriangle,
@@ -43,9 +44,43 @@ export default function MachineDetailsPage() {
   const [xray, setXray] = useState(false);
   const [exploded, setExploded] = useState(false);
   const [unityLaunchInfo, setUnityLaunchInfo] = useState(null);
+  const [unityStatus, setUnityStatus] = useState({ connected: false, heartbeat: null });
   const [launchError, setLaunchError] = useState('');
+  const [launchingMode, setLaunchingMode] = useState('');
   const [loadError, setLoadError] = useState('');
   const [copiedKey, setCopiedKey] = useState('');
+  const unityDrawerRef = useRef(null);
+
+  // Live 2-way Unity Play Mode connection status via Socket.IO + initial GET /unity/status
+  useEffect(() => {
+    let active = true;
+    api
+      .get('/unity/status')
+      .then((res) => {
+        if (active) setUnityStatus(res.data);
+      })
+      .catch(() => {});
+
+    const socket = io('/', { path: '/socket.io' });
+    socket.on('unity:heartbeat', (snap) => {
+      if (active) setUnityStatus(snap);
+    });
+
+    const interval = window.setInterval(() => {
+      api
+        .get('/unity/status')
+        .then((res) => {
+          if (active) setUnityStatus(res.data);
+        })
+        .catch(() => {});
+    }, 4000);
+
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+      socket.disconnect();
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -105,17 +140,27 @@ export default function MachineDetailsPage() {
 
   const handleLaunchUnity = async (mode) => {
     setLaunchError('');
+    setLaunchingMode(mode);
     try {
       const { data } = await api.post('/unity/launch-token', {
         machineId: machine.machineId,
-        procedureCode: procedures[0]?.procedureCode || 'PROC-MTR-OVERHEAT-01',
+        procedureCode: procedures[0]?.procedureCode || '',
         mode
       });
       setUnityLaunchInfo({ mode, ...data });
+      if (data.unityStatus) setUnityStatus(data.unityStatus);
+      window.setTimeout(() => {
+        unityDrawerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }, 60);
     } catch (err) {
       setLaunchError(
         err.response?.data?.message || 'Sign in first to generate a short-lived Unity XR Launch Token.'
       );
+      window.setTimeout(() => {
+        unityDrawerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }, 60);
+    } finally {
+      setLaunchingMode('');
     }
   };
 
@@ -208,35 +253,10 @@ export default function MachineDetailsPage() {
         </div>
       </div>
 
-      {launchError && (
-        <div className="alert-error" role="alert">
-          {launchError}
-        </div>
-      )}
-
-      {unityLaunchInfo && (
-        <div className="alert-success token-panel" role="status">
-          <div className="token-head">
-            <CheckCircle2 size={16} /> Unity {unityLaunchInfo.mode} session token issued
-            <span className="badge badge-ok">Valid 15m</span>
-          </div>
-          <div className="mono" style={{ fontSize: '0.7rem' }}>
-            Session ID: {unityLaunchInfo.sessionId}
-          </div>
-          <div className="token-uri">Deep link: {unityLaunchInfo.deepLinkUri}</div>
-          <div className="token-actions">
-            <a href={unityLaunchInfo.deepLinkUri} className="btn btn-primary btn-sm">
-              <ExternalLink size={14} /> Open Unity desktop / Android app
-            </a>
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={() => handleCopy(unityLaunchInfo.launchToken, 'launch-token')}
-            >
-              {copiedKey === 'launch-token' ? <Check size={14} /> : <Copy size={14} />}
-              {copiedKey === 'launch-token' ? 'Launch token copied' : 'Copy launch token for Unity Editor'}
-            </button>
-          </div>
+      {unityStatus.connected && !unityLaunchInfo && (
+        <div className="alert-success" role="status" style={{ marginBottom: '0.9rem' }}>
+          <CheckCircle2 size={15} style={{ verticalAlign: '-2px', marginRight: '0.4rem' }} />
+          Unity Play Mode is live on <strong>{unityStatus.heartbeat?.machineId || '—'}</strong> ({unityStatus.heartbeat?.mode}). Click any Launch Unity button below to hot-switch it.
         </div>
       )}
 
@@ -289,15 +309,76 @@ export default function MachineDetailsPage() {
             <Link to={`/ar/${machine.machineId}`} className="btn btn-primary">
               <Smartphone size={15} /> Open mobile WebAR
             </Link>
-            <button type="button" className="btn btn-secondary" onClick={() => handleLaunchUnity('AR')}>
-              <Smartphone size={15} /> Launch Unity mobile AR
+            <button
+              type="button"
+              className="btn btn-secondary"
+              disabled={Boolean(launchingMode)}
+              onClick={() => handleLaunchUnity('AR')}
+            >
+              <Smartphone size={15} /> {launchingMode === 'AR' ? 'Sending…' : 'Launch Unity mobile AR'}
             </button>
-            <button type="button" className="btn btn-secondary" onClick={() => handleLaunchUnity('VR')}>
-              <Glasses size={15} /> Launch Unity VR training
+            <button
+              type="button"
+              className="btn btn-secondary"
+              disabled={Boolean(launchingMode)}
+              onClick={() => handleLaunchUnity('VR')}
+            >
+              <Glasses size={15} /> {launchingMode === 'VR' ? 'Sending…' : 'Launch Unity VR training'}
             </button>
-            <button type="button" className="btn btn-secondary" onClick={() => handleLaunchUnity('DIGITAL_TWIN')}>
-              <ExternalLink size={15} /> Launch Unity digital twin
+            <button
+              type="button"
+              className="btn btn-secondary"
+              disabled={Boolean(launchingMode)}
+              onClick={() => handleLaunchUnity('DIGITAL_TWIN')}
+            >
+              <ExternalLink size={15} />{' '}
+              {launchingMode === 'DIGITAL_TWIN' ? 'Sending…' : 'Launch Unity digital twin'}
             </button>
+          </div>
+
+          <div ref={unityDrawerRef}>
+            {launchError && (
+              <div className="alert-error" role="alert" style={{ marginTop: '0.75rem' }}>
+                {launchError}{' '}
+                <Link to="/login" style={{ fontWeight: 700, textDecoration: 'underline' }}>
+                  Sign in
+                </Link>
+              </div>
+            )}
+
+            {unityLaunchInfo && (
+              <div className="alert-success token-panel" role="status" style={{ marginTop: '0.75rem' }}>
+                <div className="token-head">
+                  <CheckCircle2 size={16} /> Sent to Unity ({unityLaunchInfo.mode})
+                  <span className={`badge ${unityStatus.connected ? 'badge-ok' : 'badge-warn'}`}>
+                    {unityStatus.connected
+                      ? `Unity connected · ${unityStatus.heartbeat?.machineId || machine.machineId}`
+                      : 'Waiting for Unity Play Mode…'}
+                  </span>
+                </div>
+                <p style={{ fontSize: '0.76rem', margin: '0.25rem 0', opacity: 0.9 }}>
+                  {unityStatus.connected
+                    ? 'Unity Editor Play Mode is live and synced to this session. It will hot-switch automatically.'
+                    : 'Open unity-client/AR Maintainance System in Unity Editor and press Play — it connects automatically via /api/unity/latest-session.'}
+                </p>
+                <div className="mono" style={{ fontSize: '0.68rem' }}>
+                  Session: {unityLaunchInfo.sessionId} · Proc: {unityLaunchInfo.procedureCode || 'auto'} · Seq #{unityLaunchInfo.launchSeq}
+                </div>
+                <div className="token-actions">
+                  <a href={unityLaunchInfo.deepLinkUri} className="btn btn-primary btn-sm">
+                    <ExternalLink size={14} /> Open standalone Unity app (indusxr://)
+                  </a>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => handleCopy(unityLaunchInfo.launchToken, 'launch-token')}
+                  >
+                    {copiedKey === 'launch-token' ? <Check size={14} /> : <Copy size={14} />}
+                    {copiedKey === 'launch-token' ? 'Token copied' : 'Copy token'}
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </section>
 

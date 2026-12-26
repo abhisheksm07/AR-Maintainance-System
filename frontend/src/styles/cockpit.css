@@ -697,7 +697,7 @@
   position: absolute;
   top: 0;
   left: 0;
-  z-index: 8;
+  z-index: 10;
   pointer-events: none;
   will-change: transform, opacity;
   transition: opacity 0.16s ease;
@@ -848,8 +848,12 @@
 }
 
 .viewer-step-pin.is-active {
-  opacity: 0 !important;
-  pointer-events: none;
+  background: var(--accent, #ff5a1f);
+  border-color: #fff;
+  color: #fff;
+  z-index: 9;
+  box-shadow: 0 0 0 4px rgba(255, 90, 31, 0.35), 0 6px 16px rgba(0, 0, 0, 0.38);
+  opacity: 1;
 }
 
 /* Mobile / Narrow Tablet */

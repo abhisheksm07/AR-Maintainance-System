@@ -71,13 +71,32 @@ namespace IndusXR.DigitalTwin
                 if (Camera.main == null) return;
 
                 Ray ray = Camera.main.ScreenPointToRay(Input.mousePosition);
-                if (Physics.Raycast(ray, out RaycastHit hit, 100f))
+                RaycastHit[] hits = Physics.RaycastAll(ray, 100f);
+                System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+
+                MotorComponentNode selected = null;
+                MotorComponentNode fallbackShell = null;
+                bool passThroughShell = motorController != null && motorController.IsXRayEnabled;
+
+                foreach (RaycastHit hit in hits)
                 {
-                    MotorComponentNode node = hit.collider.GetComponent<MotorComponentNode>();
-                    if (node != null)
+                    MotorComponentNode node = hit.collider.GetComponentInParent<MotorComponentNode>();
+                    if (node == null) continue;
+
+                    if (passThroughShell && node.isOuterShell)
                     {
-                        SelectComponent(node);
+                        if (fallbackShell == null) fallbackShell = node;
+                        continue;
                     }
+
+                    selected = node;
+                    break;
+                }
+
+                if (selected == null) selected = fallbackShell;
+                if (selected != null)
+                {
+                    SelectComponent(selected);
                 }
             }
         }

@@ -1,0 +1,6474 @@
+{
+  "generatedAt": "2026-12-26T10:46:20.659Z",
+  "machineCount": 10,
+  "machines": [
+    {
+      "machineId": "MACHINE-001",
+      "name": "3-Phase Electric Induction Motor (15 kW)",
+      "category": "Electric Motors",
+      "modelNumber": "IND-MTR-15KW-4P",
+      "unityPrefabKey": "ElectricInductionMotor",
+      "modelFileName": "electric_induction_motor.glb",
+      "modelAssetPath": "Assets/Models/electric_induction_motor.glb",
+      "ratedRpm": 1480,
+      "spinAxis": "x",
+      "outerShellKeys": [
+        "MotorCasing",
+        "CoolingFan"
+      ],
+      "explodeVectors": [
+        {
+          "componentKey": "MotorCasing",
+          "x": 0,
+          "y": 0.92,
+          "z": 0
+        },
+        {
+          "componentKey": "Stator",
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        {
+          "componentKey": "Rotor",
+          "x": 0.95,
+          "y": 0,
+          "z": 0
+        },
+        {
+          "componentKey": "Shaft",
+          "x": 1.62,
+          "y": 0,
+          "z": 0
+        },
+        {
+          "componentKey": "Bearings",
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        {
+          "componentKey": "CoolingFan",
+          "x": -1.45,
+          "y": 0,
+          "z": 0
+        },
+        {
+          "componentKey": "TerminalBox",
+          "x": 0,
+          "y": 1.55,
+          "z": 0
+        }
+      ],
+      "components": [
+        {
+          "componentKey": "MotorCasing",
+          "name": "Motor Casing (Finned Cast-Iron Frame)",
+          "partNumber": "MTR-CSG-160M",
+          "material": "EN-GJL-200 Cast Iron",
+          "description": "Outer protective housing with radial cooling ribs for passive heat dissipation.",
+          "normalOperatingRange": "Surface Temp: 35°C – 65°C"
+        },
+        {
+          "componentKey": "Stator",
+          "name": "Stator Core & 3-Phase Copper Windings",
+          "partNumber": "MTR-STR-415V",
+          "material": "Laminated Silicon Steel & Class-F Copper",
+          "description": "Stationary electromagnetic assembly generating the rotating magnetic field.",
+          "normalOperatingRange": "Winding Temp: < 80°C | Phase Balance: ±1.5%"
+        },
+        {
+          "componentKey": "Rotor",
+          "name": "Squirrel-Cage Aluminum Rotor",
+          "partNumber": "MTR-RTR-1480",
+          "material": "Die-Cast Aluminum Bars / Silicon Steel",
+          "description": "Rotating electromagnetic core driven by induced stator currents.",
+          "normalOperatingRange": "Slip: 1.3% at Rated Load"
+        },
+        {
+          "componentKey": "Shaft",
+          "name": "Drive End Steel Rotor Shaft",
+          "partNumber": "MTR-SHF-42MM",
+          "material": "C45 High-Tensile Carbon Steel",
+          "description": "Transmits mechanical torque from the rotor to the coupled load.",
+          "normalOperatingRange": "Runout: < 0.02 mm | Torque: ≤ 65 Nm"
+        },
+        {
+          "componentKey": "Bearings",
+          "name": "Deep-Groove Ball Bearings (DE & NDE)",
+          "partNumber": "SKF-6309-2Z",
+          "material": "Chrome Steel GCr15",
+          "description": "Supports radial and axial shaft loads at drive and non-drive ends.",
+          "normalOperatingRange": "Vibration: < 2.8 mm/s RMS"
+        },
+        {
+          "componentKey": "CoolingFan",
+          "name": "Bi-Directional Radial Cooling Fan & Cowl",
+          "partNumber": "MTR-FAN-160",
+          "material": "Glass-Reinforced Polyamide",
+          "description": "Mounted on non-drive shaft end to force airflow across stator casing fins.",
+          "normalOperatingRange": "Airflow: 420 m³/h at 1480 RPM"
+        },
+        {
+          "componentKey": "TerminalBox",
+          "name": "Top-Mounted IP55 Terminal Box",
+          "partNumber": "MTR-TBX-6P",
+          "material": "Die-Cast Aluminum with Neoprene Gasket",
+          "description": "Houses U1/V1/W1/U2/V2/W2 star-delta power connection studs and earth lug.",
+          "normalOperatingRange": "415V AC ±5%, 28.5 A"
+        }
+      ],
+      "meshMappings": [
+        {
+          "rawName": "Motor shaft",
+          "componentKey": "Shaft",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "main_rotor",
+          "spinSpeed": 1
+        },
+        {
+          "rawName": "Shaft key",
+          "componentKey": "Shaft",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "main_rotor",
+          "spinSpeed": 1
+        },
+        {
+          "rawName": "Rotor core",
+          "componentKey": "Rotor",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "main_rotor",
+          "spinSpeed": 1
+        },
+        {
+          "rawName": "Squirrel cage (rotor bars and end rings)",
+          "componentKey": "Rotor",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "main_rotor",
+          "spinSpeed": 1
+        },
+        {
+          "rawName": "DE bearing (6308)",
+          "componentKey": "Bearings",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "NDE bearing (6308)",
+          "componentKey": "Bearings",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Bearing preload washer",
+          "componentKey": "Bearings",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Stator core",
+          "componentKey": "Stator",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Stator coil 1",
+          "componentKey": "Stator",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Stator coil 2",
+          "componentKey": "Stator",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Stator coil 3",
+          "componentKey": "Stator",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Stator coil 4",
+          "componentKey": "Stator",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Stator coil 5",
+          "componentKey": "Stator",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Stator coil 6",
+          "componentKey": "Stator",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Stator coil 7",
+          "componentKey": "Stator",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Stator coil 8",
+          "componentKey": "Stator",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Stator coil 9",
+          "componentKey": "Stator",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Stator coil 10",
+          "componentKey": "Stator",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Stator coil 11",
+          "componentKey": "Stator",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Stator coil 12",
+          "componentKey": "Stator",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Motor frame",
+          "componentKey": "MotorCasing",
+          "isOuterShell": true,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "DE end shield",
+          "componentKey": "MotorCasing",
+          "isOuterShell": true,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "End shield bolt 1",
+          "componentKey": "MotorCasing",
+          "isOuterShell": true,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "End shield bolt 2",
+          "componentKey": "MotorCasing",
+          "isOuterShell": true,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "End shield bolt 3",
+          "componentKey": "MotorCasing",
+          "isOuterShell": true,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "End shield bolt 4",
+          "componentKey": "MotorCasing",
+          "isOuterShell": true,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "NDE end shield",
+          "componentKey": "MotorCasing",
+          "isOuterShell": true,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "End shield bolt 5",
+          "componentKey": "MotorCasing",
+          "isOuterShell": true,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "End shield bolt 6",
+          "componentKey": "MotorCasing",
+          "isOuterShell": true,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "End shield bolt 7",
+          "componentKey": "MotorCasing",
+          "isOuterShell": true,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "End shield bolt 8",
+          "componentKey": "MotorCasing",
+          "isOuterShell": true,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Cooling fan",
+          "componentKey": "CoolingFan",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "main_rotor",
+          "spinSpeed": 1
+        },
+        {
+          "rawName": "Fan cover",
+          "componentKey": "CoolingFan",
+          "isOuterShell": true,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Terminal box",
+          "componentKey": "TerminalBox",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Terminal box lid",
+          "componentKey": "TerminalBox",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Terminal block",
+          "componentKey": "TerminalBox",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Cable gland",
+          "componentKey": "TerminalBox",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Lifting eye bolt",
+          "componentKey": "MotorCasing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Nameplate",
+          "componentKey": "MotorCasing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Engine-X display stand (Induction motor · Engine-X)",
+          "componentKey": "__ANCHOR__",
+          "isOuterShell": false,
+          "isAnchor": true,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Induction motor (Engine-X)",
+          "componentKey": "MotorCasing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        }
+      ]
+    },
+    {
+      "machineId": "MACHINE-002",
+      "name": "Centrifugal Process Pump (22 kW)",
+      "category": "Fluid & Pumping Systems",
+      "modelNumber": "KSB-ETN-125-400",
+      "unityPrefabKey": "CentrifugalProcessPump",
+      "modelFileName": "centrifugal_process_pump.glb",
+      "modelAssetPath": "Assets/Models/centrifugal_process_pump.glb",
+      "ratedRpm": 2900,
+      "spinAxis": "x",
+      "outerShellKeys": [
+        "BearingHousing",
+        "VoluteCasing"
+      ],
+      "explodeVectors": [
+        {
+          "componentKey": "VoluteCasing",
+          "x": 0.15,
+          "y": 1.05,
+          "z": 0
+        },
+        {
+          "componentKey": "Impeller",
+          "x": 0.95,
+          "y": 0,
+          "z": 0
+        },
+        {
+          "componentKey": "MechanicalSeal",
+          "x": 0.22,
+          "y": 0.55,
+          "z": 0
+        },
+        {
+          "componentKey": "PumpShaft",
+          "x": -0.32,
+          "y": 0,
+          "z": 0
+        },
+        {
+          "componentKey": "BearingHousing",
+          "x": -0.35,
+          "y": 0.65,
+          "z": 0
+        },
+        {
+          "componentKey": "SuctionFlange",
+          "x": 1.62,
+          "y": 0,
+          "z": 0
+        },
+        {
+          "componentKey": "CouplingGuard",
+          "x": -1.25,
+          "y": 0,
+          "z": 0
+        }
+      ],
+      "components": [
+        {
+          "componentKey": "VoluteCasing",
+          "name": "Spiral Volute Pump Casing",
+          "partNumber": "PMP-VLT-125",
+          "material": "EN-GJS-400 Ductile Iron",
+          "description": "Converts kinetic velocity energy from the impeller into discharge pressure.",
+          "normalOperatingRange": "Case Temp: 25°C – 60°C | Max 16 bar"
+        },
+        {
+          "componentKey": "Impeller",
+          "name": "Closed Radial Flow Impeller",
+          "partNumber": "PMP-IMP-315",
+          "material": "CF8M (316 Stainless Steel)",
+          "description": "6-vane dynamically balanced impeller imparting centrifugal head to process fluid.",
+          "normalOperatingRange": "Flow: 180 m³/h | Head: 42 m"
+        },
+        {
+          "componentKey": "MechanicalSeal",
+          "name": "Cartridge Mechanical Shaft Seal",
+          "partNumber": "BGR-M7N-45",
+          "material": "Silicon Carbide / Viton Elastomer",
+          "description": "Prevents process fluid leakage along the rotating pump shaft.",
+          "normalOperatingRange": "Zero visible drip | Seal Flush: 2.5 bar"
+        },
+        {
+          "componentKey": "PumpShaft",
+          "name": "Heavy-Duty Stainless Pump Shaft",
+          "partNumber": "PMP-SHF-45SS",
+          "material": "AISI 316L Stainless Steel",
+          "description": "Connects the drive coupling to the cantilevered impeller.",
+          "normalOperatingRange": "Runout: < 0.03 mm | Torque: ≤ 75 Nm"
+        },
+        {
+          "componentKey": "BearingHousing",
+          "name": "Oil-Lubricated Bearing Pedestal",
+          "partNumber": "SKF-NU310-7310",
+          "material": "Cast Steel with ISO VG 68 Oil",
+          "description": "Houses cylindrical roller and angular contact thrust bearings.",
+          "normalOperatingRange": "Bearing Temp: < 70°C | Vib: < 3.5 mm/s"
+        },
+        {
+          "componentKey": "SuctionFlange",
+          "name": "DN125 Suction & Strainer Flange",
+          "partNumber": "PMP-FLG-DN125",
+          "material": "PN16 Forged Carbon Steel",
+          "description": "Inlet connection with differential pressure tap for NPSH monitoring.",
+          "normalOperatingRange": "NPSHa > NPSHr + 1.5 m"
+        },
+        {
+          "componentKey": "CouplingGuard",
+          "name": "OSHA-Compliant Spacer Coupling Guard",
+          "partNumber": "PMP-CGD-180",
+          "material": "Powder-Coated Safety Yellow Steel",
+          "description": "Shields the flexible elastomer spacer coupling during operation.",
+          "normalOperatingRange": "Alignment: < 0.05 mm parallel"
+        }
+      ],
+      "meshMappings": [
+        {
+          "rawName": "Pump shaft",
+          "componentKey": "PumpShaft",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "pump_rotor",
+          "spinSpeed": 1.1
+        },
+        {
+          "rawName": "Flexible coupling",
+          "componentKey": "CouplingGuard",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "pump_rotor",
+          "spinSpeed": 1.1
+        },
+        {
+          "rawName": "Bearing housing",
+          "componentKey": "BearingHousing",
+          "isOuterShell": true,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Bearing (inboard)",
+          "componentKey": "BearingHousing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Bearing (outboard)",
+          "componentKey": "BearingHousing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Mechanical seal seat",
+          "componentKey": "MechanicalSeal",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Seal gland",
+          "componentKey": "MechanicalSeal",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Mechanical seal (rotating ring)",
+          "componentKey": "MechanicalSeal",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "pump_rotor",
+          "spinSpeed": 1.1
+        },
+        {
+          "rawName": "Impeller hub",
+          "componentKey": "Impeller",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "pump_rotor",
+          "spinSpeed": 1.1
+        },
+        {
+          "rawName": "Impeller front shroud",
+          "componentKey": "Impeller",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "pump_rotor",
+          "spinSpeed": 1.1
+        },
+        {
+          "rawName": "Impeller blade 1",
+          "componentKey": "Impeller",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "pump_rotor",
+          "spinSpeed": 1.1
+        },
+        {
+          "rawName": "Impeller blade 2",
+          "componentKey": "Impeller",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "pump_rotor",
+          "spinSpeed": 1.1
+        },
+        {
+          "rawName": "Impeller blade 3",
+          "componentKey": "Impeller",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "pump_rotor",
+          "spinSpeed": 1.1
+        },
+        {
+          "rawName": "Impeller blade 4",
+          "componentKey": "Impeller",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "pump_rotor",
+          "spinSpeed": 1.1
+        },
+        {
+          "rawName": "Impeller blade 5",
+          "componentKey": "Impeller",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "pump_rotor",
+          "spinSpeed": 1.1
+        },
+        {
+          "rawName": "Impeller blade 6",
+          "componentKey": "Impeller",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "pump_rotor",
+          "spinSpeed": 1.1
+        },
+        {
+          "rawName": "Volute casing",
+          "componentKey": "VoluteCasing",
+          "isOuterShell": true,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Suction flange",
+          "componentKey": "SuctionFlange",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Discharge flange",
+          "componentKey": "VoluteCasing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Wear ring",
+          "componentKey": "VoluteCasing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Casing joint bolt 1",
+          "componentKey": "VoluteCasing",
+          "isOuterShell": true,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Casing joint bolt 2",
+          "componentKey": "VoluteCasing",
+          "isOuterShell": true,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Casing joint bolt 3",
+          "componentKey": "VoluteCasing",
+          "isOuterShell": true,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Casing joint bolt 4",
+          "componentKey": "VoluteCasing",
+          "isOuterShell": true,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Casing support foot",
+          "componentKey": "VoluteCasing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Baseplate (Centrifugal pump · Engine-X)",
+          "componentKey": "__ANCHOR__",
+          "isOuterShell": false,
+          "isAnchor": true,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Motor",
+          "componentKey": "CouplingGuard",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Motor mounting bolt 1",
+          "componentKey": "CouplingGuard",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Motor mounting bolt 2",
+          "componentKey": "CouplingGuard",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Motor mounting bolt 3",
+          "componentKey": "CouplingGuard",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Motor mounting bolt 4",
+          "componentKey": "CouplingGuard",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Centrifugal pump (Engine-X)",
+          "componentKey": "VoluteCasing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        }
+      ]
+    },
+    {
+      "machineId": "MACHINE-003",
+      "name": "Rotary Screw Air Compressor (75 kW)",
+      "category": "Pneumatic & Compression",
+      "modelNumber": "AC-GA75-VSD",
+      "unityPrefabKey": "RotaryScrewCompressor",
+      "modelFileName": "rotary_screw_compressor.glb",
+      "modelAssetPath": "Assets/Models/rotary_screw_compressor.glb",
+      "ratedRpm": 3000,
+      "spinAxis": "x",
+      "outerShellKeys": [
+        "AirendHousing",
+        "DriveMotor",
+        "OilSeparatorTank"
+      ],
+      "explodeVectors": [
+        {
+          "componentKey": "AirendHousing",
+          "x": 0,
+          "y": 1.08,
+          "z": -0.15
+        },
+        {
+          "componentKey": "ScrewRotors",
+          "x": 0,
+          "y": 0.55,
+          "z": 0.25
+        },
+        {
+          "componentKey": "OilSeparatorTank",
+          "x": 0,
+          "y": -0.12,
+          "z": 0
+        },
+        {
+          "componentKey": "IntakeFilter",
+          "x": 0.15,
+          "y": 1.35,
+          "z": -0.85
+        },
+        {
+          "componentKey": "Aftercooler",
+          "x": 0.95,
+          "y": 0.65,
+          "z": 0.12
+        },
+        {
+          "componentKey": "DriveMotor",
+          "x": -0.45,
+          "y": 0.18,
+          "z": 1.05
+        },
+        {
+          "componentKey": "ControlPanel",
+          "x": -0.95,
+          "y": 0.55,
+          "z": -0.12
+        }
+      ],
+      "components": [
+        {
+          "componentKey": "AirendHousing",
+          "name": "Oil-Injected Twin-Screw Airend Casing",
+          "partNumber": "CMP-AIR-75G",
+          "material": "Precision-Machined Nodular Cast Iron",
+          "description": "Encloses the male/female helical rotors and oil injection ports.",
+          "normalOperatingRange": "Discharge Temp: 75°C – 92°C"
+        },
+        {
+          "componentKey": "ScrewRotors",
+          "name": "Asymmetric Helical Male & Female Rotors",
+          "partNumber": "CMP-RTR-46",
+          "material": "Case-Hardened Alloy Steel",
+          "description": "Positive-displacement helical screw pair compressing intake air to 8.5 bar.",
+          "normalOperatingRange": "Clearance: 0.04 mm | 3000 RPM"
+        },
+        {
+          "componentKey": "OilSeparatorTank",
+          "name": "ASME Pressure Oil Separator Vessel",
+          "partNumber": "CMP-SEP-85B",
+          "material": "SA-516 Gr.70 Pressure Vessel Steel",
+          "description": "Separates compressor lubricant from compressed air down to < 3 ppm.",
+          "normalOperatingRange": "Working Pressure: 7.5 – 8.5 bar"
+        },
+        {
+          "componentKey": "IntakeFilter",
+          "name": "Two-Stage Heavy-Duty Air Intake Filter",
+          "partNumber": "CMP-FLT-992",
+          "material": "Pleated Cellulose / Steel Mesh",
+          "description": "Removes airborne particulates > 2 microns prior to airend compression.",
+          "normalOperatingRange": "Delta-P: < 25 mbar"
+        },
+        {
+          "componentKey": "Aftercooler",
+          "name": "Aluminum Plate-Fin Air/Oil Aftercooler",
+          "partNumber": "CMP-CLR-75A",
+          "material": "Brazed Aluminum Alloy",
+          "description": "Cools compressed discharge air and recirculated compressor oil.",
+          "normalOperatingRange": "Approach Temp: < 10°C above ambient"
+        },
+        {
+          "componentKey": "DriveMotor",
+          "name": "VSD Permanent Magnet Drive Motor",
+          "partNumber": "CMP-MTR-75V",
+          "material": "Cast Iron Frame / Class-H Copper",
+          "description": "Direct-coupled variable speed drive motor powering the male rotor.",
+          "normalOperatingRange": "1200 – 3000 RPM | Temp < 85°C"
+        },
+        {
+          "componentKey": "ControlPanel",
+          "name": "Elektronikon PLC & Emergency Stop Cabinet",
+          "partNumber": "CMP-PLC-MK5",
+          "material": "NEMA 12 Powder-Coated Enclosure",
+          "description": "Monitors discharge pressure, oil temperature, and VSD fault interlocks.",
+          "normalOperatingRange": "24V DC Control / 415V Main"
+        }
+      ],
+      "meshMappings": [
+        {
+          "rawName": "Crankshaft",
+          "componentKey": "ScrewRotors",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Main bearing 1",
+          "componentKey": "AirendHousing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Main bearing 2",
+          "componentKey": "AirendHousing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "LP piston (Ø100 mm)",
+          "componentKey": "ScrewRotors",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "LP piston pin",
+          "componentKey": "ScrewRotors",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "LP connecting rod",
+          "componentKey": "ScrewRotors",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "HP piston (Ø53 mm)",
+          "componentKey": "ScrewRotors",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "HP piston pin",
+          "componentKey": "ScrewRotors",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "HP connecting rod",
+          "componentKey": "ScrewRotors",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "LP cylinder barrel",
+          "componentKey": "AirendHousing",
+          "isOuterShell": true,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "LP valve plate",
+          "componentKey": "ScrewRotors",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "LP cylinder head",
+          "componentKey": "AirendHousing",
+          "isOuterShell": true,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "LP head bolt 1",
+          "componentKey": "AirendHousing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "LP head bolt 2",
+          "componentKey": "AirendHousing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "LP head bolt 3",
+          "componentKey": "AirendHousing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "LP head bolt 4",
+          "componentKey": "AirendHousing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "LP suction reed valve",
+          "componentKey": "ScrewRotors",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "LP delivery reed valve",
+          "componentKey": "ScrewRotors",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "HP cylinder barrel",
+          "componentKey": "AirendHousing",
+          "isOuterShell": true,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "HP valve plate",
+          "componentKey": "ScrewRotors",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "HP cylinder head",
+          "componentKey": "AirendHousing",
+          "isOuterShell": true,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "HP head bolt 1",
+          "componentKey": "AirendHousing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "HP head bolt 2",
+          "componentKey": "AirendHousing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "HP head bolt 3",
+          "componentKey": "AirendHousing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "HP head bolt 4",
+          "componentKey": "AirendHousing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "HP suction reed valve",
+          "componentKey": "ScrewRotors",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "HP delivery reed valve",
+          "componentKey": "ScrewRotors",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Crankcase",
+          "componentKey": "AirendHousing",
+          "isOuterShell": true,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Crankcase oil",
+          "componentKey": "AirendHousing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Breather and oil-fill cap",
+          "componentKey": "AirendHousing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Oil sight glass",
+          "componentKey": "AirendHousing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Oil drain plug",
+          "componentKey": "AirendHousing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Intake air filter",
+          "componentKey": "IntakeFilter",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Intercooler (finned tube)",
+          "componentKey": "Aftercooler",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Discharge tube",
+          "componentKey": "Aftercooler",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Check valve",
+          "componentKey": "ControlPanel",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Flywheel fan pulley (Ø320 mm)",
+          "componentKey": "DriveMotor",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "comp_flywheel",
+          "spinSpeed": 0.7
+        },
+        {
+          "rawName": "Motor pulley (Ø100 mm)",
+          "componentKey": "DriveMotor",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "comp_motor_pulley",
+          "spinSpeed": 2.2
+        },
+        {
+          "rawName": "V-belt",
+          "componentKey": "DriveMotor",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Motor (3.7 kW, 2880 rpm)",
+          "componentKey": "DriveMotor",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Belt guard",
+          "componentKey": "DriveMotor",
+          "isOuterShell": true,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Air receiver tank",
+          "componentKey": "OilSeparatorTank",
+          "isOuterShell": true,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Saddle plate",
+          "componentKey": "__ANCHOR__",
+          "isOuterShell": false,
+          "isAnchor": true,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Tank foot 1",
+          "componentKey": "__ANCHOR__",
+          "isOuterShell": false,
+          "isAnchor": true,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Tank foot 2",
+          "componentKey": "__ANCHOR__",
+          "isOuterShell": false,
+          "isAnchor": true,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Tank foot 3",
+          "componentKey": "__ANCHOR__",
+          "isOuterShell": false,
+          "isAnchor": true,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Tank foot 4",
+          "componentKey": "__ANCHOR__",
+          "isOuterShell": false,
+          "isAnchor": true,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Pressure switch with unloader",
+          "componentKey": "ControlPanel",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Pressure gauge",
+          "componentKey": "ControlPanel",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Unloader tube",
+          "componentKey": "Aftercooler",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Safety valve",
+          "componentKey": "ControlPanel",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Service (outlet) valve",
+          "componentKey": "OilSeparatorTank",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Drain valve",
+          "componentKey": "OilSeparatorTank",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Pump mounting bolt 1",
+          "componentKey": "AirendHousing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Pump mounting bolt 2",
+          "componentKey": "AirendHousing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Pump mounting bolt 3",
+          "componentKey": "AirendHousing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Pump mounting bolt 4",
+          "componentKey": "AirendHousing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Motor mounting bolt 1",
+          "componentKey": "DriveMotor",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Motor mounting bolt 2",
+          "componentKey": "DriveMotor",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Motor mounting bolt 3",
+          "componentKey": "DriveMotor",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Motor mounting bolt 4",
+          "componentKey": "DriveMotor",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Engine-X display stand (Reciprocating air compressor · Engine-X)",
+          "componentKey": "__ANCHOR__",
+          "isOuterShell": false,
+          "isAnchor": true,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Reciprocating air compressor (Engine-X)",
+          "componentKey": "AirendHousing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        }
+      ]
+    },
+    {
+      "machineId": "MACHINE-004",
+      "name": "Industrial Helical Gearbox Assembly (37 kW)",
+      "category": "Power Transmission & Gearboxes",
+      "modelNumber": "SEW-KF87-37KW",
+      "unityPrefabKey": "HelicalGearboxAssembly",
+      "modelFileName": "gearbox_assy.glb",
+      "modelAssetPath": "Assets/Models/gearbox_assy.glb",
+      "ratedRpm": 1480,
+      "spinAxis": "x",
+      "outerShellKeys": [
+        "GearboxHousing"
+      ],
+      "explodeVectors": [
+        {
+          "componentKey": "GearboxHousing",
+          "x": 0,
+          "y": 1.05,
+          "z": 0
+        },
+        {
+          "componentKey": "InputPinion",
+          "x": -0.42,
+          "y": 0.28,
+          "z": -1.05
+        },
+        {
+          "componentKey": "HelicalBullGear",
+          "x": 0,
+          "y": 0.35,
+          "z": 0
+        },
+        {
+          "componentKey": "OutputShaft",
+          "x": 0.92,
+          "y": 0.15,
+          "z": 0.95
+        },
+        {
+          "componentKey": "TaperedBearings",
+          "x": 0,
+          "y": 0.25,
+          "z": 0
+        },
+        {
+          "componentKey": "OilSumpBreather",
+          "x": 0.55,
+          "y": 1.25,
+          "z": 0.35
+        },
+        {
+          "componentKey": "OilSeals",
+          "x": -0.75,
+          "y": 0.15,
+          "z": 0.55
+        }
+      ],
+      "components": [
+        {
+          "componentKey": "GearboxHousing",
+          "name": "Split Cast-Iron Gearbox Housing",
+          "partNumber": "GBX-HSG-KF87",
+          "material": "EN-GJL-250 Grey Cast Iron",
+          "description": "Rigid oil-tight enclosure supporting gear shafts and dissipating sump heat.",
+          "normalOperatingRange": "Sump Temp: 40°C – 75°C"
+        },
+        {
+          "componentKey": "InputPinion",
+          "name": "Helical Input Pinion Shaft",
+          "partNumber": "GBX-PIN-22T",
+          "material": "20MnCr5 Case-Hardened Alloy Steel",
+          "description": "High-speed input gear meshing with the primary helical stage.",
+          "normalOperatingRange": "1480 RPM | Backlash: 0.12–0.18 mm"
+        },
+        {
+          "componentKey": "HelicalBullGear",
+          "name": "Primary Helical Bull Gear",
+          "partNumber": "GBX-BLG-88T",
+          "material": "18CrNiMo7-6 Ground Alloy Steel",
+          "description": "High-torque intermediate reduction gear with precision-ground teeth.",
+          "normalOperatingRange": "Tooth Contact > 85% face width"
+        },
+        {
+          "componentKey": "OutputShaft",
+          "name": "Heavy-Duty Hollow Output Shaft",
+          "partNumber": "GBX-OUT-70MM",
+          "material": "42CrMo4 Quenched & Tempered Steel",
+          "description": "Delivers multiplied torque to the conveyor head pulley.",
+          "normalOperatingRange": "Torque: ≤ 240 Nm | Runout < 0.03 mm"
+        },
+        {
+          "componentKey": "TaperedBearings",
+          "name": "Tapered Roller Bearings (Input & Output)",
+          "partNumber": "TIM-32214-X",
+          "material": "Carburized Bearing Steel",
+          "description": "Handles combined radial and helical axial thrust loads.",
+          "normalOperatingRange": "Vibration: < 3.2 mm/s RMS"
+        },
+        {
+          "componentKey": "OilSumpBreather",
+          "name": "Desiccant Breather & Sight Glass",
+          "partNumber": "GBX-BRH-ISO220",
+          "material": "Polycarbonate / Silica Gel Media",
+          "description": "Prevents moisture ingress and equalizes internal crankcase pressure.",
+          "normalOperatingRange": "ISO VG 220 Synthetic EP Gear Oil"
+        },
+        {
+          "componentKey": "OilSeals",
+          "name": "Double-Lip Viton Shaft Oil Seals",
+          "partNumber": "GBX-SEL-7095",
+          "material": "FKM Fluoroelastomer / Spring Steel",
+          "description": "Retains EP gear oil and blocks abrasive plant dust.",
+          "normalOperatingRange": "Zero oil weepage"
+        }
+      ],
+      "meshMappings": [
+        {
+          "rawName": "Input shaft",
+          "componentKey": "InputPinion",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "gbx_input",
+          "spinSpeed": 1.2
+        },
+        {
+          "rawName": "Stage-1 pinion (18 teeth)",
+          "componentKey": "InputPinion",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "gbx_input",
+          "spinSpeed": 1.2
+        },
+        {
+          "rawName": "Input shaft key",
+          "componentKey": "InputPinion",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "gbx_input",
+          "spinSpeed": 1.2
+        },
+        {
+          "rawName": "Intermediate shaft",
+          "componentKey": "HelicalBullGear",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "gbx_mid",
+          "spinSpeed": -0.3
+        },
+        {
+          "rawName": "Stage-1 gear (72 teeth)",
+          "componentKey": "HelicalBullGear",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "gbx_mid",
+          "spinSpeed": -0.3
+        },
+        {
+          "rawName": "Stage-2 pinion (19 teeth)",
+          "componentKey": "HelicalBullGear",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "gbx_mid",
+          "spinSpeed": -0.3
+        },
+        {
+          "rawName": "Output shaft",
+          "componentKey": "OutputShaft",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "gbx_output",
+          "spinSpeed": 0.075
+        },
+        {
+          "rawName": "Output gear (76 teeth)",
+          "componentKey": "HelicalBullGear",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "gbx_output",
+          "spinSpeed": 0.075
+        },
+        {
+          "rawName": "Output shaft key",
+          "componentKey": "OutputShaft",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "gbx_output",
+          "spinSpeed": 0.075
+        },
+        {
+          "rawName": "Input shaft bearing 1",
+          "componentKey": "TaperedBearings",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "gbx_input",
+          "spinSpeed": 1.2
+        },
+        {
+          "rawName": "Input shaft bearing 2",
+          "componentKey": "TaperedBearings",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "gbx_input",
+          "spinSpeed": 1.2
+        },
+        {
+          "rawName": "Intermediate shaft bearing 1",
+          "componentKey": "TaperedBearings",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "gbx_mid",
+          "spinSpeed": -0.3
+        },
+        {
+          "rawName": "Intermediate shaft bearing 2",
+          "componentKey": "TaperedBearings",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "gbx_mid",
+          "spinSpeed": -0.3
+        },
+        {
+          "rawName": "Output shaft bearing 1",
+          "componentKey": "TaperedBearings",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "gbx_output",
+          "spinSpeed": 0.075
+        },
+        {
+          "rawName": "Output shaft bearing 2",
+          "componentKey": "TaperedBearings",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "gbx_output",
+          "spinSpeed": 0.075
+        },
+        {
+          "rawName": "Input shaft oil seal",
+          "componentKey": "OilSeals",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "gbx_input",
+          "spinSpeed": 1.2
+        },
+        {
+          "rawName": "Output shaft oil seal",
+          "componentKey": "OilSeals",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "gbx_output",
+          "spinSpeed": 0.075
+        },
+        {
+          "rawName": "Bearing cover 1",
+          "componentKey": "TaperedBearings",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Bearing cover 2",
+          "componentKey": "TaperedBearings",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Bearing cover 3",
+          "componentKey": "TaperedBearings",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Bearing cover 4",
+          "componentKey": "TaperedBearings",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Lower housing",
+          "componentKey": "GearboxHousing",
+          "isOuterShell": true,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Upper housing (cover)",
+          "componentKey": "GearboxHousing",
+          "isOuterShell": true,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Inspection cover",
+          "componentKey": "GearboxHousing",
+          "isOuterShell": true,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Breather",
+          "componentKey": "OilSumpBreather",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Lifting eye 1",
+          "componentKey": "GearboxHousing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Lifting eye 2",
+          "componentKey": "GearboxHousing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Oil sight glass",
+          "componentKey": "OilSumpBreather",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Magnetic drain plug",
+          "componentKey": "OilSumpBreather",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Gear oil",
+          "componentKey": "OilSumpBreather",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Base frame (Helical gear reducer · Engine-X)",
+          "componentKey": "__ANCHOR__",
+          "isOuterShell": false,
+          "isAnchor": true,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Motor (1.5 kW, 1440 rpm)",
+          "componentKey": "GearboxHousing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Coupling hub (motor side)",
+          "componentKey": "GearboxHousing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "gbx_input",
+          "spinSpeed": 1.2
+        },
+        {
+          "rawName": "Coupling hub (gearbox side)",
+          "componentKey": "GearboxHousing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "gbx_input",
+          "spinSpeed": 1.2
+        },
+        {
+          "rawName": "Coupling spider",
+          "componentKey": "GearboxHousing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "gbx_input",
+          "spinSpeed": 1.2
+        },
+        {
+          "rawName": "Cover bolt 1",
+          "componentKey": "GearboxHousing",
+          "isOuterShell": true,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Cover bolt 2",
+          "componentKey": "GearboxHousing",
+          "isOuterShell": true,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Cover bolt 3",
+          "componentKey": "GearboxHousing",
+          "isOuterShell": true,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Cover bolt 4",
+          "componentKey": "GearboxHousing",
+          "isOuterShell": true,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Cover bolt 5",
+          "componentKey": "GearboxHousing",
+          "isOuterShell": true,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Cover bolt 6",
+          "componentKey": "GearboxHousing",
+          "isOuterShell": true,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Cover bolt 7",
+          "componentKey": "GearboxHousing",
+          "isOuterShell": true,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Cover bolt 8",
+          "componentKey": "GearboxHousing",
+          "isOuterShell": true,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Foot bolt 1",
+          "componentKey": "GearboxHousing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Foot bolt 2",
+          "componentKey": "GearboxHousing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Foot bolt 3",
+          "componentKey": "GearboxHousing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Foot bolt 4",
+          "componentKey": "GearboxHousing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Motor bolt 1",
+          "componentKey": "GearboxHousing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Motor bolt 2",
+          "componentKey": "GearboxHousing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Motor bolt 3",
+          "componentKey": "GearboxHousing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Motor bolt 4",
+          "componentKey": "GearboxHousing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Helical gear reducer (Engine-X)",
+          "componentKey": "GearboxHousing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        }
+      ]
+    },
+    {
+      "machineId": "MACHINE-005",
+      "name": "Gasketed Plate Heat Exchanger (PHE-41)",
+      "category": "Thermal & Heat Transfer",
+      "modelNumber": "AL-M10-BFM-41P",
+      "unityPrefabKey": "PlateHeatExchanger",
+      "modelFileName": "plate_heat_exchanger.glb",
+      "modelAssetPath": "Assets/Models/plate_heat_exchanger.glb",
+      "ratedRpm": 0,
+      "spinAxis": "x",
+      "outerShellKeys": [
+        "FixedFramePlate",
+        "PressurePlate",
+        "PlatePack"
+      ],
+      "explodeVectors": [
+        {
+          "componentKey": "PlatePack",
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        {
+          "componentKey": "PlateGaskets",
+          "x": 0,
+          "y": 0.92,
+          "z": 0
+        },
+        {
+          "componentKey": "FixedFramePlate",
+          "x": -1.18,
+          "y": 0,
+          "z": 0
+        },
+        {
+          "componentKey": "PressurePlate",
+          "x": 1.18,
+          "y": 0,
+          "z": 0
+        },
+        {
+          "componentKey": "TieBolts",
+          "x": 0,
+          "y": -0.25,
+          "z": 0.82
+        },
+        {
+          "componentKey": "PortConnections",
+          "x": -1.68,
+          "y": 0.15,
+          "z": 0
+        },
+        {
+          "componentKey": "CarryingBar",
+          "x": 0,
+          "y": 1.18,
+          "z": 0
+        }
+      ],
+      "components": [
+        {
+          "componentKey": "PlatePack",
+          "name": "Corrugated Stainless Plate Pack (41 Plates)",
+          "partNumber": "PHE-PLT-316L",
+          "material": "AISI 316L Stainless Steel (0.5 mm)",
+          "description": "Chevron-corrugated plates creating turbulent countercurrent heat transfer channels.",
+          "normalOperatingRange": "Approach Temp: 3–6 °C | ΔP < 0.8 bar"
+        },
+        {
+          "componentKey": "PlateGaskets",
+          "name": "Clip-On EPDM Inter-Channel Gaskets",
+          "partNumber": "PHE-GSK-EPDM",
+          "material": "Peroxide-Cured EPDM Elastomer",
+          "description": "Seals alternating hot/cold flow channels and prevents cross-contamination.",
+          "normalOperatingRange": "Max Temp: 130 °C | Zero External Weep"
+        },
+        {
+          "componentKey": "FixedFramePlate",
+          "name": "Fixed Carbon-Steel Frame Plate & Nozzles",
+          "partNumber": "PHE-FRM-FX10",
+          "material": "Epoxy-Coated P355 Carbon Steel",
+          "description": "Stationary end frame supporting DN100 hot/cold inlet and outlet connections.",
+          "normalOperatingRange": "Max Design: 16 bar"
+        },
+        {
+          "componentKey": "PressurePlate",
+          "name": "Movable Pressure Follower Plate",
+          "partNumber": "PHE-PRS-MV10",
+          "material": "Epoxy-Coated P355 Carbon Steel",
+          "description": "Compresses the plate pack uniformly along carrying and guiding bars.",
+          "normalOperatingRange": "Pack Length A: 142–146 mm"
+        },
+        {
+          "componentKey": "TieBolts",
+          "name": "High-Tensile Clamping Tie Bolts",
+          "partNumber": "PHE-BLT-M24",
+          "material": "Galvanized 42CrMo4 Alloy Steel",
+          "description": "Maintains uniform gasket compression across all 41 stainless plates.",
+          "normalOperatingRange": "Tighten evenly ±1 mm parallel"
+        },
+        {
+          "componentKey": "PortConnections",
+          "name": "DN100 Hot/Cold Port Flanges & Liners",
+          "partNumber": "PHE-PRT-DN100",
+          "material": "316L Lined Carbon Steel",
+          "description": "Isolated port liners preventing corrosive fluid contact with the frame plate.",
+          "normalOperatingRange": "Inlet 82 °C / Outlet 42 °C"
+        },
+        {
+          "componentKey": "CarryingBar",
+          "name": "Top Carrying Bar & Lower Guide Roller",
+          "partNumber": "PHE-BAR-SS10",
+          "material": "Stainless-Clad Carbon Steel",
+          "description": "Supports plate weight and alignment during pack expansion and CIP cleaning.",
+          "normalOperatingRange": "Clean, lightly lubricated"
+        }
+      ],
+      "meshMappings": [
+        {
+          "rawName": "Frame plate",
+          "componentKey": "FixedFramePlate",
+          "isOuterShell": true,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Frame plate foot",
+          "componentKey": "FixedFramePlate",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Pressure plate",
+          "componentKey": "PressurePlate",
+          "isOuterShell": true,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Pressure plate roller",
+          "componentKey": "PressurePlate",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Carrying bar",
+          "componentKey": "CarryingBar",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Guiding bar",
+          "componentKey": "CarryingBar",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Support column",
+          "componentKey": "CarryingBar",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Lifting lug",
+          "componentKey": "FixedFramePlate",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Nameplate",
+          "componentKey": "FixedFramePlate",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Hot water inlet (DN100)",
+          "componentKey": "PortConnections",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Hot water outlet (DN100)",
+          "componentKey": "PortConnections",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Cold water inlet (DN100)",
+          "componentKey": "PortConnections",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Cold water outlet (DN100)",
+          "componentKey": "PortConnections",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Flange gasket 1",
+          "componentKey": "PlateGaskets",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Port lining 1",
+          "componentKey": "PlateGaskets",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Flange gasket 2",
+          "componentKey": "PlateGaskets",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Port lining 2",
+          "componentKey": "PlateGaskets",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Flange gasket 3",
+          "componentKey": "PlateGaskets",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Port lining 3",
+          "componentKey": "PlateGaskets",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Flange gasket 4",
+          "componentKey": "PlateGaskets",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Port lining 4",
+          "componentKey": "PlateGaskets",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Start plate 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Start plate 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Hot water channel 1 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Hot water channel 1 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 1 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 1 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Cold water channel 1 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Cold water channel 1 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 2 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 2 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Hot water channel 2 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Hot water channel 2 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 3 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 3 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Cold water channel 2 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Cold water channel 2 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 4 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 4 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Hot water channel 3 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Hot water channel 3 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 5 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 5 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Cold water channel 3 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Cold water channel 3 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 6 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 6 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Hot water channel 4 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Hot water channel 4 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 7 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 7 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Cold water channel 4 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Cold water channel 4 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 8 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 8 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Hot water channel 5 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Hot water channel 5 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 9 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 9 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Cold water channel 5 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Cold water channel 5 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 10 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 10 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Hot water channel 6 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Hot water channel 6 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 11 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 11 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Cold water channel 6 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Cold water channel 6 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 12 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 12 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Hot water channel 7 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Hot water channel 7 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 13 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 13 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Cold water channel 7 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Cold water channel 7 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 14 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 14 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Hot water channel 8 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Hot water channel 8 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 15 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 15 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Cold water channel 8 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Cold water channel 8 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 16 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 16 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Hot water channel 9 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Hot water channel 9 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 17 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 17 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Cold water channel 9 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Cold water channel 9 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 18 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 18 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Hot water channel 10 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Hot water channel 10 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 19 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 19 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Cold water channel 10 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Cold water channel 10 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 20 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 20 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Hot water channel 11 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Hot water channel 11 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 21 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 21 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Cold water channel 11 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Cold water channel 11 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 22 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 22 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Hot water channel 12 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Hot water channel 12 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 23 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 23 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Cold water channel 12 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Cold water channel 12 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 24 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 24 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Hot water channel 13 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Hot water channel 13 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 25 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 25 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Cold water channel 13 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Cold water channel 13 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 26 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 26 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Hot water channel 14 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Hot water channel 14 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 27 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 27 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Cold water channel 14 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Cold water channel 14 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 28 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 28 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Hot water channel 15 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Hot water channel 15 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 29 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 29 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Cold water channel 15 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Cold water channel 15 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 30 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 30 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Hot water channel 16 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Hot water channel 16 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 31 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 31 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Cold water channel 16 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Cold water channel 16 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 32 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 32 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Hot water channel 17 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Hot water channel 17 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 33 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 33 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Cold water channel 17 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Cold water channel 17 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 34 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 34 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Hot water channel 18 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Hot water channel 18 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 35 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 35 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Cold water channel 18 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Cold water channel 18 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 36 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 36 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Hot water channel 19 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Hot water channel 19 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 37 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 37 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Cold water channel 19 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Cold water channel 19 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 38 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 38 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Hot water channel 20 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Hot water channel 20 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 39 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Heat transfer plate 39 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Cold water channel 20 1",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Cold water channel 20 2",
+          "componentKey": "PlatePack",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "End plate",
+          "componentKey": "PlatePack",
+          "isOuterShell": true,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Tightening bolt 1",
+          "componentKey": "TieBolts",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Tightening nut 1",
+          "componentKey": "TieBolts",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Tightening bolt cover 1",
+          "componentKey": "TieBolts",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Tightening bolt 2",
+          "componentKey": "TieBolts",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Tightening nut 2",
+          "componentKey": "TieBolts",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Tightening bolt cover 2",
+          "componentKey": "TieBolts",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Tightening bolt 3",
+          "componentKey": "TieBolts",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Tightening nut 3",
+          "componentKey": "TieBolts",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Tightening bolt cover 3",
+          "componentKey": "TieBolts",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Tightening bolt 4",
+          "componentKey": "TieBolts",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Tightening nut 4",
+          "componentKey": "TieBolts",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Tightening bolt cover 4",
+          "componentKey": "TieBolts",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Foundation bolt 1",
+          "componentKey": "TieBolts",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Foundation bolt 2",
+          "componentKey": "TieBolts",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Foundation bolt 3",
+          "componentKey": "TieBolts",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Foundation bolt 4",
+          "componentKey": "TieBolts",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Foundation bolt 5",
+          "componentKey": "TieBolts",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Foundation bolt 6",
+          "componentKey": "TieBolts",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Engine-X display stand (Plate heat exchanger · Engine-X)",
+          "componentKey": "__ANCHOR__",
+          "isOuterShell": false,
+          "isAnchor": true,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Plate heat exchanger (Engine-X)",
+          "componentKey": "FixedFramePlate",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        }
+      ]
+    },
+    {
+      "machineId": "MACHINE-006",
+      "name": "Hydraulic Actuator Cylinder & Gear Pump Unit",
+      "category": "Hydraulics & Actuation",
+      "modelNumber": "REX-CDH2-160BAR",
+      "unityPrefabKey": "HydraulicCylinder",
+      "modelFileName": "hydraulic_cylinder.glb",
+      "modelAssetPath": "Assets/Models/hydraulic_cylinder.glb",
+      "ratedRpm": 1450,
+      "spinAxis": "x",
+      "outerShellKeys": [
+        "GearPump",
+        "CylinderBarrel"
+      ],
+      "explodeVectors": [
+        {
+          "componentKey": "CylinderBarrel",
+          "x": 0,
+          "y": 0.85,
+          "z": 0
+        },
+        {
+          "componentKey": "PistonRod",
+          "x": 1.35,
+          "y": 0.32,
+          "z": 0
+        },
+        {
+          "componentKey": "PistonAssembly",
+          "x": -1.15,
+          "y": 0.32,
+          "z": 0
+        },
+        {
+          "componentKey": "RodSeals",
+          "x": 0.55,
+          "y": 0.92,
+          "z": 0
+        },
+        {
+          "componentKey": "GearPump",
+          "x": -1.05,
+          "y": -0.05,
+          "z": 0.52
+        },
+        {
+          "componentKey": "DirectionalValve",
+          "x": 0.78,
+          "y": 0.32,
+          "z": -0.62
+        },
+        {
+          "componentKey": "HydraulicHoses",
+          "x": 0,
+          "y": 0.28,
+          "z": 0.92
+        }
+      ],
+      "components": [
+        {
+          "componentKey": "CylinderBarrel",
+          "name": "Honed Seamless Cylinder Barrel",
+          "partNumber": "HYD-BRL-100",
+          "material": "St52.3 Honed Carbon Steel",
+          "description": "High-pressure tubular body guiding the piston under 160 bar oil pressure.",
+          "normalOperatingRange": "Oil Temp: 35–60 °C | Max 160 bar"
+        },
+        {
+          "componentKey": "PistonRod",
+          "name": "Hard-Chrome Plated Piston Rod",
+          "partNumber": "HYD-ROD-56HC",
+          "material": "C45 Chrome-Plated Steel",
+          "description": "Transmits linear clamping force while resisting scoring and corrosion.",
+          "normalOperatingRange": "Surface Ra < 0.2 µm | Zero Oil Film"
+        },
+        {
+          "componentKey": "PistonAssembly",
+          "name": "Internal Piston & PTFE Glide Rings",
+          "partNumber": "HYD-PST-100K",
+          "material": "Ductile Iron / Bronze-Filled PTFE",
+          "description": "Separates cap-end and rod-end oil chambers to hold static clamping load.",
+          "normalOperatingRange": "Internal Bypass < 5 ml/min"
+        },
+        {
+          "componentKey": "RodSeals",
+          "name": "Rod Wiper, U-Cup & Buffer Seals",
+          "partNumber": "HYD-SEL-56PK",
+          "material": "Polyurethane / NBR Elastomer",
+          "description": "Prevents high-pressure oil leakage and blocks abrasive shop dust.",
+          "normalOperatingRange": "Zero external dripping"
+        },
+        {
+          "componentKey": "GearPump",
+          "name": "External Hydraulic Gear Pump",
+          "partNumber": "HYD-PMP-19CC",
+          "material": "Cast Iron Body / Hardened Gears",
+          "description": "Supplies continuous hydraulic oil flow from the reservoir to the valve block.",
+          "normalOperatingRange": "Flow: 27 L/min | Max 160 bar"
+        },
+        {
+          "componentKey": "DirectionalValve",
+          "name": "4/3 Solenoid Directional Control Valve",
+          "partNumber": "HYD-VLV-4WE6",
+          "material": "Cast Steel Body / Ground Spool",
+          "description": "Directs pressurized oil to extend, retract, or hold the cylinder neutrally.",
+          "normalOperatingRange": "24V DC Coils | Response < 40 ms"
+        },
+        {
+          "componentKey": "HydraulicHoses",
+          "name": "2-Wire Braided High-Pressure Hoses",
+          "partNumber": "HYD-HSE-R2AT",
+          "material": "Synthetic Rubber / Steel Braid",
+          "description": "Connects pump, directional valve, and cylinder cap/rod ports.",
+          "normalOperatingRange": "Burst Rating: 4× Working Pressure"
+        }
+      ],
+      "meshMappings": [
+        {
+          "rawName": "Pump drive gear",
+          "componentKey": "GearPump",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "hyd_pump_drive",
+          "spinSpeed": 1.4
+        },
+        {
+          "rawName": "Pump driven gear",
+          "componentKey": "GearPump",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "hyd_pump_driven",
+          "spinSpeed": -1.4
+        },
+        {
+          "rawName": "Pump drive shaft",
+          "componentKey": "GearPump",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "hyd_pump_drive",
+          "spinSpeed": 1.4
+        },
+        {
+          "rawName": "Drive coupling",
+          "componentKey": "CylinderBarrel",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "hyd_pump_drive",
+          "spinSpeed": 1.4
+        },
+        {
+          "rawName": "Pump end plate 1",
+          "componentKey": "GearPump",
+          "isOuterShell": true,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Pump end plate 2",
+          "componentKey": "GearPump",
+          "isOuterShell": true,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Pump housing",
+          "componentKey": "GearPump",
+          "isOuterShell": true,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Pump shaft seal",
+          "componentKey": "GearPump",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Oil tank",
+          "componentKey": "CylinderBarrel",
+          "isOuterShell": true,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Hydraulic oil",
+          "componentKey": "CylinderBarrel",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Suction strainer",
+          "componentKey": "CylinderBarrel",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Return filter",
+          "componentKey": "CylinderBarrel",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Filler breather",
+          "componentKey": "CylinderBarrel",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Level and temperature gauge",
+          "componentKey": "CylinderBarrel",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Manifold block",
+          "componentKey": "DirectionalValve",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Pressure relief valve",
+          "componentKey": "DirectionalValve",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Pressure gauge",
+          "componentKey": "CylinderBarrel",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Directional valve body",
+          "componentKey": "DirectionalValve",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Valve spool",
+          "componentKey": "DirectionalValve",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Solenoid A",
+          "componentKey": "DirectionalValve",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Solenoid B",
+          "componentKey": "DirectionalValve",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Suction pipe",
+          "componentKey": "HydraulicHoses",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Pressure pipe",
+          "componentKey": "HydraulicHoses",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Return pipe",
+          "componentKey": "HydraulicHoses",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Hose A (to cap end)",
+          "componentKey": "HydraulicHoses",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Hose B (to head end)",
+          "componentKey": "HydraulicHoses",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Cylinder barrel",
+          "componentKey": "CylinderBarrel",
+          "isOuterShell": true,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Cap end",
+          "componentKey": "CylinderBarrel",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Rear clevis",
+          "componentKey": "CylinderBarrel",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Head end",
+          "componentKey": "CylinderBarrel",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Rod gland and wiper",
+          "componentKey": "RodSeals",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Tie rod 1",
+          "componentKey": "CylinderBarrel",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Tie rod 2",
+          "componentKey": "CylinderBarrel",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Tie rod 3",
+          "componentKey": "CylinderBarrel",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Tie rod 4",
+          "componentKey": "CylinderBarrel",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Piston",
+          "componentKey": "PistonAssembly",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Piston seal",
+          "componentKey": "RodSeals",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Piston rod",
+          "componentKey": "PistonRod",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Rod eye",
+          "componentKey": "PistonRod",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Engine-X display stand (Hydraulic pump & cylinder · Engine-X)",
+          "componentKey": "__ANCHOR__",
+          "isOuterShell": false,
+          "isAnchor": true,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Hydraulic pump & cylinder (Engine-X)",
+          "componentKey": "GearPump",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        }
+      ]
+    },
+    {
+      "machineId": "MACHINE-007",
+      "name": "Planetary Gearbox Reducer (5:1 Ratio)",
+      "category": "Power Transmission & Gearboxes",
+      "modelNumber": "BON-309L1-5R",
+      "unityPrefabKey": "PlanetaryGearbox",
+      "modelFileName": "planetary_gearbox.glb",
+      "modelAssetPath": "Assets/Models/planetary_gearbox.glb",
+      "ratedRpm": 1450,
+      "spinAxis": "z",
+      "outerShellKeys": [
+        "HousingCover"
+      ],
+      "explodeVectors": [
+        {
+          "componentKey": "RingGear",
+          "x": 0,
+          "y": 0.88,
+          "z": 0
+        },
+        {
+          "componentKey": "SunGear",
+          "x": 0,
+          "y": 0,
+          "z": -1.25
+        },
+        {
+          "componentKey": "PlanetGears",
+          "x": 0,
+          "y": 0.12,
+          "z": -0.35
+        },
+        {
+          "componentKey": "PlanetCarrier",
+          "x": 0,
+          "y": 0,
+          "z": 0.78
+        },
+        {
+          "componentKey": "CarrierBearings",
+          "x": 0,
+          "y": 0.22,
+          "z": 0
+        },
+        {
+          "componentKey": "OilSeals",
+          "x": 0,
+          "y": 0,
+          "z": 1.38
+        },
+        {
+          "componentKey": "HousingCover",
+          "x": 0,
+          "y": 0.65,
+          "z": -0.88
+        }
+      ],
+      "components": [
+        {
+          "componentKey": "RingGear",
+          "name": "Internal Ring Gear Housing (72 Teeth)",
+          "partNumber": "PLG-RNG-72T",
+          "material": "42CrMo4 Nitride-Hardened Steel",
+          "description": "Stationary outer internal gear meshing simultaneously with all 3 planet gears.",
+          "normalOperatingRange": "Sump Temp: 40–78 °C"
+        },
+        {
+          "componentKey": "SunGear",
+          "name": "Input Sun Gear Shaft (18 Teeth)",
+          "partNumber": "PLG-SUN-18T",
+          "material": "18CrNiMo7-6 Carburized Steel",
+          "description": "Central high-speed driving gear distributing torque to the planet cluster.",
+          "normalOperatingRange": "1450 RPM | Backlash 0.10–0.16 mm"
+        },
+        {
+          "componentKey": "PlanetGears",
+          "name": "Matched 3-Planet Gear Set (27 Teeth)",
+          "partNumber": "PLG-PLT-27T",
+          "material": "18CrNiMo7-6 Ground Alloy Steel",
+          "description": "Shares radial load evenly around the sun gear for compact high-torque reduction.",
+          "normalOperatingRange": "Load Share Variance < 8%"
+        },
+        {
+          "componentKey": "PlanetCarrier",
+          "name": "Forged Planet Carrier & Output Flange",
+          "partNumber": "PLG-CAR-5R",
+          "material": "EN-GJS-600 Ductile Iron",
+          "description": "Collects planetary orbital motion to deliver 5:1 multiplied output torque.",
+          "normalOperatingRange": "Output: 290 RPM | ≤ 320 Nm"
+        },
+        {
+          "componentKey": "CarrierBearings",
+          "name": "Heavy-Duty Planet & Carrier Bearings",
+          "partNumber": "PLG-BRG-NJ312",
+          "material": "Carburized Chrome Bearing Steel",
+          "description": "Supports high radial bending and axial thrust inside the compact drum.",
+          "normalOperatingRange": "Vibration < 3.5 mm/s RMS"
+        },
+        {
+          "componentKey": "OilSeals",
+          "name": "Dual Cassette Input/Output Oil Seals",
+          "partNumber": "PLG-SEL-CS80",
+          "material": "FKM Fluoroelastomer / Stainless",
+          "description": "Retains synthetic PAO gear oil and excludes abrasive mining/mixing dust.",
+          "normalOperatingRange": "Zero oil weepage"
+        },
+        {
+          "componentKey": "HousingCover",
+          "name": "End Cover, Fill Plug & Sight Glass",
+          "partNumber": "PLG-CVR-309",
+          "material": "EN-GJS-400 Ductile Iron",
+          "description": "Provides oil-tight sealing, inspection access, and magnetic plug sampling.",
+          "normalOperatingRange": "ISO VG 320 Synthetic PAO Oil"
+        }
+      ],
+      "meshMappings": [
+        {
+          "rawName": "Input shaft",
+          "componentKey": "SunGear",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "plg_sun",
+          "spinSpeed": 1.5
+        },
+        {
+          "rawName": "Sun gear (18 teeth)",
+          "componentKey": "SunGear",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "plg_sun",
+          "spinSpeed": 1.5
+        },
+        {
+          "rawName": "Input coupling (clamping hub)",
+          "componentKey": "SunGear",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "plg_sun",
+          "spinSpeed": 1.5
+        },
+        {
+          "rawName": "Planet carrier",
+          "componentKey": "PlanetCarrier",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "plg_carrier",
+          "spinSpeed": 0.3
+        },
+        {
+          "rawName": "Output shaft",
+          "componentKey": "PlanetCarrier",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "plg_carrier",
+          "spinSpeed": 0.3
+        },
+        {
+          "rawName": "Output shaft key",
+          "componentKey": "PlanetCarrier",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "plg_carrier",
+          "spinSpeed": 0.3
+        },
+        {
+          "rawName": "Planet gear 1 (27 teeth)",
+          "componentKey": "PlanetGears",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Planet needle bearing 1",
+          "componentKey": "CarrierBearings",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Planet pin 1",
+          "componentKey": "PlanetGears",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Planet thrust washer 1",
+          "componentKey": "CarrierBearings",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Planet thrust washer 2",
+          "componentKey": "CarrierBearings",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Planet gear 2 (27 teeth)",
+          "componentKey": "PlanetGears",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Planet needle bearing 2",
+          "componentKey": "CarrierBearings",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Planet pin 2",
+          "componentKey": "PlanetGears",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Planet thrust washer 3",
+          "componentKey": "CarrierBearings",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Planet thrust washer 4",
+          "componentKey": "CarrierBearings",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Planet gear 3 (27 teeth)",
+          "componentKey": "PlanetGears",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Planet needle bearing 3",
+          "componentKey": "CarrierBearings",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Planet pin 3",
+          "componentKey": "PlanetGears",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Planet thrust washer 5",
+          "componentKey": "CarrierBearings",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Planet thrust washer 6",
+          "componentKey": "CarrierBearings",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Ring gear (72 teeth)",
+          "componentKey": "RingGear",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Gear housing",
+          "componentKey": "HousingCover",
+          "isOuterShell": true,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Input housing (motor adapter)",
+          "componentKey": "HousingCover",
+          "isOuterShell": true,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Output housing",
+          "componentKey": "HousingCover",
+          "isOuterShell": true,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Input shaft bearing",
+          "componentKey": "CarrierBearings",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "plg_sun",
+          "spinSpeed": 1.5
+        },
+        {
+          "rawName": "Output bearing 1",
+          "componentKey": "CarrierBearings",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Output bearing 2",
+          "componentKey": "CarrierBearings",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Output shaft oil seal",
+          "componentKey": "OilSeals",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "plg_carrier",
+          "spinSpeed": 0.3
+        },
+        {
+          "rawName": "Gear oil",
+          "componentKey": "HousingCover",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Breather plug",
+          "componentKey": "HousingCover",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Oil drain plug",
+          "componentKey": "HousingCover",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Oil level plug",
+          "componentKey": "HousingCover",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Motor (1.5 kW, 1440 rpm)",
+          "componentKey": "HousingCover",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Base plate (Planetary gearbox · Engine-X)",
+          "componentKey": "HousingCover",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Foot bolt 1",
+          "componentKey": "HousingCover",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Foot bolt 2",
+          "componentKey": "HousingCover",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Foot bolt 3",
+          "componentKey": "HousingCover",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Foot bolt 4",
+          "componentKey": "HousingCover",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Motor bolt 1",
+          "componentKey": "HousingCover",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Motor bolt 2",
+          "componentKey": "HousingCover",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Motor bolt 3",
+          "componentKey": "HousingCover",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Motor bolt 4",
+          "componentKey": "HousingCover",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Housing bolt 1",
+          "componentKey": "HousingCover",
+          "isOuterShell": true,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Housing bolt 2",
+          "componentKey": "HousingCover",
+          "isOuterShell": true,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Housing bolt 3",
+          "componentKey": "HousingCover",
+          "isOuterShell": true,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Housing bolt 4",
+          "componentKey": "HousingCover",
+          "isOuterShell": true,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Housing bolt 5",
+          "componentKey": "HousingCover",
+          "isOuterShell": true,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Housing bolt 6",
+          "componentKey": "HousingCover",
+          "isOuterShell": true,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Housing bolt 7",
+          "componentKey": "HousingCover",
+          "isOuterShell": true,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Housing bolt 8",
+          "componentKey": "HousingCover",
+          "isOuterShell": true,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Housing bolt 9",
+          "componentKey": "HousingCover",
+          "isOuterShell": true,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Housing bolt 10",
+          "componentKey": "HousingCover",
+          "isOuterShell": true,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Housing bolt 11",
+          "componentKey": "HousingCover",
+          "isOuterShell": true,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Housing bolt 12",
+          "componentKey": "HousingCover",
+          "isOuterShell": true,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Planetary gearbox (Engine-X)",
+          "componentKey": "HousingCover",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        }
+      ]
+    },
+    {
+      "machineId": "MACHINE-008",
+      "name": "OS&Y Rising-Stem Gate Valve (NPS 4 / CL150)",
+      "category": "Flow Control & Valves",
+      "modelNumber": "VEL-GV-4IN-150",
+      "unityPrefabKey": "GateValve",
+      "modelFileName": "gate_valve.glb",
+      "modelAssetPath": "Assets/Models/gate_valve.glb",
+      "ratedRpm": 0,
+      "spinAxis": "x",
+      "outerShellKeys": [
+        "ValveBody"
+      ],
+      "explodeVectors": [
+        {
+          "componentKey": "ValveBody",
+          "x": 0,
+          "y": -0.1,
+          "z": 0
+        },
+        {
+          "componentKey": "WedgeGate",
+          "x": 0,
+          "y": 0.25,
+          "z": 0.95
+        },
+        {
+          "componentKey": "ValveStem",
+          "x": 0,
+          "y": 1.05,
+          "z": 0
+        },
+        {
+          "componentKey": "StemPacking",
+          "x": 0,
+          "y": 0.62,
+          "z": -0.52
+        },
+        {
+          "componentKey": "BonnetGasket",
+          "x": 0,
+          "y": 0.3,
+          "z": -0.48
+        },
+        {
+          "componentKey": "Handwheel",
+          "x": 0,
+          "y": 1.62,
+          "z": 0
+        },
+        {
+          "componentKey": "GlandFollower",
+          "x": 0,
+          "y": 0.88,
+          "z": 0.48
+        }
+      ],
+      "components": [
+        {
+          "componentKey": "ValveBody",
+          "name": "Bolted-Bonnet Flanged Valve Body",
+          "partNumber": "VLV-BDY-WCB4",
+          "material": "ASTM A216 WCB Carbon Steel",
+          "description": "Pressure-containing flanged shell housing internal seats and wedge gate.",
+          "normalOperatingRange": "Max 19.6 bar @ 38 °C"
+        },
+        {
+          "componentKey": "WedgeGate",
+          "name": "Flexible Solid Wedge Gate & Seats",
+          "partNumber": "VLV-WDG-13CR",
+          "material": "13% Chrome Trim / Stellite 6",
+          "description": "Lowers tightly between body seats for full bi-directional shutoff.",
+          "normalOperatingRange": "Zero visible passing leak"
+        },
+        {
+          "componentKey": "ValveStem",
+          "name": "Outside Screw & Yoke Rising Stem",
+          "partNumber": "VLV-STM-410SS",
+          "material": "AISI 410 Stainless Steel",
+          "description": "Converts handwheel rotation into linear gate travel with visual open indication.",
+          "normalOperatingRange": "Light EP grease on ACME threads"
+        },
+        {
+          "componentKey": "StemPacking",
+          "name": "Braided Graphite Stuffing Box Packing",
+          "partNumber": "VLV-PCK-GRPH",
+          "material": "Flexible Graphite Rings",
+          "description": "Seals pressurized process fluid around the sliding rising valve stem.",
+          "normalOperatingRange": "Zero fugitive stem emission"
+        },
+        {
+          "componentKey": "BonnetGasket",
+          "name": "Spiral-Wound Bonnet Joint Gasket",
+          "partNumber": "VLV-GSK-SW150",
+          "material": "316SS / Flexible Graphite",
+          "description": "Seals the bolted pressure boundary between valve body and upper bonnet.",
+          "normalOperatingRange": "Zero flange weeping"
+        },
+        {
+          "componentKey": "Handwheel",
+          "name": "Cast-Iron Spoked Handwheel & Yoke Nut",
+          "partNumber": "VLV-HWL-250",
+          "material": "Ductile Iron / Bronze Yoke Sleeve",
+          "description": "Manual operator interface for smooth quarter-turn-free gate actuation.",
+          "normalOperatingRange": "Torque ≤ 85 Nm"
+        },
+        {
+          "componentKey": "GlandFollower",
+          "name": "Two-Piece Packing Gland & Eye Bolts",
+          "partNumber": "VLV-GLD-410",
+          "material": "304 Stainless Steel",
+          "description": "Applies even axial compression to the graphite stem packing rings.",
+          "normalOperatingRange": "Finger-tight + 1/4 turn incremental"
+        }
+      ],
+      "meshMappings": [
+        {
+          "rawName": "Valve body",
+          "componentKey": "ValveBody",
+          "isOuterShell": true,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "End flange 1",
+          "componentKey": "ValveBody",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "End flange 2",
+          "componentKey": "ValveBody",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Seat ring 1",
+          "componentKey": "WedgeGate",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Seat ring 2",
+          "componentKey": "WedgeGate",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Stem",
+          "componentKey": "ValveStem",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Wedge (gate)",
+          "componentKey": "WedgeGate",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Bonnet",
+          "componentKey": "ValveBody",
+          "isOuterShell": true,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Bonnet gasket",
+          "componentKey": "BonnetGasket",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Bonnet stud 1",
+          "componentKey": "ValveBody",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Bonnet nut 1",
+          "componentKey": "ValveBody",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Bonnet stud 2",
+          "componentKey": "ValveBody",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Bonnet nut 2",
+          "componentKey": "ValveBody",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Bonnet stud 3",
+          "componentKey": "ValveBody",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Bonnet nut 3",
+          "componentKey": "ValveBody",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Bonnet stud 4",
+          "componentKey": "ValveBody",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Bonnet nut 4",
+          "componentKey": "ValveBody",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Bonnet stud 5",
+          "componentKey": "ValveBody",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Bonnet nut 5",
+          "componentKey": "ValveBody",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Bonnet stud 6",
+          "componentKey": "ValveBody",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Bonnet nut 6",
+          "componentKey": "ValveBody",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Bonnet stud 7",
+          "componentKey": "ValveBody",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Bonnet nut 7",
+          "componentKey": "ValveBody",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Bonnet stud 8",
+          "componentKey": "ValveBody",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Bonnet nut 8",
+          "componentKey": "ValveBody",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Backseat bushing",
+          "componentKey": "ValveStem",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Packing ring 1",
+          "componentKey": "StemPacking",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Packing ring 2",
+          "componentKey": "StemPacking",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Packing ring 3",
+          "componentKey": "StemPacking",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Packing ring 4",
+          "componentKey": "StemPacking",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Packing ring 5",
+          "componentKey": "StemPacking",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Packing gland",
+          "componentKey": "GlandFollower",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Gland flange",
+          "componentKey": "GlandFollower",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Gland eye bolt 1",
+          "componentKey": "GlandFollower",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Gland nut 1",
+          "componentKey": "GlandFollower",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Gland eye bolt 2",
+          "componentKey": "GlandFollower",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Gland nut 2",
+          "componentKey": "GlandFollower",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Yoke",
+          "componentKey": "ValveBody",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Yoke bolt 1",
+          "componentKey": "ValveBody",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Yoke bolt 2",
+          "componentKey": "ValveBody",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Yoke bolt 3",
+          "componentKey": "ValveBody",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Yoke bolt 4",
+          "componentKey": "ValveBody",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Grease fitting",
+          "componentKey": "ValveBody",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Nameplate",
+          "componentKey": "ValveBody",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Yoke nut",
+          "componentKey": "Handwheel",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Handwheel",
+          "componentKey": "Handwheel",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Handwheel nut",
+          "componentKey": "Handwheel",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Engine-X display stand (Gate valve · Engine-X)",
+          "componentKey": "__ANCHOR__",
+          "isOuterShell": false,
+          "isAnchor": true,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Gate valve (Engine-X)",
+          "componentKey": "ValveBody",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        }
+      ]
+    },
+    {
+      "machineId": "MACHINE-009",
+      "name": "3-Phase Brushless Synchronous Alternator",
+      "category": "Power Generation & Electrical",
+      "modelNumber": "STF-UCI224-60KVA",
+      "unityPrefabKey": "SynchronousAlternator",
+      "modelFileName": "synchronous_alternator.glb",
+      "modelAssetPath": "Assets/Models/synchronous_alternator.glb",
+      "ratedRpm": 1500,
+      "spinAxis": "x",
+      "outerShellKeys": [
+        "AlternatorHousing"
+      ],
+      "explodeVectors": [
+        {
+          "componentKey": "AlternatorHousing",
+          "x": 0,
+          "y": 1.02,
+          "z": 0
+        },
+        {
+          "componentKey": "StatorWindings",
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        {
+          "componentKey": "ClawRotor",
+          "x": 0.92,
+          "y": 0,
+          "z": 0
+        },
+        {
+          "componentKey": "RectifierBridge",
+          "x": -0.88,
+          "y": 0.18,
+          "z": 0
+        },
+        {
+          "componentKey": "VoltageRegulator",
+          "x": -0.15,
+          "y": 1.38,
+          "z": 0
+        },
+        {
+          "componentKey": "AltBearings",
+          "x": -1.45,
+          "y": 0,
+          "z": 0
+        },
+        {
+          "componentKey": "CoolingPulley",
+          "x": 1.55,
+          "y": 0,
+          "z": 0
+        }
+      ],
+      "components": [
+        {
+          "componentKey": "AlternatorHousing",
+          "name": "Vented Steel Stator Frame & Brackets",
+          "partNumber": "ALT-HSG-224",
+          "material": "Structural Carbon Steel",
+          "description": "Protects windings while guiding cooling airflow through intake louvers.",
+          "normalOperatingRange": "Frame Temp < 72 °C"
+        },
+        {
+          "componentKey": "StatorWindings",
+          "name": "3-Phase Skewed Stator Armature Coils",
+          "partNumber": "ALT-STR-415H",
+          "material": "Silicon Steel / Class-H Copper",
+          "description": "Outputs stabilized 415V 50 Hz AC power under dynamic load steps.",
+          "normalOperatingRange": "415V ±1.5% | Winding < 95 °C"
+        },
+        {
+          "componentKey": "ClawRotor",
+          "name": "Salient-Pole / Claw Rotor Field Assembly",
+          "partNumber": "ALT-RTR-4P",
+          "material": "Forged Steel Core / Copper Field",
+          "description": "Rotating DC magnetic field driven by the prime mover at 1500 RPM.",
+          "normalOperatingRange": "1500 RPM ±1% (50 Hz)"
+        },
+        {
+          "componentKey": "RectifierBridge",
+          "name": "Rotating Diode Rectifier Bridge",
+          "partNumber": "ALT-RCT-SX46",
+          "material": "Silicon Avalanche Diodes",
+          "description": "Converts exciter AC into DC current for brushless rotor magnetization.",
+          "normalOperatingRange": "Balanced forward drop ~0.6 V"
+        },
+        {
+          "componentKey": "VoltageRegulator",
+          "name": "Automatic Voltage Regulator (AVR) Module",
+          "partNumber": "ALT-AVR-SX460",
+          "material": "Epoxy-Potted PCB Enclosure",
+          "description": "Modulates field excitation to hold constant output voltage across load shifts.",
+          "normalOperatingRange": "Output 415V ±1%"
+        },
+        {
+          "componentKey": "AltBearings",
+          "name": "High-Speed Drive-End / NDE Bearings",
+          "partNumber": "ALT-BRG-6314",
+          "material": "Chrome Steel GCr15",
+          "description": "Carries rotor mass and radial fan load at continuous 1500 RPM.",
+          "normalOperatingRange": "Vibration < 3.5 mm/s RMS"
+        },
+        {
+          "componentKey": "CoolingPulley",
+          "name": "Internal Cooling Fan & Drive Pulley",
+          "partNumber": "ALT-FAN-224",
+          "material": "Cast Aluminum / Steel Hub",
+          "description": "Draws ambient cooling air across stator coils and rectifier diodes.",
+          "normalOperatingRange": "Unobstructed intake louver"
+        }
+      ],
+      "meshMappings": [
+        {
+          "rawName": "Alternator shaft",
+          "componentKey": "ClawRotor",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "alt_rotor",
+          "spinSpeed": 1
+        },
+        {
+          "rawName": "Main rotor (4 salient poles)",
+          "componentKey": "ClawRotor",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "alt_rotor",
+          "spinSpeed": 1
+        },
+        {
+          "rawName": "Main field coil 1",
+          "componentKey": "ClawRotor",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "alt_rotor",
+          "spinSpeed": 1
+        },
+        {
+          "rawName": "Main field coil 2",
+          "componentKey": "ClawRotor",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "alt_rotor",
+          "spinSpeed": 1
+        },
+        {
+          "rawName": "Main field coil 3",
+          "componentKey": "ClawRotor",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "alt_rotor",
+          "spinSpeed": 1
+        },
+        {
+          "rawName": "Main field coil 4",
+          "componentKey": "ClawRotor",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "alt_rotor",
+          "spinSpeed": 1
+        },
+        {
+          "rawName": "Damper winding (amortisseur bars)",
+          "componentKey": "ClawRotor",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "alt_rotor",
+          "spinSpeed": 1
+        },
+        {
+          "rawName": "Main stator core",
+          "componentKey": "StatorWindings",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Main stator coil 1",
+          "componentKey": "StatorWindings",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Main stator coil 2",
+          "componentKey": "StatorWindings",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Main stator coil 3",
+          "componentKey": "StatorWindings",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Main stator coil 4",
+          "componentKey": "StatorWindings",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Main stator coil 5",
+          "componentKey": "StatorWindings",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Main stator coil 6",
+          "componentKey": "StatorWindings",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Main stator coil 7",
+          "componentKey": "StatorWindings",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Main stator coil 8",
+          "componentKey": "StatorWindings",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Main stator coil 9",
+          "componentKey": "StatorWindings",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Main stator coil 10",
+          "componentKey": "StatorWindings",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Main stator coil 11",
+          "componentKey": "StatorWindings",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Main stator coil 12",
+          "componentKey": "StatorWindings",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Exciter stator",
+          "componentKey": "RectifierBridge",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Exciter rotor (armature)",
+          "componentKey": "RectifierBridge",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "alt_rotor",
+          "spinSpeed": 1
+        },
+        {
+          "rawName": "Rotating rectifier hub",
+          "componentKey": "RectifierBridge",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "alt_rotor",
+          "spinSpeed": 1
+        },
+        {
+          "rawName": "Rotating diode 1",
+          "componentKey": "RectifierBridge",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "alt_rotor",
+          "spinSpeed": 1
+        },
+        {
+          "rawName": "Rotating diode 2",
+          "componentKey": "RectifierBridge",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "alt_rotor",
+          "spinSpeed": 1
+        },
+        {
+          "rawName": "Rotating diode 3",
+          "componentKey": "RectifierBridge",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "alt_rotor",
+          "spinSpeed": 1
+        },
+        {
+          "rawName": "Rotating diode 4",
+          "componentKey": "RectifierBridge",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "alt_rotor",
+          "spinSpeed": 1
+        },
+        {
+          "rawName": "Rotating diode 5",
+          "componentKey": "RectifierBridge",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "alt_rotor",
+          "spinSpeed": 1
+        },
+        {
+          "rawName": "Rotating diode 6",
+          "componentKey": "RectifierBridge",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "alt_rotor",
+          "spinSpeed": 1
+        },
+        {
+          "rawName": "Surge suppressor (varistor)",
+          "componentKey": "RectifierBridge",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Cooling fan",
+          "componentKey": "CoolingPulley",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "alt_rotor",
+          "spinSpeed": 1
+        },
+        {
+          "rawName": "SAE adaptor",
+          "componentKey": "AlternatorHousing",
+          "isOuterShell": true,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Coupling hub",
+          "componentKey": "CoolingPulley",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "alt_rotor",
+          "spinSpeed": 1
+        },
+        {
+          "rawName": "Coupling disc 1",
+          "componentKey": "CoolingPulley",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Coupling disc 2",
+          "componentKey": "CoolingPulley",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Coupling disc 3",
+          "componentKey": "CoolingPulley",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Coupling disc 4",
+          "componentKey": "CoolingPulley",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Coupling disc bolt 1",
+          "componentKey": "CoolingPulley",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Coupling disc bolt 2",
+          "componentKey": "CoolingPulley",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Coupling disc bolt 3",
+          "componentKey": "CoolingPulley",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Coupling disc bolt 4",
+          "componentKey": "CoolingPulley",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Coupling disc bolt 5",
+          "componentKey": "CoolingPulley",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Coupling disc bolt 6",
+          "componentKey": "CoolingPulley",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Coupling disc bolt 7",
+          "componentKey": "CoolingPulley",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Coupling disc bolt 8",
+          "componentKey": "CoolingPulley",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Alternator frame",
+          "componentKey": "AlternatorHousing",
+          "isOuterShell": true,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "NDE bracket",
+          "componentKey": "AlternatorHousing",
+          "isOuterShell": true,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "NDE bearing (6310-2RS)",
+          "componentKey": "AltBearings",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Terminal box",
+          "componentKey": "AlternatorHousing",
+          "isOuterShell": true,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Terminal box lid",
+          "componentKey": "AlternatorHousing",
+          "isOuterShell": true,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Automatic voltage regulator (AVR)",
+          "componentKey": "VoltageRegulator",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Main output terminals",
+          "componentKey": "StatorWindings",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Cable gland plate",
+          "componentKey": "AlternatorHousing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Lifting lug 1",
+          "componentKey": "AlternatorHousing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Lifting lug 2",
+          "componentKey": "AlternatorHousing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Nameplate",
+          "componentKey": "AlternatorHousing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Engine-X display stand (AC alternator · Engine-X)",
+          "componentKey": "__ANCHOR__",
+          "isOuterShell": false,
+          "isAnchor": true,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "AC alternator (Engine-X)",
+          "componentKey": "AlternatorHousing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        }
+      ]
+    },
+    {
+      "machineId": "MACHINE-010",
+      "name": "Journal-Bearing Turbocharger (Ø60 mm)",
+      "category": "Turbomachinery & Engines",
+      "modelNumber": "GRT-GT35-60MM",
+      "unityPrefabKey": "Turbocharger",
+      "modelFileName": "turbocharger.glb",
+      "modelAssetPath": "Assets/Models/turbocharger.glb",
+      "ratedRpm": 1500,
+      "spinAxis": "x",
+      "outerShellKeys": [
+        "CompressorHousing",
+        "TurbineHousing"
+      ],
+      "explodeVectors": [
+        {
+          "componentKey": "CompressorHousing",
+          "x": -1.38,
+          "y": 0,
+          "z": 0
+        },
+        {
+          "componentKey": "CompressorWheel",
+          "x": -0.78,
+          "y": 0,
+          "z": 0
+        },
+        {
+          "componentKey": "TurbineHousing",
+          "x": 1.42,
+          "y": 0,
+          "z": 0
+        },
+        {
+          "componentKey": "TurbineWheel",
+          "x": 0.78,
+          "y": 0,
+          "z": 0
+        },
+        {
+          "componentKey": "CenterHousing",
+          "x": 0,
+          "y": 0.78,
+          "z": 0
+        },
+        {
+          "componentKey": "JournalBearings",
+          "x": 0,
+          "y": 1.12,
+          "z": 0
+        },
+        {
+          "componentKey": "WastegateActuator",
+          "x": 0.28,
+          "y": 1.15,
+          "z": 0.68
+        }
+      ],
+      "components": [
+        {
+          "componentKey": "CompressorHousing",
+          "name": "Cast Aluminum Compressor Volute",
+          "partNumber": "TRB-CMP-A356",
+          "material": "A356-T6 Cast Aluminum",
+          "description": "Collects compressed intake air and delivers boost pressure to the intercooler.",
+          "normalOperatingRange": "Boost: 1.4–2.2 bar abs"
+        },
+        {
+          "componentKey": "CompressorWheel",
+          "name": "Ø60 mm Billet Compressor Wheel",
+          "partNumber": "TRB-WHL-60AL",
+          "material": "Forged 2618 Aluminum Alloy",
+          "description": "Spins at ultra-high speed to draw and compress ambient intake air.",
+          "normalOperatingRange": "Zero blade-tip scuffing"
+        },
+        {
+          "componentKey": "TurbineHousing",
+          "name": "High-Temp Exhaust Turbine Volute",
+          "partNumber": "TRB-TRB-NIRE",
+          "material": "Ni-Resist Ductile Iron",
+          "description": "Channels hot exhaust gas onto the turbine wheel to recover waste energy.",
+          "normalOperatingRange": "Exhaust Inlet < 780 °C"
+        },
+        {
+          "componentKey": "TurbineWheel",
+          "name": "Exhaust Turbine Wheel & Shaft",
+          "partNumber": "TRB-SFT-INC713",
+          "material": "Inconel 713C / 42CrMo4 Shaft",
+          "description": "Drives the compressor wheel coaxially from exhaust expansion energy.",
+          "normalOperatingRange": "Radial Play < 0.08 mm"
+        },
+        {
+          "componentKey": "CenterHousing",
+          "name": "CHRA Bearing Housing & Oil Galleries",
+          "partNumber": "TRB-CHRA-JB",
+          "material": "EN-GJL-250 Cast Iron",
+          "description": "Houses floating journal bearings, thrust collar, and oil feed/drain passages.",
+          "normalOperatingRange": "Oil Feed: 2.5–4.5 bar"
+        },
+        {
+          "componentKey": "JournalBearings",
+          "name": "Floating Bronze Journal & Thrust Bearings",
+          "partNumber": "TRB-BRG-BZJB",
+          "material": "Leaded Phosphor Bronze",
+          "description": "Hydrodynamic oil film supports shaft stability and axial boost thrust.",
+          "normalOperatingRange": "Axial Play < 0.05 mm"
+        },
+        {
+          "componentKey": "WastegateActuator",
+          "name": "Internal Wastegate Flap & Actuator",
+          "partNumber": "TRB-WG-22PSI",
+          "material": "Stainless Steel / Diaphragm Can",
+          "description": "Bypasses excess exhaust gas to cap peak boost pressure safely.",
+          "normalOperatingRange": "Smooth rod travel; no sticking"
+        }
+      ],
+      "meshMappings": [
+        {
+          "rawName": "Turbine shaft",
+          "componentKey": "TurbineWheel",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "turbo_shaft",
+          "spinSpeed": 2.4
+        },
+        {
+          "rawName": "Compressor wheel (hub)",
+          "componentKey": "CompressorWheel",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "turbo_shaft",
+          "spinSpeed": 2.4
+        },
+        {
+          "rawName": "Compressor blade 1",
+          "componentKey": "CompressorWheel",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "turbo_shaft",
+          "spinSpeed": 2.4
+        },
+        {
+          "rawName": "Splitter blade 1",
+          "componentKey": "CompressorWheel",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "turbo_shaft",
+          "spinSpeed": 2.4
+        },
+        {
+          "rawName": "Compressor blade 2",
+          "componentKey": "CompressorWheel",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "turbo_shaft",
+          "spinSpeed": 2.4
+        },
+        {
+          "rawName": "Splitter blade 2",
+          "componentKey": "CompressorWheel",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "turbo_shaft",
+          "spinSpeed": 2.4
+        },
+        {
+          "rawName": "Compressor blade 3",
+          "componentKey": "CompressorWheel",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "turbo_shaft",
+          "spinSpeed": 2.4
+        },
+        {
+          "rawName": "Splitter blade 3",
+          "componentKey": "CompressorWheel",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "turbo_shaft",
+          "spinSpeed": 2.4
+        },
+        {
+          "rawName": "Compressor blade 4",
+          "componentKey": "CompressorWheel",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "turbo_shaft",
+          "spinSpeed": 2.4
+        },
+        {
+          "rawName": "Splitter blade 4",
+          "componentKey": "CompressorWheel",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "turbo_shaft",
+          "spinSpeed": 2.4
+        },
+        {
+          "rawName": "Compressor blade 5",
+          "componentKey": "CompressorWheel",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "turbo_shaft",
+          "spinSpeed": 2.4
+        },
+        {
+          "rawName": "Splitter blade 5",
+          "componentKey": "CompressorWheel",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "turbo_shaft",
+          "spinSpeed": 2.4
+        },
+        {
+          "rawName": "Compressor blade 6",
+          "componentKey": "CompressorWheel",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "turbo_shaft",
+          "spinSpeed": 2.4
+        },
+        {
+          "rawName": "Splitter blade 6",
+          "componentKey": "CompressorWheel",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "turbo_shaft",
+          "spinSpeed": 2.4
+        },
+        {
+          "rawName": "Compressor nut",
+          "componentKey": "CompressorWheel",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "turbo_shaft",
+          "spinSpeed": 2.4
+        },
+        {
+          "rawName": "Turbine wheel (hub)",
+          "componentKey": "TurbineWheel",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "turbo_shaft",
+          "spinSpeed": 2.4
+        },
+        {
+          "rawName": "Turbine blade 1",
+          "componentKey": "TurbineWheel",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "turbo_shaft",
+          "spinSpeed": 2.4
+        },
+        {
+          "rawName": "Turbine blade 2",
+          "componentKey": "TurbineWheel",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "turbo_shaft",
+          "spinSpeed": 2.4
+        },
+        {
+          "rawName": "Turbine blade 3",
+          "componentKey": "TurbineWheel",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "turbo_shaft",
+          "spinSpeed": 2.4
+        },
+        {
+          "rawName": "Turbine blade 4",
+          "componentKey": "TurbineWheel",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "turbo_shaft",
+          "spinSpeed": 2.4
+        },
+        {
+          "rawName": "Turbine blade 5",
+          "componentKey": "TurbineWheel",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "turbo_shaft",
+          "spinSpeed": 2.4
+        },
+        {
+          "rawName": "Turbine blade 6",
+          "componentKey": "TurbineWheel",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "turbo_shaft",
+          "spinSpeed": 2.4
+        },
+        {
+          "rawName": "Turbine blade 7",
+          "componentKey": "TurbineWheel",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "turbo_shaft",
+          "spinSpeed": 2.4
+        },
+        {
+          "rawName": "Turbine blade 8",
+          "componentKey": "TurbineWheel",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "turbo_shaft",
+          "spinSpeed": 2.4
+        },
+        {
+          "rawName": "Turbine blade 9",
+          "componentKey": "TurbineWheel",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "turbo_shaft",
+          "spinSpeed": 2.4
+        },
+        {
+          "rawName": "Turbine blade 10",
+          "componentKey": "TurbineWheel",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "turbo_shaft",
+          "spinSpeed": 2.4
+        },
+        {
+          "rawName": "Turbine blade 11",
+          "componentKey": "TurbineWheel",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "turbo_shaft",
+          "spinSpeed": 2.4
+        },
+        {
+          "rawName": "Thrust collar & oil slinger",
+          "componentKey": "JournalBearings",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "turbo_shaft",
+          "spinSpeed": 2.4
+        },
+        {
+          "rawName": "Piston-ring seal (compressor side)",
+          "componentKey": "JournalBearings",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Piston-ring seal (turbine side)",
+          "componentKey": "JournalBearings",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Centre housing (CHRA)",
+          "componentKey": "CenterHousing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Journal bearing (compressor side)",
+          "componentKey": "JournalBearings",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Journal bearing (turbine side)",
+          "componentKey": "JournalBearings",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Thrust bearing",
+          "componentKey": "JournalBearings",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Seal plate (insert)",
+          "componentKey": "CenterHousing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Oil feed banjo bolt",
+          "componentKey": "CenterHousing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Oil drain flange",
+          "componentKey": "CenterHousing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Coolant port (inlet)",
+          "componentKey": "CenterHousing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Coolant port (outlet)",
+          "componentKey": "CenterHousing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Compressor housing",
+          "componentKey": "CompressorHousing",
+          "isOuterShell": true,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Compressor inlet",
+          "componentKey": "CompressorHousing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Compressor backplate (diffuser)",
+          "componentKey": "CompressorHousing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Compressor housing bolt 1",
+          "componentKey": "CompressorHousing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Compressor housing bolt 2",
+          "componentKey": "CompressorHousing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Compressor housing bolt 3",
+          "componentKey": "CompressorHousing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Compressor housing bolt 4",
+          "componentKey": "CompressorHousing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Compressor housing bolt 5",
+          "componentKey": "CompressorHousing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Compressor housing bolt 6",
+          "componentKey": "CompressorHousing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Shaft speed sensor",
+          "componentKey": "CenterHousing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Turbine housing",
+          "componentKey": "TurbineHousing",
+          "isOuterShell": true,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Turbine inlet flange (T3)",
+          "componentKey": "TurbineHousing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Turbine outlet (V-band)",
+          "componentKey": "TurbineHousing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Turbine heat shield",
+          "componentKey": "TurbineHousing",
+          "isOuterShell": true,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "V-band clamp (turbine)",
+          "componentKey": "TurbineHousing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Turbine housing bolt 1",
+          "componentKey": "TurbineHousing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Turbine housing bolt 2",
+          "componentKey": "TurbineHousing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Turbine housing bolt 3",
+          "componentKey": "TurbineHousing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Turbine housing bolt 4",
+          "componentKey": "TurbineHousing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Turbine housing bolt 5",
+          "componentKey": "TurbineHousing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Turbine housing bolt 6",
+          "componentKey": "TurbineHousing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Wastegate arm & shaft",
+          "componentKey": "WastegateActuator",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Wastegate valve (flap)",
+          "componentKey": "WastegateActuator",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Wastegate actuator",
+          "componentKey": "WastegateActuator",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Actuator rod",
+          "componentKey": "WastegateActuator",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Engine-X display stand (Turbocharger · Engine-X)",
+          "componentKey": "__ANCHOR__",
+          "isOuterShell": false,
+          "isAnchor": true,
+          "spinGroup": "",
+          "spinSpeed": 0
+        },
+        {
+          "rawName": "Turbocharger (Engine-X)",
+          "componentKey": "CenterHousing",
+          "isOuterShell": false,
+          "isAnchor": false,
+          "spinGroup": "",
+          "spinSpeed": 0
+        }
+      ]
+    }
+  ]
+}

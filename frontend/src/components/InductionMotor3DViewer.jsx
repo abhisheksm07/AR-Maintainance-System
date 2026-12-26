@@ -41,6 +41,7 @@ export default function InductionMotor3DViewer({
   callout = null,
   stepPins = [],
   showAllPins = false,
+  pinSafeInsets = null,
   onSelectPin,
   onSelectComponent
 }) {
@@ -63,7 +64,8 @@ export default function InductionMotor3DViewer({
     effectivePresetKey,
     callout,
     stepPins,
-    showAllPins
+    showAllPins,
+    pinSafeInsets
   });
   const onSelectRef = useRef(onSelectComponent);
   const controlsRef = useRef(null);
@@ -85,7 +87,8 @@ export default function InductionMotor3DViewer({
       effectivePresetKey,
       callout,
       stepPins,
-      showAllPins
+      showAllPins,
+      pinSafeInsets
     };
     if (controlsRef.current) {
       controlsRef.current.autoRotate = autoRotate;
@@ -108,7 +111,7 @@ export default function InductionMotor3DViewer({
         entry.mat.envMapIntensity = p.envIntensity * entry.envScale;
       }
     }
-  }, [highlightedComponent, xray, exploded, animationTrigger, modelScale, modelOffset, autoRotate, effectivePresetKey, callout, stepPins, showAllPins]);
+  }, [highlightedComponent, xray, exploded, animationTrigger, modelScale, modelOffset, autoRotate, effectivePresetKey, callout, stepPins, showAllPins, pinSafeInsets]);
 
   useEffect(() => {
     if (resetSignal > 0 && controlsRef.current && cameraRef.current) {
@@ -287,8 +290,12 @@ export default function InductionMotor3DViewer({
         const spinBuckets = new Map();
         const nonSpinMeshes = [];
 
+        // Three.js GLTFLoader runs PropertyBinding.sanitizeNodeName(), turning spaces into '_'.
+        // Normalize back to spaces so mapPart / isOuterShell / getSpinGroup / isAnchorMesh match 100%.
+        const normalizeName = (s = '') => s.replace(/_+/g, ' ').replace(/\s+/g, ' ').trim();
+
         for (const mesh of collectedMeshes) {
-          const rawName = mesh.name || mesh.parent?.name || '';
+          const rawName = normalizeName(mesh.name || mesh.parent?.name || '');
           const spinInfo = cfg.getSpinGroup(rawName.toLowerCase());
           if (spinInfo) {
             if (!spinBuckets.has(spinInfo.group)) {
@@ -306,7 +313,7 @@ export default function InductionMotor3DViewer({
           const isShell = cfg.isOuterShell(lower);
           const isAnchor = isAnchorMesh(rawName);
 
-          mesh.userData = { componentKey: compKey, partName: rawName };
+          mesh.userData = { componentKey: compKey, partName: rawName, isShell, isAnchor };
           mesh.castShadow = true;
           mesh.receiveShadow = true;
 
@@ -326,14 +333,20 @@ export default function InductionMotor3DViewer({
 
           const baseOpacity = mat.opacity ?? 1;
           const baseTransparent = Boolean(mat.transparent);
+          const baseSide = mat.side;
+          const baseClearcoat = 'clearcoat' in mat ? mat.clearcoat : 0;
           mesh.material = mat;
 
           meshEntries.push({
             mat,
+            mesh,
             componentKey: compKey,
             isShell,
             baseOpacity,
             baseTransparent,
+            baseSide,
+            baseClearcoat,
+            wasXray: false,
             envScale
           });
 
@@ -364,14 +377,25 @@ export default function InductionMotor3DViewer({
             const vecArr = cfg.explodeVectors[compKey] || [0, 0.25, 0];
             const dirVec = new THREE.Vector3(vecArr[0], vecArr[1], vecArr[2]);
 
-            // Subtle fan-out for multi-part groups (coils, end shield bolts, upper/lower housing)
+            // Clean axial fan-out for multi-part groups (housings, shields, covers, heat-exchanger plate pack)
             const lower = rawName.toLowerCase();
-            if (lower.includes('upper housing')) dirVec.set(0, 0.72, 0);
-            else if (lower.includes('lower housing')) dirVec.set(0, -0.1, 0);
-            else if (lower.includes('inspection cover')) dirVec.set(0, 1.05, 0);
-            else if (lower.includes('nde end shield') || lower.includes('fan cover')) dirVec.set(-0.92, 0, 0);
-            else if (lower.includes('de end shield')) dirVec.set(0.68, 0, 0);
-            else if (lower.includes('terminal box lid')) dirVec.set(0, 0.85, 0);
+            if (lower.includes('upper housing')) dirVec.set(0, 1.25, 0);
+            else if (lower.includes('lower housing')) dirVec.set(0, -0.05, 0);
+            else if (lower.includes('inspection cover')) dirVec.set(0, 1.62, 0);
+            else if (lower.includes('nde end shield') || lower.includes('fan cover')) dirVec.set(-1.18, 0, 0);
+            else if (lower.includes('de end shield')) dirVec.set(1.22, 0, 0);
+            else if (lower.includes('terminal box lid')) dirVec.set(0, 1.88, 0);
+            else if (lower.includes('heat transfer plate') || lower.includes('water channel')) {
+              const relX = (worldPos.x - fullCenter.x) * normScale;
+              dirVec.set(relX * 1.65, 0, 0);
+            } else if (lower.includes('end shield bolt') || lower.includes('casing joint bolt') || lower.includes('cover bolt') || lower.includes('housing bolt')) {
+              const rel = worldPos.clone().sub(fullCenter).multiplyScalar(normScale);
+              dirVec.add(rel.multiplyScalar(0.65));
+            } else if (compKey === 'Bearings' || compKey === 'TaperedBearings' || compKey === 'CarrierBearings') {
+              const rel = worldPos.clone().sub(fullCenter).multiplyScalar(normScale);
+              if (cfg.spinAxis === 'z') dirVec.set(0, 0.08, rel.z >= 0 ? 0.92 : -0.92);
+              else dirVec.set(rel.x >= 0 ? 0.88 : -0.88, 0.12, 0);
+            }
 
             explodeNodes.push({
               obj: mesh,
@@ -466,6 +490,7 @@ export default function InductionMotor3DViewer({
 
     const handlePointerDown = (e) => {
       pointerDownPos = { x: e.clientX, y: e.clientY };
+      camGoal = null; // Immediately yield camera framing to the user
     };
 
     const handlePointerUp = (e) => {
@@ -478,8 +503,15 @@ export default function InductionMotor3DViewer({
       pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
       raycaster.setFromCamera(pointer, camera);
-      const hits = raycaster.intersectObjects(machineGroup.children, true);
-      const hit = hits.find((h) => h.object.visible && h.object.userData?.componentKey);
+      const hits = raycaster
+        .intersectObjects(machineGroup.children, true)
+        .filter((h) => h.object.visible && h.object.userData?.componentKey && !h.object.userData?.isAnchor);
+
+      // In X-Ray mode, click straight through ghosted outer casings to select internal parts
+      const isXrayActive = Boolean(stateRef.current.xray);
+      const hit = isXrayActive
+        ? hits.find((h) => !h.object.userData.isShell) || hits[0]
+        : hits[0];
       if (hit && onSelectRef.current) {
         onSelectRef.current(hit.object.userData.componentKey);
       }
@@ -511,6 +543,8 @@ export default function InductionMotor3DViewer({
     const meshesByKey = new Map();
     let meshMapReady = false;
     let explodeFactor = 0;
+    let prevDesiredExplode = -1;
+    let camGoal = null; // { pos: THREE.Vector3, target: THREE.Vector3 }
     let elapsed = 0;
 
     // Collect live mesh lookup per componentKey once after GLB finishes loading
@@ -563,7 +597,8 @@ export default function InductionMotor3DViewer({
         modelOffset: mOffset,
         callout: activeCallout,
         stepPins: activePins,
-        showAllPins: renderAllPins
+        showAllPins: renderAllPins,
+        pinSafeInsets: activeSafeInsets
       } = stateRef.current;
 
       targetScale.set(mScale, mScale, mScale);
@@ -571,43 +606,89 @@ export default function InductionMotor3DViewer({
       machineGroup.scale.lerp(targetScale, 0.16);
       machineGroup.position.lerp(targetPos, 0.16);
 
-      // Smooth explode transition
+      // Smooth explode transition + one-shot 3/4 wide camera pull-back so all layers separate cleanly
       const desiredExplode = isExploded || anim === 'EXPLODE_INTERNAL_CORE' ? 1 : 0;
+      if (desiredExplode !== prevDesiredExplode) {
+        const [cx, cy, cz] = cfg.cameraOffset || [2.6, 1.65, 2.9];
+        if (desiredExplode === 1) {
+          // 3/4 elevated wide view aligned off the shaft axis so coaxial layers never hide behind each other
+          const wide = cfg.spinAxis === 'z'
+            ? new THREE.Vector3(3.6, 2.35, 3.8)
+            : new THREE.Vector3(2.9, 2.35, 4.4);
+          camGoal = { pos: wide, target: new THREE.Vector3(0, 0.28, 0) };
+        } else if (prevDesiredExplode !== -1) {
+          camGoal = { pos: new THREE.Vector3(cx, cy, cz), target: new THREE.Vector3(0, 0, 0) };
+        }
+        prevDesiredExplode = desiredExplode;
+      }
+
+      if (camGoal) {
+        camera.position.lerp(camGoal.pos, 0.08);
+        controls.target.lerp(camGoal.target, 0.08);
+        if (camera.position.distanceTo(camGoal.pos) < 0.06) {
+          camGoal = null;
+        }
+      }
+
       explodeFactor = THREE.MathUtils.lerp(explodeFactor, desiredExplode, 0.12);
       for (const node of explodeNodes) {
         targetExplodePos.copy(node.basePos).addScaledVector(node.offset, explodeFactor);
         node.obj.position.copy(targetExplodePos);
       }
 
-      // Spin coaxial rotating parts during nominal assembled operation
+      // Spin coaxial rotating parts during nominal assembled operation (respects machine shaft axis)
+      const spinAxisKey = cfg.spinAxis === 'z' ? 'z' : 'x';
       if (explodeFactor < 0.02 && (anim === 'RUN_NOMINAL_TEST' || !anim)) {
         for (const item of spinPivots) {
-          item.pivot.rotation.x += dt * 2.2 * item.speed;
+          item.pivot.rotation[spinAxisKey] += dt * 2.2 * item.speed;
         }
       } else if (desiredExplode === 1) {
         for (const item of spinPivots) {
-          item.pivot.rotation.x = THREE.MathUtils.lerp(item.pivot.rotation.x % (Math.PI * 2), 0, 0.12);
+          item.pivot.rotation[spinAxisKey] = THREE.MathUtils.lerp(
+            item.pivot.rotation[spinAxisKey] % (Math.PI * 2),
+            0,
+            0.12
+          );
         }
       }
 
-      // Highlight & X-Ray material states
+      // Highlight & X-Ray material states (triggers needsUpdate only on state transitions)
+      // Uses FrontSide + opacity 0.09 + castShadow=false so multi-fin casings never alpha-stack solid
       for (const entry of meshEntries) {
-        const { mat, componentKey, isShell, baseOpacity, baseTransparent } = entry;
+        const { mat, mesh, componentKey, isShell, baseOpacity, baseTransparent, baseSide, baseClearcoat } = entry;
         const isHighlighted = Boolean(hl && componentKey === hl);
+        const shouldXray = Boolean(isXray && isShell && !isHighlighted);
 
-        if (isXray && isShell && !isHighlighted) {
-          mat.transparent = true;
-          mat.opacity = 0.18;
-          mat.depthWrite = false;
+        if (shouldXray) {
+          if (!entry.wasXray) {
+            mat.transparent = true;
+            mat.opacity = 0.09;
+            mat.depthWrite = false;
+            mat.side = THREE.FrontSide;
+            if ('clearcoat' in mat) mat.clearcoat = 0;
+            if (mesh) mesh.castShadow = false;
+            mat.needsUpdate = true;
+            entry.wasXray = true;
+          }
         } else {
-          mat.transparent = baseTransparent || baseOpacity < 1;
-          mat.opacity = baseOpacity;
-          mat.depthWrite = !mat.transparent;
+          if (entry.wasXray) {
+            mat.transparent = baseTransparent || baseOpacity < 1;
+            mat.opacity = baseOpacity;
+            mat.depthWrite = !mat.transparent;
+            mat.side = baseSide;
+            if ('clearcoat' in mat) mat.clearcoat = baseClearcoat;
+            if (mesh) mesh.castShadow = true;
+            mat.needsUpdate = true;
+            entry.wasXray = false;
+          }
         }
 
         if (isHighlighted && mat.emissive) {
           mat.emissive.setHex(0xef4444);
           mat.emissiveIntensity = 0.45 + Math.sin(t * 6) * 0.2;
+        } else if (shouldXray && mat.emissive) {
+          mat.emissive.setHex(0x38bdf8);
+          mat.emissiveIntensity = 0.28;
         } else if (mat.emissive) {
           mat.emissive.setHex(0x000000);
           mat.emissiveIntensity = 0;
@@ -642,18 +723,79 @@ export default function InductionMotor3DViewer({
         }
 
         if (renderAllPins && activePins?.length) {
-          for (const pin of activePins) {
+          const padLeft = activeSafeInsets?.left ?? 28;
+          const padRight = activeSafeInsets?.right ?? 28;
+          const padTop = activeSafeInsets?.top ?? 52;
+          const padBottom = activeSafeInsets?.bottom ?? 76;
+          const minX = Math.min(padLeft, w * 0.4);
+          const maxX = Math.max(minX + 40, w - Math.min(padRight, w * 0.4));
+          const minY = Math.min(padTop, h * 0.35);
+          const maxY = Math.max(minY + 40, h - Math.min(padBottom, h * 0.35));
+
+          // Group indices sharing the same componentKey for deterministic side-by-side fan-out
+          const keyGroups = new Map();
+          for (let i = 0; i < activePins.length; i++) {
+            const k = activePins[i].componentKey || '';
+            if (!keyGroups.has(k)) keyGroups.set(k, []);
+            keyGroups.get(k).push(i);
+          }
+
+          const nodes = [];
+          for (let i = 0; i < activePins.length; i++) {
+            const pin = activePins[i];
             const el = pinRefs.current[pin.stepNumber];
             if (!el) continue;
-            const pos = getComponentScreenPos(pin.componentKey, w, h);
-            if (pos) {
-              const px = Math.min(Math.max(pos.x, 20), w - 20);
-              const py = Math.min(Math.max(pos.y, 20), h - 20);
-              el.style.opacity = '1';
-              el.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0)`;
-            } else {
-              el.style.opacity = '0';
+
+            // Project component center; fallback to model center if off-axis/unmapped
+            let pos = getComponentScreenPos(pin.componentKey, w, h);
+            if (!pos) {
+              pos = { x: (minX + maxX) * 0.5, y: (minY + maxY) * 0.5 };
             }
+
+            const siblings = keyGroups.get(pin.componentKey || '') || [i];
+            const sIdx = siblings.indexOf(i);
+            const fanOffset = (sIdx - (siblings.length - 1) / 2) * 32;
+
+            nodes.push({
+              el,
+              x: Math.min(Math.max(pos.x + fanOffset, minX), maxX),
+              y: Math.min(Math.max(pos.y, minY), maxY)
+            });
+          }
+
+          // Lightweight 2D repulsion so ALL 7 numbered pins stay cleanly separated & clickable
+          const MIN_SEP = 34;
+          for (let iter = 0; iter < 8; iter++) {
+            for (let i = 0; i < nodes.length; i++) {
+              for (let j = i + 1; j < nodes.length; j++) {
+                let dx = nodes[j].x - nodes[i].x;
+                let dy = nodes[j].y - nodes[i].y;
+                let dist = Math.hypot(dx, dy);
+                if (dist < 0.01) {
+                  dx = (j - i) * 0.5 + 0.35;
+                  dy = (j % 2 === 0 ? 1 : -1) * 0.5;
+                  dist = Math.hypot(dx, dy);
+                }
+                if (dist < MIN_SEP) {
+                  const push = (MIN_SEP - dist) * 0.52;
+                  const nx = dx / dist;
+                  const ny = dy / dist;
+                  nodes[i].x -= nx * push;
+                  nodes[i].y -= ny * push;
+                  nodes[j].x += nx * push;
+                  nodes[j].y += ny * push;
+                }
+              }
+            }
+            for (const n of nodes) {
+              n.x = Math.min(Math.max(n.x, minX), maxX);
+              n.y = Math.min(Math.max(n.y, minY), maxY);
+            }
+          }
+
+          for (const n of nodes) {
+            n.el.style.opacity = '1';
+            n.el.style.transform = `translate3d(${n.x.toFixed(1)}px, ${n.y.toFixed(1)}px, 0)`;
           }
         }
       }
