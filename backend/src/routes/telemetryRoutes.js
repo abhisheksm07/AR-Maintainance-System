@@ -8,6 +8,7 @@ import {
   getSimulationScenario,
   evaluateAndRecordTelemetry
 } from '../services/telemetryEngine.js';
+import { getDatasetInfo, getNextReplaySample } from '../data/benchmarkDatasets.js';
 
 const router = express.Router();
 
@@ -22,12 +23,18 @@ router.get('/:machineId', async (req, res) => {
     res.json({
       machineId,
       scenario: getSimulationScenario(machineId),
+      datasetInfo: getDatasetInfo(machineId),
       readings: readings.reverse(),
       faults
     });
   } catch (error) {
     res.status(500).json({ message: 'Failed to fetch telemetry', error: error.message });
   }
+});
+
+router.get('/:machineId/dataset-info', (req, res) => {
+  const machineId = req.params.machineId.toUpperCase();
+  res.json({ machineId, datasetInfo: getDatasetInfo(machineId) });
 });
 
 router.post('/:machineId/simulate', async (req, res) => {
@@ -43,19 +50,12 @@ router.post('/:machineId/simulate', async (req, res) => {
     const machine = await Machine.findOne({ machineId });
     if (machine) {
       const ratedRpm = machine.specifications?.ratedRpm || 1480;
-      const sample =
-        scenario === 'OVERHEAT'
-          ? { temperatureC: 86.5, rpm: ratedRpm - 115, vibrationMmS: 3.6, torqueNm: 52 }
-          : scenario === 'BEARING_WEAR'
-          ? { temperatureC: 72.0, rpm: ratedRpm - 40, vibrationMmS: 6.8, torqueNm: 51 }
-          : scenario === 'OVERLOAD'
-          ? { temperatureC: 70.5, rpm: ratedRpm - 165, vibrationMmS: 3.1, torqueNm: 76.4 }
-          : { temperatureC: 56.2, rpm: ratedRpm, vibrationMmS: 1.75, torqueNm: 48.0 };
+      const sample = getNextReplaySample(machineId, scenario, ratedRpm);
 
       await evaluateAndRecordTelemetry(machine, sample, req.app.get('io'));
     }
 
-    res.json({ machineId, scenario });
+    res.json({ machineId, scenario, datasetInfo: getDatasetInfo(machineId) });
   } catch (error) {
     res.status(500).json({ message: 'Failed to set simulation scenario', error: error.message });
   }

@@ -1,38 +1,95 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   Activity,
   ArrowLeft,
   ArrowRight,
+  Camera,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Clock,
+  Eye,
   Gauge,
   HardHat,
   Layers,
   ListChecks,
   Lock,
+  MapPin,
+  Maximize2,
+  Minimize2,
+  PanelLeftClose,
+  PanelLeftOpen,
+  PanelRightClose,
+  PanelRightOpen,
+  RotateCcw,
   ShieldAlert,
+  Sun,
   Wrench,
   XCircle
 } from 'lucide-react';
 import api from '../services/api.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import InductionMotor3DViewer from '../components/InductionMotor3DViewer.jsx';
+import { LIGHTING_PRESETS } from '../data/pbrMaterials.js';
+
+const PRESET_ORDER = ['studio', 'shopfloor', 'daylight', 'darkbay'];
+
+// Internal parts across all 10 machines that benefit from automatic X-ray shell view
+const INTERNAL_COMPONENTS = new Set([
+  'Stator',
+  'Rotor',
+  'Bearings',
+  'Impeller',
+  'MechanicalSeal',
+  'ScrewRotors',
+  'OilSeparatorTank',
+  'HelicalBullGear',
+  'InputPinion',
+  'TaperedBearings',
+  'PlatePack',
+  'PistonAssembly',
+  'RodSeals',
+  'SunGear',
+  'PlanetGears',
+  'CarrierBearings',
+  'WedgeGate',
+  'StemPacking',
+  'ClawRotor',
+  'RectifierBridge',
+  'JournalBearings',
+  'CenterHousing'
+]);
 
 export default function MaintenanceProcedurePage() {
   const { procedureCode } = useParams();
   const { user } = useAuth();
+  const rootRef = useRef(null);
+  const videoRef = useRef(null);
+  const sessionPromiseRef = useRef({ key: '', promise: null });
+
   const [procedure, setProcedure] = useState(null);
   const [machine, setMachine] = useState(null);
   const [session, setSession] = useState(null);
   const [activeStepIdx, setActiveStepIdx] = useState(0);
   const [safetyChecked, setSafetyChecked] = useState(false);
+  const [checkedItems, setCheckedItems] = useState({});
   const [error, setError] = useState('');
   const [loadError, setLoadError] = useState('');
-  const sessionPromiseRef = useRef({ key: '', promise: null });
 
+  // Interactive 3D / AR / HUD controls
+  const [xray, setXray] = useState(false);
+  const [exploded, setExploded] = useState(false);
+  const [showAllPins, setShowAllPins] = useState(true);
+  const [lightingPreset, setLightingPreset] = useState('studio');
+  const [resetSignal, setResetSignal] = useState(0);
+  const [leftOpen, setLeftOpen] = useState(true);
+  const [rightOpen, setRightOpen] = useState(true);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [cameraOn, setCameraOn] = useState(false);
+  const [cameraError, setCameraError] = useState('');
+
+  // Load procedure & create exactly ONE logged session across React.StrictMode remounts
   useEffect(() => {
     let active = true;
     setProcedure(null);
@@ -41,6 +98,7 @@ export default function MaintenanceProcedurePage() {
     setError('');
     setActiveStepIdx(0);
     setSafetyChecked(false);
+    setCheckedItems({});
 
     api
       .get(`/maintenance/procedures/${procedureCode}`)
@@ -50,7 +108,6 @@ export default function MaintenanceProcedurePage() {
         setProcedure(loadedProc);
         setMachine(res.data.machine);
 
-        // Reuse the in-flight session promise across React.StrictMode remounts to avoid duplicate DB rows
         const cacheKey = `${procedureCode}:${user?.badgeId || 'anon'}`;
         if (sessionPromiseRef.current.key !== cacheKey || !sessionPromiseRef.current.promise) {
           sessionPromiseRef.current = {
@@ -71,12 +128,16 @@ export default function MaintenanceProcedurePage() {
         } catch (sessionErr) {
           sessionPromiseRef.current = { key: '', promise: null };
           if (active) {
-            setLoadError(sessionErr.response?.data?.message || 'Unable to start a guided maintenance session.');
+            setLoadError(
+              sessionErr.response?.data?.message || 'Unable to start a guided maintenance session.'
+            );
           }
         }
       })
       .catch((err) => {
-        if (active) setLoadError(err.response?.data?.message || 'Unable to load this maintenance procedure.');
+        if (active) {
+          setLoadError(err.response?.data?.message || 'Unable to load this maintenance procedure.');
+        }
       });
 
     return () => {
@@ -84,7 +145,99 @@ export default function MaintenanceProcedurePage() {
     };
   }, [procedureCode, user?.name, user?.badgeId]);
 
-  if (!procedure || !session) {
+  // Auto-align X-Ray & Explode when changing steps
+  const currentStep = procedure?.steps?.[activeStepIdx] || null;
+  useEffect(() => {
+    if (!currentStep) return;
+    setXray(INTERNAL_COMPONENTS.has(currentStep.associatedComponentKey));
+    setExploded(currentStep.animationTrigger === 'EXPLODE_INTERNAL_CORE');
+  }, [currentStep]);
+
+  // Native Fullscreen sync (plus CSS fallback when Fullscreen API is unavailable)
+  useEffect(() => {
+    const onFsChange = () => {
+      if (!document.fullscreenElement) setIsFullscreen(false);
+    };
+    document.addEventListener('fullscreenchange', onFsChange);
+    return () => document.removeEventListener('fullscreenchange', onFsChange);
+  }, []);
+
+  const toggleFullscreen = useCallback(async () => {
+    const el = rootRef.current;
+    if (!isFullscreen) {
+      setIsFullscreen(true);
+      try {
+        if (el?.requestFullscreen) await el.requestFullscreen();
+      } catch {
+        // CSS .is-fullscreen fallback still expands cleanly
+      }
+    } else {
+      setIsFullscreen(false);
+      try {
+        if (document.fullscreenElement) await document.exitFullscreen();
+      } catch {
+        // Already exited
+      }
+    }
+  }, [isFullscreen]);
+
+  // Optional live camera AR background inside the cockpit (with unmount track-leak guard)
+  useEffect(() => {
+    if (!cameraOn) {
+      setCameraError('');
+      return undefined;
+    }
+    let stream = null;
+    let cancelled = false;
+
+    async function startCam() {
+      if (!navigator.mediaDevices?.getUserMedia) {
+        if (!cancelled) {
+          setCameraError('Camera API unavailable (needs HTTPS or localhost).');
+          setCameraOn(false);
+        }
+        return;
+      }
+      try {
+        const ms = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' } },
+          audio: false
+        });
+        if (cancelled) {
+          ms.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        stream = ms;
+        if (videoRef.current) videoRef.current.srcObject = ms;
+        setCameraError('');
+      } catch (err) {
+        if (!cancelled) {
+          setCameraError(`Camera blocked (${err.message}). Showing PBR Studio.`);
+          setCameraOn(false);
+        }
+      }
+    }
+    startCam();
+
+    return () => {
+      cancelled = true;
+      if (stream) stream.getTracks().forEach((t) => t.stop());
+    };
+  }, [cameraOn]);
+
+  const stepPins = useMemo(() => {
+    if (!procedure || !session) return [];
+    return procedure.steps.map((step, idx) => ({
+      stepNumber: step.stepNumber,
+      componentKey: step.associatedComponentKey,
+      title: step.title,
+      active: idx === activeStepIdx,
+      done: session.completedSteps.some((c) => c.stepNumber === step.stepNumber),
+      isSafetyCritical: step.isSafetyCritical
+    }));
+  }, [procedure, session, activeStepIdx]);
+
+  if (!procedure || !session || !currentStep) {
     return (
       <main className="page-container page-container-narrow">
         <Link to="/machines" className="back-link">
@@ -97,7 +250,7 @@ export default function MaintenanceProcedurePage() {
         ) : (
           <div className="card loading-card">
             <div className="loading-state">
-              <span className="spinner" /> Initializing guided maintenance workflow…
+              <span className="spinner" /> Initializing guided maintenance cockpit…
             </div>
           </div>
         )}
@@ -106,17 +259,25 @@ export default function MaintenanceProcedurePage() {
   }
 
   const totalSteps = procedure.steps.length;
-  const currentStep = procedure.steps[activeStepIdx];
-  const isStepCompleted = session.completedSteps.some((c) => c.stepNumber === currentStep.stepNumber);
   const completedCount = session.completedSteps.length;
   const progressPct = Math.round((completedCount / totalSteps) * 100);
   const isComplete = session.status === 'COMPLETED';
+  const isStepCompleted = session.completedSteps.some(
+    (c) => c.stepNumber === currentStep.stepNumber
+  );
   const targetMachineId = machine?.machineId || procedure.machineId;
+  const completeDisabled = isStepCompleted || (currentStep.isSafetyCritical && !safetyChecked);
 
   const handleSelectStep = (idx) => {
     setActiveStepIdx(idx);
     setSafetyChecked(false);
     setError('');
+    setRightOpen(true);
+  };
+
+  const handleSelectPin = (stepNumber) => {
+    const idx = procedure.steps.findIndex((s) => s.stepNumber === stepNumber);
+    if (idx >= 0) handleSelectStep(idx);
   };
 
   const handleCompleteStep = async () => {
@@ -136,299 +297,433 @@ export default function MaintenanceProcedurePage() {
     }
   };
 
-  const completeDisabled = isStepCompleted || (currentStep.isSafetyCritical && !safetyChecked);
+  const toggleChecklist = (i) => {
+    const key = `${currentStep.stepNumber}:${i}`;
+    setCheckedItems((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  const activeCallout = {
+    componentKey: currentStep.associatedComponentKey,
+    stepNumber: currentStep.stepNumber,
+    title: currentStep.title,
+    actionText:
+      currentStep.detailedSteps?.[0] ||
+      (currentStep.instructions || '').slice(0, 110),
+    passCriteria: currentStep.expectedMeasurement || '',
+    isSafetyCritical: currentStep.isSafetyCritical
+  };
 
   return (
-    <main className="page-container">
-      <div className="page-header">
-        <div className="page-heading">
-          <Link to={`/machines/${targetMachineId}`} className="back-link">
-            <ArrowLeft size={14} /> {targetMachineId}
+    <div
+      ref={rootRef}
+      className={`cockpit-root${isFullscreen ? ' is-fullscreen' : ''}`}
+    >
+      {/* Compact Header Strip */}
+      <header className="cockpit-topbar">
+        <div className="cockpit-top-left">
+          <Link to={`/machines/${targetMachineId}`} className="cockpit-back">
+            <ArrowLeft size={13} /> {targetMachineId}
           </Link>
-          <div className="header-badges">
-            <span className="badge badge-info mono">{procedure.procedureCode}</span>
-            <span className="badge badge-warn">
-              <Clock size={12} /> Est. {procedure.estimatedMinutes} min
-            </span>
-            <span className={`badge ${isComplete ? 'badge-ok' : 'badge-neutral'}`}>
-              {session.status.replace('_', ' ')}
-            </span>
-          </div>
-          <h1>{procedure.title}</h1>
-          <p className="meta-line">
-            <span>
-              Asset · <strong>{targetMachineId}</strong>
-              {machine?.name ? ` — ${machine.name}` : ''}
-            </span>
-            <span className="meta-sep">/</span>
-            <span>
-              {completedCount} of {totalSteps} steps complete ({progressPct}%)
-            </span>
-          </p>
-        </div>
-
-        <div className="page-actions">
-          <Link to={`/monitoring/${targetMachineId}`} className="btn btn-secondary">
-            <Activity size={15} /> Live telemetry
-          </Link>
-        </div>
-      </div>
-
-      <section className="card progress-card" aria-label="Workflow progress">
-        <div className="progress-top">
-          <div>
-            <span className="progress-label">Workflow progress</span>
-            <div className="progress-figure">
-              {completedCount}
-              <small>/ {totalSteps} steps completed</small>
+          <div className="cockpit-heading">
+            <div className="cockpit-title-row">
+              <span className="badge badge-info mono">{procedure.procedureCode}</span>
+              <h1 className="cockpit-title">{procedure.title}</h1>
             </div>
           </div>
-          <span className="progress-pct">{progressPct}%</span>
         </div>
 
-        <div
-          className="progress-track"
-          role="progressbar"
-          aria-label="Procedure completion"
-          aria-valuemin="0"
-          aria-valuemax="100"
-          aria-valuenow={progressPct}
-        >
-          <div
-            className={`progress-fill${isComplete ? ' is-complete' : ''}`}
-            style={{ width: `${progressPct}%` }}
-          />
-        </div>
-
-        <div className="step-rail" role="group" aria-label="Procedure steps">
-          {procedure.steps.map((step, idx) => {
-            const done = session.completedSteps.some((c) => c.stepNumber === step.stepNumber);
-            const isActive = idx === activeStepIdx;
-            return (
-              <button
-                key={step.stepNumber}
-                type="button"
-                className={`step-card${isActive ? ' is-active' : ''}${done ? ' is-done' : ''}`}
-                aria-current={isActive ? 'step' : undefined}
-                onClick={() => handleSelectStep(idx)}
-              >
-                <div className="step-card-top">
-                  <span className="step-num">Step {String(step.stepNumber).padStart(2, '0')}</span>
-                  {done ? (
-                    <CheckCircle2 size={15} color="var(--teal)" aria-label="Completed" />
-                  ) : step.isSafetyCritical ? (
-                    <ShieldAlert size={15} color="var(--red)" aria-label="Safety critical" />
-                  ) : null}
-                </div>
-                <div className="step-title">{step.title}</div>
-                <div className="step-comp">{step.associatedComponentKey}</div>
-              </button>
-            );
-          })}
-        </div>
-      </section>
-
-      {procedure.requiredTools?.length > 0 && (
-        <div className="tool-strip" aria-label="Required tools">
-          <span className="tool-strip-label">
-            <Wrench size={14} /> Required tools
+        <div className="cockpit-top-right">
+          <span className="badge badge-warn">
+            <Clock size={11} /> {procedure.estimatedMinutes} min
           </span>
-          {procedure.requiredTools.map((tool, index) => (
-            <span className="tool-chip" key={index}>
-              {tool}
+          <div className="cockpit-progress-mini" aria-label={`Progress ${progressPct}%`}>
+            <div className="bar">
+              <div className="fill" style={{ width: `${progressPct}%` }} />
+            </div>
+            <span>
+              {completedCount}/{totalSteps} ({progressPct}%)
             </span>
-          ))}
-        </div>
-      )}
-
-      {isComplete && (
-        <div className="complete-banner" role="status">
-          <span>
-            <CheckCircle2 size={16} /> Procedure complete — all {totalSteps} steps verified. This session is
-            logged to the audit trail and the machine is back online.
-          </span>
-          <Link to="/history" className="btn btn-secondary btn-sm">
-            View audit history <ArrowRight size={14} />
-          </Link>
-        </div>
-      )}
-
-      <div className="procedure-grid">
-        <section className="card step-panel" aria-labelledby="active-step-title">
-          <div className="step-topline">
-            <span className="badge badge-info">
-              Active step {currentStep.stepNumber} of {totalSteps}
-            </span>
-            <span className="badge badge-accent">Target part · {currentStep.associatedComponentKey}</span>
-            {currentStep.isSafetyCritical && (
-              <span className="badge badge-crit">
-                <ShieldAlert size={12} /> Safety critical
-              </span>
-            )}
           </div>
-
-          <h2 className="step-heading" id="active-step-title">
-            {currentStep.title}
-          </h2>
-          <p className="step-instructions">{currentStep.instructions}</p>
-
-          {(currentStep.expectedMeasurement || currentStep.requiredPpe?.length > 0) && (
-            <div className="info-pair">
-              {currentStep.expectedMeasurement && (
-                <div className="info-box">
-                  <div className="info-box-label is-spec">
-                    <Gauge size={13} /> Pass criteria / spec
-                  </div>
-                  <div className="info-box-value mono">{currentStep.expectedMeasurement}</div>
-                </div>
-              )}
-              {currentStep.requiredPpe?.length > 0 && (
-                <div className="info-box">
-                  <div className="info-box-label is-ppe">
-                    <HardHat size={13} /> Step PPE required
-                  </div>
-                  <div className="info-box-value">{currentStep.requiredPpe.join(' • ')}</div>
-                </div>
-              )}
-            </div>
+          {isComplete && (
+            <Link to="/history" className="btn btn-secondary btn-sm">
+              Audit <ArrowRight size={13} />
+            </Link>
           )}
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={toggleFullscreen}
+            title={isFullscreen ? 'Exit fullscreen HUD' : 'Open fullscreen 3D/AR HUD'}
+          >
+            {isFullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+            <span>{isFullscreen ? 'Exit FS' : 'Fullscreen HUD'}</span>
+          </button>
+        </div>
+      </header>
 
-          {currentStep.detailedSteps?.length > 0 && (
-            <div className="checklist-box">
-              <div className="box-label">
-                <ListChecks size={15} /> Detailed execution checklist
-              </div>
-              <ol className="checklist-list">
-                {currentStep.detailedSteps.map((item, index) => (
-                  <li key={index}>{item}</li>
-                ))}
-              </ol>
-            </div>
-          )}
-
-          {(currentStep.dos?.length > 0 || currentStep.donts?.length > 0) && (
-            <div className="dos-grid">
-              {currentStep.dos?.length > 0 && (
-                <div className="rule-box do-box">
-                  <div className="rule-head">
-                    <CheckCircle2 size={14} /> Do&apos;s · best practice
-                  </div>
-                  <ul className="rule-list">
-                    {currentStep.dos.map((item, index) => (
-                      <li key={index}>{item}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-              {currentStep.donts?.length > 0 && (
-                <div className="rule-box dont-box">
-                  <div className="rule-head">
-                    <XCircle size={14} /> Don&apos;ts · prohibited
-                  </div>
-                  <ul className="rule-list">
-                    {currentStep.donts.map((item, index) => (
-                      <li key={index}>{item}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </div>
-          )}
-
-          <div className={`safety-gate${currentStep.isSafetyCritical ? ' is-critical' : ''}`}>
-            <div className="safety-head">
-              <ShieldAlert size={15} />
-              {currentStep.isSafetyCritical ? 'Safety-critical gate' : 'Safety precaution'}
-            </div>
-            <p className="safety-text">{currentStep.safetyPrecautions}</p>
-
-            {currentStep.isSafetyCritical && !isStepCompleted && (
-              <label className="safety-check">
-                <input
-                  type="checkbox"
-                  checked={safetyChecked}
-                  onChange={(e) => setSafetyChecked(e.target.checked)}
-                />
-                <span>I verify that all safety isolation &amp; LOTO checks are physically completed.</span>
-              </label>
-            )}
-          </div>
-
-          {error && (
-            <div className="alert-error" role="alert">
-              {error}
-            </div>
-          )}
-
-          <div className="step-nav">
+      {/* 3-Pane Single-Screen Body (becomes glass overlays over full 3D/AR in Fullscreen) */}
+      <div
+        className={`cockpit-body${!leftOpen ? ' left-collapsed' : ''}${
+          !rightOpen ? ' right-collapsed' : ''
+        }`}
+      >
+        {/* LEFT: All Steps Visible at Once */}
+        <aside className={`cockpit-left${!leftOpen ? ' is-collapsed' : ''}`} aria-label="All procedure steps">
+          <div className="cockpit-pane-head">
+            {leftOpen && <span>All steps ({totalSteps})</span>}
             <button
               type="button"
-              className="btn btn-secondary"
-              disabled={activeStepIdx === 0}
-              onClick={() => handleSelectStep(activeStepIdx - 1)}
+              className="cockpit-pane-toggle"
+              aria-label={leftOpen ? 'Collapse steps list' : 'Expand steps list'}
+              onClick={() => setLeftOpen((v) => !v)}
             >
-              <ChevronLeft size={15} /> Previous
+              {leftOpen ? <PanelLeftClose size={15} /> : <PanelLeftOpen size={15} />}
             </button>
+          </div>
 
+          {leftOpen && (
+            <div className="cockpit-step-list">
+              {procedure.steps.map((step, idx) => {
+                const done = session.completedSteps.some((c) => c.stepNumber === step.stepNumber);
+                const isActive = idx === activeStepIdx;
+                return (
+                  <button
+                    key={step.stepNumber}
+                    type="button"
+                    className={`cockpit-step-item${isActive ? ' is-active' : ''}${
+                      done ? ' is-done' : ''
+                    }`}
+                    aria-current={isActive ? 'step' : undefined}
+                    onClick={() => handleSelectStep(idx)}
+                  >
+                    <span className="cockpit-step-num">
+                      {done ? (
+                        <CheckCircle2 size={13} />
+                      ) : (
+                        String(step.stepNumber).padStart(2, '0')
+                      )}
+                    </span>
+                    <div className="cockpit-step-meta">
+                      <div className="cockpit-step-name">{step.title}</div>
+                      <div className="cockpit-step-part">
+                        <MapPin size={10} /> {step.associatedComponentKey}
+                        {step.isSafetyCritical && <ShieldAlert size={11} color="#ef4444" />}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </aside>
+
+        {/* CENTER: Dominant 3D / AR Interactive Stage with Projected Callouts */}
+        <section className="cockpit-stage" aria-label="Interactive 3D AR stage">
+          <video
+            ref={videoRef}
+            autoPlay
+            playsInline
+            muted
+            className={`cockpit-camera-video${cameraOn ? ' is-live' : ''}`}
+          />
+
+          <div className="cockpit-canvas-wrap">
+            <InductionMotor3DViewer
+              machineId={targetMachineId}
+              modelUrl={machine?.assets?.modelUrl || ''}
+              highlightedComponent={currentStep.associatedComponentKey}
+              xray={xray}
+              exploded={exploded}
+              animationTrigger={currentStep.animationTrigger}
+              transparentBackground={cameraOn}
+              lightingPreset={lightingPreset}
+              fillHeight={true}
+              resetSignal={resetSignal}
+              callout={activeCallout}
+              stepPins={stepPins}
+              showAllPins={showAllPins}
+              onSelectPin={handleSelectPin}
+              onSelectComponent={(compKey) => {
+                const idx = procedure.steps.findIndex((s) => s.associatedComponentKey === compKey);
+                if (idx >= 0) handleSelectStep(idx);
+              }}
+            />
+          </div>
+
+          <div className="cockpit-stage-badge">
+            <Activity size={12} />
+            <span>
+              Step {currentStep.stepNumber}/{totalSteps} · Touch: {currentStep.associatedComponentKey}
+            </span>
+          </div>
+
+          {cameraError && (
+            <div className="cockpit-camera-msg" role="status">
+              {cameraError}
+            </div>
+          )}
+
+          {/* Floating Stage Toolbar */}
+          <div className="cockpit-toolbar" role="toolbar" aria-label="3D and AR controls">
             <button
               type="button"
-              className="btn btn-success"
-              disabled={completeDisabled}
-              onClick={handleCompleteStep}
+              className={`cockpit-tool-btn${xray ? ' is-active' : ''}`}
+              onClick={() => setXray((v) => !v)}
             >
-              {isStepCompleted ? (
-                <>
-                  <CheckCircle2 size={15} /> Step verified &amp; completed
-                </>
-              ) : currentStep.isSafetyCritical && !safetyChecked ? (
-                <>
-                  <Lock size={15} /> Complete safety verification above
-                </>
-              ) : (
-                <>
-                  Mark step {currentStep.stepNumber} complete <ChevronRight size={15} />
-                </>
-              )}
+              <Eye size={14} /> {xray ? 'Solid' : 'X-Ray'}
+            </button>
+            <button
+              type="button"
+              className={`cockpit-tool-btn${exploded ? ' is-active' : ''}`}
+              onClick={() => setExploded((v) => !v)}
+            >
+              <Layers size={14} /> {exploded ? 'Assemble' : 'Explode'}
+            </button>
+            <button
+              type="button"
+              className={`cockpit-tool-btn${showAllPins ? ' is-active' : ''}`}
+              onClick={() => setShowAllPins((v) => !v)}
+            >
+              <MapPin size={14} /> Pins
+            </button>
+            <button
+              type="button"
+              className="cockpit-tool-btn"
+              onClick={() =>
+                setLightingPreset((cur) => PRESET_ORDER[(PRESET_ORDER.indexOf(cur) + 1) % PRESET_ORDER.length])
+              }
+            >
+              <Sun size={14} /> {LIGHTING_PRESETS[lightingPreset]?.label || 'Light'}
+            </button>
+            <button
+              type="button"
+              className={`cockpit-tool-btn${cameraOn ? ' is-active' : ''}`}
+              onClick={() => setCameraOn((v) => !v)}
+            >
+              <Camera size={14} /> {cameraOn ? 'AR On' : 'Camera AR'}
+            </button>
+            <button
+              type="button"
+              className="cockpit-tool-btn"
+              onClick={() => setResetSignal((n) => n + 1)}
+            >
+              <RotateCcw size={14} /> Reset
+            </button>
+            <button
+              type="button"
+              className={`cockpit-tool-btn${isFullscreen ? ' is-active' : ''}`}
+              onClick={toggleFullscreen}
+            >
+              {isFullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+              {isFullscreen ? 'Exit' : 'Full'}
             </button>
           </div>
         </section>
 
-        <aside className="card stage-panel sticky-panel" aria-labelledby="guidance-twin-title">
-          <div className="section-head" style={{ marginBottom: '0.8rem' }}>
-            <div>
-              <span className="section-kicker">Synchronized 3D guidance</span>
-              <h2 className="section-title" id="guidance-twin-title">
-                <Layers size={18} /> Kinematic guidance
-              </h2>
-            </div>
-            <span className="stage-trigger-chip">
-              <Activity size={12} /> {currentStep.animationTrigger}
-            </span>
+        {/* RIGHT: Complete Active Step Instructions & Safety Gate HUD */}
+        <aside
+          className={`cockpit-right${!rightOpen ? ' is-collapsed' : ''}`}
+          aria-label="Active step instructions"
+        >
+          <div className="cockpit-pane-head">
+            <button
+              type="button"
+              className="cockpit-pane-toggle"
+              aria-label={rightOpen ? 'Collapse step details' : 'Expand step details'}
+              onClick={() => setRightOpen((v) => !v)}
+            >
+              {rightOpen ? <PanelRightClose size={15} /> : <PanelRightOpen size={15} />}
+            </button>
+            {rightOpen && (
+              <span>
+                Step {currentStep.stepNumber} of {totalSteps} · {currentStep.associatedComponentKey}
+              </span>
+            )}
           </div>
 
-          <div className="twin-stage">
-            <span className="stage-corner-tag">
-              Step {currentStep.stepNumber} / {currentStep.associatedComponentKey}
-            </span>
-            <InductionMotor3DViewer
-              machineId={targetMachineId}
-              highlightedComponent={currentStep.associatedComponentKey}
-              xray={['Stator', 'Rotor', 'Impeller', 'ScrewRotors'].includes(currentStep.associatedComponentKey)}
-              exploded={currentStep.animationTrigger === 'EXPLODE_INTERNAL_CORE'}
-              animationTrigger={currentStep.animationTrigger}
-            />
-          </div>
+          {rightOpen && (
+            <>
+              <div className="cockpit-right-scroll">
+                <div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.32rem' }}>
+                    <span className="badge badge-info">
+                      Target · {currentStep.associatedComponentKey}
+                    </span>
+                    {currentStep.isSafetyCritical && (
+                      <span className="badge badge-crit">
+                        <ShieldAlert size={11} /> Safety critical
+                      </span>
+                    )}
+                    {isStepCompleted && (
+                      <span className="badge badge-ok">
+                        <CheckCircle2 size={11} /> Verified
+                      </span>
+                    )}
+                  </div>
+                  <h2 className="cockpit-step-head-title">{currentStep.title}</h2>
+                  <p className="cockpit-step-desc">{currentStep.instructions}</p>
+                </div>
 
-          <div className="stage-legend">
-            <span>
-              <i className="legend-dot" /> Highlighted component
-            </span>
-            <span>
-              <i className="legend-dot teal" /> Target part focus
-            </span>
-          </div>
+                {(currentStep.expectedMeasurement || currentStep.requiredPpe?.length > 0) && (
+                  <div className="cockpit-mini-grid">
+                    {currentStep.expectedMeasurement && (
+                      <div className="cockpit-kv">
+                        <div className="cockpit-kv-label">
+                          <Gauge size={11} /> Pass criteria
+                        </div>
+                        <div className="cockpit-kv-value mono">
+                          {currentStep.expectedMeasurement}
+                        </div>
+                      </div>
+                    )}
+                    {currentStep.requiredPpe?.length > 0 && (
+                      <div className="cockpit-kv">
+                        <div className="cockpit-kv-label">
+                          <HardHat size={11} /> Step PPE
+                        </div>
+                        <div className="cockpit-kv-value">
+                          {currentStep.requiredPpe.join(' · ')}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {procedure.requiredTools?.length > 0 && (
+                  <div className="cockpit-block">
+                    <div className="cockpit-block-label">
+                      <Wrench size={12} /> Required tools
+                    </div>
+                    <div className="cockpit-tools-row">
+                      {procedure.requiredTools.map((tool, i) => (
+                        <span key={i} className="cockpit-tool-pill">
+                          {tool}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {currentStep.detailedSteps?.length > 0 && (
+                  <div className="cockpit-block">
+                    <div className="cockpit-block-label">
+                      <ListChecks size={12} /> Execution checklist
+                    </div>
+                    <div className="cockpit-checklist">
+                      {currentStep.detailedSteps.map((item, i) => {
+                        const checked = Boolean(checkedItems[`${currentStep.stepNumber}:${i}`]);
+                        return (
+                          <label
+                            key={i}
+                            className={`cockpit-check-row${checked ? ' is-checked' : ''}`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() => toggleChecklist(i)}
+                            />
+                            <span>
+                              <strong>{String(i + 1).padStart(2, '0')}.</strong> {item}
+                            </span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {(currentStep.dos?.length > 0 || currentStep.donts?.length > 0) && (
+                  <div className="cockpit-dos-grid">
+                    {currentStep.dos?.length > 0 && (
+                      <div className="cockpit-rule is-do">
+                        <strong>
+                          <CheckCircle2 size={12} style={{ verticalAlign: '-2px' }} /> Do&apos;s
+                        </strong>
+                        <ul>
+                          {currentStep.dos.map((d, i) => (
+                            <li key={i}>{d}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                    {currentStep.donts?.length > 0 && (
+                      <div className="cockpit-rule is-dont">
+                        <strong>
+                          <XCircle size={12} style={{ verticalAlign: '-2px' }} /> Don&apos;ts
+                        </strong>
+                        <ul>
+                          {currentStep.donts.map((d, i) => (
+                            <li key={i}>{d}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <div
+                  className={`cockpit-safety${currentStep.isSafetyCritical ? ' is-critical' : ''}`}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontWeight: 700 }}>
+                    <ShieldAlert size={14} />
+                    {currentStep.isSafetyCritical ? 'Safety-critical gate' : 'Safety precaution'}
+                  </div>
+                  <p style={{ marginTop: '0.2rem', lineHeight: 1.35 }}>
+                    {currentStep.safetyPrecautions}
+                  </p>
+                  {currentStep.isSafetyCritical && !isStepCompleted && (
+                    <label className="cockpit-safety-check">
+                      <input
+                        type="checkbox"
+                        checked={safetyChecked}
+                        onChange={(e) => setSafetyChecked(e.target.checked)}
+                      />
+                      <span>I verify isolation &amp; LOTO are physically complete.</span>
+                    </label>
+                  )}
+                </div>
+
+                {error && (
+                  <div className="alert-error" role="alert">
+                    {error}
+                  </div>
+                )}
+              </div>
+
+              <footer className="cockpit-right-footer">
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  disabled={activeStepIdx === 0}
+                  onClick={() => handleSelectStep(activeStepIdx - 1)}
+                >
+                  <ChevronLeft size={14} /> Prev
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-success btn-sm"
+                  disabled={completeDisabled}
+                  onClick={handleCompleteStep}
+                >
+                  {isStepCompleted ? (
+                    <>
+                      <CheckCircle2 size={14} /> Done
+                    </>
+                  ) : currentStep.isSafetyCritical && !safetyChecked ? (
+                    <>
+                      <Lock size={14} /> Verify safety first
+                    </>
+                  ) : (
+                    <>
+                      Complete step {currentStep.stepNumber} <ChevronRight size={14} />
+                    </>
+                  )}
+                </button>
+              </footer>
+            </>
+          )}
         </aside>
       </div>
-    </main>
+    </div>
   );
 }

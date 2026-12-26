@@ -19,11 +19,15 @@ import {
   ArrowDown,
   ArrowLeft,
   ArrowRight,
-  SlidersHorizontal
+  SlidersHorizontal,
+  Sun
 } from 'lucide-react';
 import api from '../services/api.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import InductionMotor3DViewer from '../components/InductionMotor3DViewer.jsx';
+import { LIGHTING_PRESETS } from '../data/pbrMaterials.js';
+
+const PRESET_ORDER = ['shopfloor', 'daylight', 'studio', 'darkbay'];
 
 export default function MobileARPage() {
   const { machineId = 'MACHINE-001' } = useParams();
@@ -51,6 +55,7 @@ export default function MobileARPage() {
   const [autoRotate, setAutoRotate] = useState(false);
   const [resetSignal, setResetSignal] = useState(0);
   const [controlsOpen, setControlsOpen] = useState(true);
+  const [lightingPreset, setLightingPreset] = useState('shopfloor');
   const sessionPromiseRef = useRef({ key: '', promise: null });
 
   // Start rear camera feed for Mobile WebAR overlay (with unmount leak guard)
@@ -221,6 +226,7 @@ export default function MobileARPage() {
           exploded={exploded}
           animationTrigger={currentStep?.animationTrigger || ''}
           transparentBackground={true}
+          lightingPreset={lightingPreset}
           containerHeight="100%"
           modelScale={modelScale}
           modelOffset={modelOffset}
@@ -271,6 +277,20 @@ export default function MobileARPage() {
             >
               <Layers size={15} />
               <span className="btn-text">{exploded ? 'Assemble' : 'Explode'}</span>
+            </button>
+            <button
+              type="button"
+              className="ar-icon-btn"
+              onClick={() =>
+                setLightingPreset((cur) => {
+                  const idx = PRESET_ORDER.indexOf(cur);
+                  return PRESET_ORDER[(idx + 1) % PRESET_ORDER.length];
+                })
+              }
+              title="Cycle AR Lighting Environment"
+            >
+              <Sun size={15} />
+              <span className="btn-text">{LIGHTING_PRESETS[lightingPreset]?.label || 'Light'}</span>
             </button>
             <button
               type="button"

@@ -1,6 +1,7 @@
 import Machine from '../models/Machine.js';
 import SensorReading from '../models/SensorReading.js';
 import FaultRecord from '../models/FaultRecord.js';
+import { getNextReplaySample, getDatasetInfo } from '../data/benchmarkDatasets.js';
 
 // In-memory simulation state per machineId so technicians can inject test faults or reset
 const simOverrides = new Map();
@@ -52,6 +53,60 @@ export const FAULT_ROUTING_MAP = {
     torqueComp: 'OutputShaft',
     torqueGuide: 'GUIDE-GBX-OVERLOAD',
     proc: 'PROC-GBX-WEAR-01'
+  },
+  'MACHINE-005': {
+    overheatComp: 'PlatePack',
+    overheatGuide: 'GUIDE-PHE-FOULING',
+    vibComp: 'PortConnections',
+    vibGuide: 'GUIDE-PHE-PORT-VIB',
+    torqueComp: 'TieBolts',
+    torqueGuide: 'GUIDE-PHE-UNEVEN-PACK',
+    proc: 'PROC-PHE-FOULING-01'
+  },
+  'MACHINE-006': {
+    overheatComp: 'GearPump',
+    overheatGuide: 'GUIDE-HYD-OVERHEAT',
+    vibComp: 'CylinderBarrel',
+    vibGuide: 'GUIDE-HYD-AERATION',
+    torqueComp: 'DirectionalValve',
+    torqueGuide: 'GUIDE-HYD-VALVE-STUCK',
+    proc: 'PROC-HYD-SEAL-01'
+  },
+  'MACHINE-007': {
+    overheatComp: 'HousingCover',
+    overheatGuide: 'GUIDE-PLG-OVERHEAT',
+    vibComp: 'PlanetGears',
+    vibGuide: 'GUIDE-PLG-SUN-WEAR',
+    torqueComp: 'PlanetCarrier',
+    torqueGuide: 'GUIDE-PLG-OVERLOAD',
+    proc: 'PROC-PLG-OVERHAUL-01'
+  },
+  'MACHINE-008': {
+    overheatComp: 'BonnetGasket',
+    overheatGuide: 'GUIDE-VLV-BONNET-WEEP',
+    vibComp: 'ValveBody',
+    vibGuide: 'GUIDE-VLV-VIBRATION',
+    torqueComp: 'ValveStem',
+    torqueGuide: 'GUIDE-VLV-STIFF-STEM',
+    proc: 'PROC-VLV-PACKING-01'
+  },
+  'MACHINE-009': {
+    overheatComp: 'StatorWindings',
+    overheatGuide: 'GUIDE-ALT-OVERHEAT',
+    vibComp: 'AltBearings',
+    vibGuide: 'GUIDE-ALT-VIBRATION',
+    torqueComp: 'CoolingPulley',
+    torqueGuide: 'GUIDE-ALT-OVERLOAD',
+    proc: 'PROC-ALT-AVR-01'
+  },
+  'MACHINE-010': {
+    overheatComp: 'CenterHousing',
+    overheatGuide: 'GUIDE-TRB-OIL-COKE',
+    vibComp: 'JournalBearings',
+    vibGuide: 'GUIDE-TRB-BEARING-PLAY',
+    torqueComp: 'CompressorWheel',
+    torqueGuide: 'GUIDE-TRB-SURGE',
+    proc: 'PROC-TRB-INSPECT-01'
   }
 };
 
@@ -111,9 +166,13 @@ export async function evaluateAndRecordTelemetry(machine, rawMetrics, io) {
     });
   }
 
+  const activeSource = rawMetrics.source || getDatasetInfo(machine.machineId).source;
+  const activeDatasetRef = rawMetrics.datasetRef || getDatasetInfo(machine.machineId).datasetName;
+
   const reading = await SensorReading.create({
     machineId: machine.machineId,
-    source: machine.sensorConfig?.mode || 'SIMULATED',
+    source: activeSource,
+    datasetRef: activeDatasetRef,
     temperatureC: rawMetrics.temperatureC,
     rpm: rawMetrics.rpm,
     vibrationMmS: rawMetrics.vibrationMmS,
@@ -142,7 +201,8 @@ export async function evaluateAndRecordTelemetry(machine, rawMetrics, io) {
       const createdFault = await FaultRecord.create({
         machineId: machine.machineId,
         ...f,
-        source: machine.sensorConfig?.mode || 'SIMULATED'
+        source: activeSource,
+        datasetRef: activeDatasetRef
       });
       if (io) io.emit('fault:detected', createdFault);
     }
@@ -164,6 +224,7 @@ export async function evaluateAndRecordTelemetry(machine, rawMetrics, io) {
     io.emit('telemetry:update', {
       machineId: machine.machineId,
       source: reading.source,
+      datasetRef: reading.datasetRef,
       temperatureC: reading.temperatureC,
       rpm: reading.rpm,
       vibrationMmS: reading.vibrationMmS,
@@ -183,29 +244,9 @@ export function startTelemetrySimulator(io) {
       for (const machine of machines) {
         const scenario = getSimulationScenario(machine.machineId);
         const ratedRpm = machine.specifications?.ratedRpm || 1480;
+        const sample = getNextReplaySample(machine.machineId, scenario, ratedRpm);
 
-        let temperatureC = +(56 + (Math.random() * 5 - 2.5)).toFixed(1);
-        let rpm = Math.round(ratedRpm + (Math.random() * 16 - 8));
-        let vibrationMmS = +(1.8 + (Math.random() * 0.6 - 0.3)).toFixed(2);
-        let torqueNm = +(48 + (Math.random() * 4 - 2)).toFixed(1);
-
-        if (scenario === 'OVERHEAT') {
-          temperatureC = +(84 + Math.random() * 6).toFixed(1);
-          rpm = Math.round(ratedRpm - 110 + Math.random() * 15);
-          vibrationMmS = +(3.4 + Math.random() * 0.5).toFixed(2);
-        } else if (scenario === 'BEARING_WEAR') {
-          vibrationMmS = +(6.2 + Math.random() * 1.4).toFixed(2);
-          temperatureC = +(71 + Math.random() * 3).toFixed(1);
-        } else if (scenario === 'OVERLOAD') {
-          torqueNm = +(74 + Math.random() * 6).toFixed(1);
-          rpm = Math.round(ratedRpm - 160);
-        }
-
-        await evaluateAndRecordTelemetry(
-          machine,
-          { temperatureC, rpm, vibrationMmS, torqueNm },
-          io
-        );
+        await evaluateAndRecordTelemetry(machine, sample, io);
       }
     } catch (err) {
       console.error('[TelemetrySimulator] Tick error:', err.message);

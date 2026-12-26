@@ -116,6 +116,7 @@ export default function FaultMonitoringPage() {
   const { machineId = 'MACHINE-001' } = useParams();
   const [readings, setReadings] = useState([]);
   const [faults, setFaults] = useState([]);
+  const [datasetInfo, setDatasetInfo] = useState(null);
   const [assists, setAssists] = useState([]);
   const [assistsLoading, setAssistsLoading] = useState(true);
   const [assistsError, setAssistsError] = useState('');
@@ -135,6 +136,7 @@ export default function FaultMonitoringPage() {
         setReadings(res.data.readings || []);
         setFaults(res.data.faults || []);
         setScenario(res.data.scenario || 'NORMAL');
+        if (res.data.datasetInfo) setDatasetInfo(res.data.datasetInfo);
       })
       .catch(() => {});
   }, [machineId]);
@@ -239,9 +241,28 @@ export default function FaultMonitoringPage() {
           </h1>
           <p>
             Stream source:{' '}
-            <span className="badge badge-warn">{latest.source || 'SIMULATED'} sensor data</span>{' '}
-            — threshold rules evaluate temperature, speed, vibration, and torque on every tick.
+            <span
+              className={`badge ${
+                (datasetInfo?.source || latest.source) === 'REAL_DATASET'
+                  ? 'badge-ok'
+                  : (datasetInfo?.source || latest.source) === 'BENCHMARK_TRACE'
+                  ? 'badge-info'
+                  : 'badge-warn'
+              }`}
+            >
+              {datasetInfo?.source || latest.source || 'BENCHMARK_TRACE'}
+            </span>{' '}
+            {datasetInfo?.datasetName ? (
+              <strong>{datasetInfo.datasetName}</strong>
+            ) : (
+              'threshold rules evaluate temperature, speed, vibration, and torque on every tick.'
+            )}
           </p>
+          {datasetInfo?.provenanceNote && (
+            <p style={{ fontSize: '0.78rem', color: 'var(--text-3)', marginTop: '0.2rem' }}>
+              {datasetInfo.provenanceNote}
+            </p>
+          )}
         </div>
 
         <div className="page-actions">

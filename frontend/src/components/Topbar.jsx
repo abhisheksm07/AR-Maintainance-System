@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { ChevronRight, Clock3, ListChecks, Menu, QrCode } from 'lucide-react';
+import { ChevronRight, Clock3, ListChecks, PanelLeftClose, PanelLeftOpen, QrCode } from 'lucide-react';
 
 function getRouteMeta(pathname) {
   if (pathname.startsWith('/machines/register')) {
@@ -36,7 +36,7 @@ function getRouteMeta(pathname) {
   return { section: 'Operations', page: 'Overview' };
 }
 
-export default function Topbar({ onMenuClick }) {
+export default function Topbar({ onMenuClick, sidebarOpen = true }) {
   const { pathname } = useLocation();
   const [now, setNow] = useState(() => new Date());
   const meta = getRouteMeta(pathname);
@@ -63,10 +63,12 @@ export default function Topbar({ onMenuClick }) {
         <button
           type="button"
           className="mobile-menu-btn"
-          aria-label="Open navigation menu"
+          aria-label={sidebarOpen ? 'Hide side menu' : 'Show side menu'}
+          title={sidebarOpen ? 'Hide side menu' : 'Show side menu'}
+          aria-expanded={sidebarOpen}
           onClick={onMenuClick}
         >
-          <Menu size={19} />
+          {sidebarOpen ? <PanelLeftClose size={18} /> : <PanelLeftOpen size={18} />}
         </button>
 
         <div className="topbar-breadcrumbs" aria-label="Breadcrumb">

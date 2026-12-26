@@ -90,6 +90,7 @@ export default function AssistPage() {
   const [assistsError, setAssistsError] = useState('');
 
   const [latestReading, setLatestReading] = useState(null);
+  const [datasetInfo, setDatasetInfo] = useState(null);
   const [telemetryScenario, setTelemetryScenario] = useState('NORMAL');
   const [lastTick, setLastTick] = useState(null);
   const [telemetryRefresh, setTelemetryRefresh] = useState(0);
@@ -261,6 +262,7 @@ export default function AssistPage() {
         const readings = res.data.readings || [];
         setLatestReading(readings[readings.length - 1] || null);
         setTelemetryScenario(res.data.scenario || 'NORMAL');
+        setDatasetInfo(res.data.datasetInfo || null);
         setLastTick(Date.now());
       })
       .catch(() => {});
@@ -740,7 +742,8 @@ export default function AssistPage() {
                   <Radio size={14} /> Live condition
                 </span>
                 <span className="assist-live-sub">
-                  {reading?.source || 'SIMULATED'} data · scenario {telemetryScenario}
+                  {datasetInfo?.source || reading?.source || 'BENCHMARK_TRACE'} ·{' '}
+                  {datasetInfo?.datasetName || telemetryScenario}
                 </span>
               </div>
               <span className="assist-live-stamp">

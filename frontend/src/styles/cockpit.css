@@ -1,0 +1,915 @@
+/* ==========================================================================
+   IndusXR — Single-Screen Maintenance Cockpit, 3D Callouts & Fullscreen HUD
+   ========================================================================== */
+
+.cockpit-root {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - var(--topbar-height, 64px));
+  min-height: 540px;
+  background: var(--paper);
+  overflow: hidden;
+  position: relative;
+}
+
+.cockpit-root.is-fullscreen {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 1200;
+  background: #10151c;
+}
+
+/* Compact Top Bar */
+.cockpit-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.5rem 0.9rem;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  flex-shrink: 0;
+  z-index: 30;
+}
+
+.cockpit-root.is-fullscreen .cockpit-topbar {
+  background: rgba(15, 20, 26, 0.84);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  color: #f8fafc;
+  backdrop-filter: blur(12px);
+}
+
+.cockpit-top-left {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.cockpit-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.32rem 0.6rem;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 0.76rem;
+  font-weight: 600;
+  text-decoration: none;
+  flex-shrink: 0;
+}
+
+.cockpit-root.is-fullscreen .cockpit-back {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.2);
+  color: #f8fafc;
+}
+
+.cockpit-heading {
+  min-width: 0;
+}
+
+.cockpit-title-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.cockpit-title {
+  font-size: 0.92rem;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin: 0;
+}
+
+.cockpit-top-right {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex-shrink: 0;
+}
+
+.cockpit-progress-mini {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.cockpit-progress-mini .bar {
+  width: 96px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  overflow: hidden;
+}
+
+.cockpit-root.is-fullscreen .cockpit-progress-mini .bar {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.cockpit-progress-mini .fill {
+  height: 100%;
+  background: var(--teal);
+  transition: width 0.2s ease;
+}
+
+/* 3-Pane Body */
+.cockpit-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 232px minmax(0, 1fr) 365px;
+  position: relative;
+  overflow: hidden;
+}
+
+.cockpit-body.left-collapsed {
+  grid-template-columns: 44px minmax(0, 1fr) 365px;
+}
+
+.cockpit-body.right-collapsed {
+  grid-template-columns: 232px minmax(0, 1fr) 44px;
+}
+
+.cockpit-body.left-collapsed.right-collapsed {
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+}
+
+/* In Fullscreen, the 3D/AR stage takes 100% of the viewport behind translucent side HUDs */
+.cockpit-root.is-fullscreen .cockpit-body {
+  display: block;
+}
+
+/* Left All-Steps Rail */
+.cockpit-left {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--surface);
+  border-right: 1px solid var(--line);
+  z-index: 20;
+  overflow: hidden;
+}
+
+.cockpit-root.is-fullscreen .cockpit-left {
+  position: absolute;
+  top: 0.7rem;
+  left: 0.7rem;
+  bottom: 4.1rem;
+  width: 248px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(16, 22, 29, 0.82);
+  color: #f1f5f9;
+  backdrop-filter: blur(14px);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.4);
+}
+
+.cockpit-root.is-fullscreen .cockpit-left.is-collapsed {
+  width: 44px;
+  bottom: auto;
+}
+
+.cockpit-pane-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.55rem 0.65rem;
+  border-bottom: 1px solid var(--line-soft);
+  font-size: 0.69rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-2);
+  flex-shrink: 0;
+}
+
+.cockpit-root.is-fullscreen .cockpit-pane-head {
+  border-bottom-color: rgba(255, 255, 255, 0.12);
+  color: #cbd5e1;
+}
+
+.cockpit-pane-toggle {
+  border: 1px solid transparent;
+  background: transparent;
+  color: inherit;
+  border-radius: 6px;
+  padding: 0.2rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cockpit-pane-toggle:hover {
+  background: rgba(148, 163, 184, 0.18);
+}
+
+.cockpit-step-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0.45rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.cockpit-step-item {
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.5rem 0.55rem;
+  border-radius: 9px;
+  border: 1px solid var(--line-soft);
+  background: var(--surface-2);
+  color: var(--text);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.cockpit-step-item:hover {
+  border-color: var(--line-strong);
+}
+
+.cockpit-step-item.is-active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.cockpit-step-item.is-done {
+  border-color: var(--teal-line);
+}
+
+.cockpit-root.is-fullscreen .cockpit-step-item {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.1);
+  color: #e2e8f0;
+}
+
+.cockpit-root.is-fullscreen .cockpit-step-item.is-active {
+  background: rgba(255, 90, 31, 0.24);
+  border-color: #ff6b35;
+  color: #fff;
+}
+
+.cockpit-step-num {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.68rem;
+  font-weight: 800;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  color: var(--text-2);
+  flex-shrink: 0;
+}
+
+.cockpit-step-item.is-active .cockpit-step-num {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.cockpit-step-item.is-done .cockpit-step-num {
+  background: var(--teal);
+  border-color: var(--teal);
+  color: #fff;
+}
+
+.cockpit-step-meta {
+  min-width: 0;
+  flex: 1;
+}
+
+.cockpit-step-name {
+  font-size: 0.77rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.cockpit-step-part {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.66rem;
+  opacity: 0.78;
+  margin-top: 0.15rem;
+}
+
+/* Center 3D / AR Stage */
+.cockpit-stage {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  background: #f5f1e8;
+  overflow: hidden;
+}
+
+.cockpit-root.is-fullscreen .cockpit-stage {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.cockpit-camera-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 0;
+  transition: opacity 0.2s ease;
+}
+
+.cockpit-camera-video.is-live {
+  opacity: 1;
+}
+
+.cockpit-canvas-wrap {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+.cockpit-stage-badge {
+  position: absolute;
+  top: 0.7rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 12;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(15, 23, 42, 0.78);
+  color: #f8fafc;
+  font-size: 0.71rem;
+  font-weight: 700;
+  backdrop-filter: blur(10px);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.cockpit-camera-msg {
+  position: absolute;
+  top: 2.85rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 12;
+  padding: 0.28rem 0.65rem;
+  border-radius: 8px;
+  background: rgba(185, 28, 28, 0.88);
+  color: #fff;
+  font-size: 0.72rem;
+  max-width: 85%;
+  text-align: center;
+}
+
+/* Bottom Floating Stage Toolbar */
+.cockpit-toolbar {
+  position: absolute;
+  bottom: 0.75rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 25;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.45rem;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.84);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
+  backdrop-filter: blur(12px);
+  max-width: calc(100% - 1.2rem);
+  overflow-x: auto;
+}
+
+.cockpit-tool-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  padding: 0.38rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #e2e8f0;
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.cockpit-tool-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.cockpit-tool-btn.is-active {
+  background: var(--accent);
+  color: #fff;
+}
+
+/* Right Active-Fix HUD */
+.cockpit-right {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--surface);
+  border-left: 1px solid var(--line);
+  z-index: 20;
+  overflow: hidden;
+}
+
+.cockpit-root.is-fullscreen .cockpit-right {
+  position: absolute;
+  top: 0.7rem;
+  right: 0.7rem;
+  bottom: 4.1rem;
+  width: 360px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(16, 22, 29, 0.84);
+  color: #f1f5f9;
+  backdrop-filter: blur(14px);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.42);
+}
+
+.cockpit-root.is-fullscreen .cockpit-right.is-collapsed {
+  width: 44px;
+  bottom: auto;
+}
+
+.cockpit-right-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0.75rem 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.cockpit-step-head-title {
+  font-size: 1rem;
+  font-weight: 800;
+  line-height: 1.25;
+  margin: 0.25rem 0 0.2rem;
+}
+
+.cockpit-step-desc {
+  font-size: 0.8rem;
+  line-height: 1.42;
+  color: var(--text-2);
+}
+
+.cockpit-root.is-fullscreen .cockpit-step-desc {
+  color: #cbd5e1;
+}
+
+.cockpit-mini-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.45rem;
+}
+
+.cockpit-kv {
+  padding: 0.48rem 0.58rem;
+  border-radius: 9px;
+  background: var(--surface-2);
+  border: 1px solid var(--line-soft);
+  font-size: 0.73rem;
+}
+
+.cockpit-root.is-fullscreen .cockpit-kv {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.cockpit-kv-label {
+  display: flex;
+  align-items: center;
+  gap: 0.28rem;
+  font-size: 0.62rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  opacity: 0.75;
+  margin-bottom: 0.2rem;
+}
+
+.cockpit-kv-value {
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.cockpit-block {
+  padding: 0.58rem 0.68rem;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--line-soft);
+}
+
+.cockpit-root.is-fullscreen .cockpit-block {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.cockpit-block-label {
+  display: flex;
+  align-items: center;
+  gap: 0.32rem;
+  font-size: 0.66rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  opacity: 0.78;
+  margin-bottom: 0.38rem;
+}
+
+.cockpit-checklist {
+  display: flex;
+  flex-direction: column;
+  gap: 0.32rem;
+}
+
+.cockpit-check-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  font-size: 0.77rem;
+  line-height: 1.35;
+  cursor: pointer;
+}
+
+.cockpit-check-row input {
+  margin-top: 0.16rem;
+  accent-color: var(--teal);
+  flex-shrink: 0;
+}
+
+.cockpit-check-row.is-checked span {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+
+.cockpit-dos-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.42rem;
+}
+
+.cockpit-rule {
+  padding: 0.48rem 0.55rem;
+  border-radius: 9px;
+  font-size: 0.72rem;
+  line-height: 1.3;
+}
+
+.cockpit-rule.is-do {
+  background: var(--green-soft);
+  border: 1px solid var(--green-line);
+  color: #14532d;
+}
+
+.cockpit-rule.is-dont {
+  background: var(--red-soft);
+  border: 1px solid var(--red-line);
+  color: #7f1d1d;
+}
+
+.cockpit-root.is-fullscreen .cockpit-rule.is-do {
+  background: rgba(20, 122, 75, 0.22);
+  border-color: rgba(74, 222, 128, 0.35);
+  color: #dcfce7;
+}
+
+.cockpit-root.is-fullscreen .cockpit-rule.is-dont {
+  background: rgba(191, 51, 44, 0.22);
+  border-color: rgba(248, 113, 113, 0.35);
+  color: #fee2e2;
+}
+
+.cockpit-rule ul {
+  padding-left: 0.95rem;
+  margin-top: 0.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.cockpit-safety {
+  padding: 0.55rem 0.65rem;
+  border-radius: 10px;
+  background: var(--amber-soft);
+  border: 1px solid var(--amber-line);
+  color: var(--amber);
+  font-size: 0.75rem;
+}
+
+.cockpit-safety.is-critical {
+  background: var(--red-soft);
+  border-color: var(--red-line);
+  color: var(--red);
+}
+
+.cockpit-root.is-fullscreen .cockpit-safety.is-critical {
+  background: rgba(185, 28, 28, 0.28);
+  border-color: rgba(248, 113, 113, 0.5);
+  color: #fecaca;
+}
+
+.cockpit-safety-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  margin-top: 0.45rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.cockpit-tools-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.28rem;
+}
+
+.cockpit-tool-pill {
+  font-size: 0.66rem;
+  padding: 0.16rem 0.45rem;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--text-2);
+}
+
+.cockpit-root.is-fullscreen .cockpit-tool-pill {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.16);
+  color: #e2e8f0;
+}
+
+/* Sticky Action Footer inside Right HUD */
+.cockpit-right-footer {
+  display: flex;
+  gap: 0.45rem;
+  padding: 0.6rem 0.85rem;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+  flex-shrink: 0;
+}
+
+.cockpit-root.is-fullscreen .cockpit-right-footer {
+  background: rgba(12, 16, 22, 0.9);
+  border-top-color: rgba(255, 255, 255, 0.12);
+}
+
+.cockpit-right-footer .btn-success {
+  flex: 1;
+}
+
+/* 3D-Projected Spatial Callout Pin & Card */
+.viewer-callout {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 8;
+  pointer-events: none;
+  will-change: transform, opacity;
+  transition: opacity 0.16s ease;
+}
+
+.viewer-callout-dot {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  transform: translate(-50%, -50%);
+  background: var(--accent, #ff5a1f);
+  border: 2.5px solid #fff;
+  box-shadow: 0 0 0 4px rgba(255, 90, 31, 0.35), 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+
+.viewer-callout.is-critical .viewer-callout-dot {
+  background: #dc2626;
+  box-shadow: 0 0 0 5px rgba(220, 38, 38, 0.38), 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+
+.viewer-callout-line {
+  position: absolute;
+  width: 28px;
+  height: 2px;
+  background: rgba(15, 23, 42, 0.72);
+  transform-origin: left center;
+}
+
+.viewer-callout[data-side='right'] .viewer-callout-line {
+  left: 7px;
+  top: -1px;
+}
+
+.viewer-callout[data-side='left'] .viewer-callout-line {
+  right: 7px;
+  top: -1px;
+}
+
+.viewer-callout-card {
+  position: absolute;
+  width: 224px;
+  padding: 0.5rem 0.65rem;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: #f8fafc;
+  backdrop-filter: blur(10px);
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.32);
+}
+
+.viewer-callout.is-critical .viewer-callout-card {
+  border-color: rgba(248, 113, 113, 0.55);
+}
+
+.viewer-callout[data-side='right'] .viewer-callout-card {
+  left: 34px;
+}
+
+.viewer-callout[data-side='left'] .viewer-callout-card {
+  right: 34px;
+}
+
+.viewer-callout[data-valign='bottom'] .viewer-callout-card {
+  top: -16px;
+}
+
+.viewer-callout[data-valign='top'] .viewer-callout-card {
+  bottom: -16px;
+}
+
+.viewer-callout-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.3rem;
+  margin-bottom: 0.2rem;
+}
+
+.viewer-callout-step {
+  font-size: 0.61rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: #fdba74;
+  text-transform: uppercase;
+}
+
+.viewer-callout-safety {
+  font-size: 0.58rem;
+  font-weight: 800;
+  padding: 0.08rem 0.32rem;
+  border-radius: 4px;
+  background: #dc2626;
+  color: #fff;
+}
+
+.viewer-callout-title {
+  font-size: 0.76rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.viewer-callout-action {
+  font-size: 0.68rem;
+  line-height: 1.3;
+  color: #cbd5e1;
+  margin-top: 0.2rem;
+}
+
+.viewer-callout-spec {
+  font-size: 0.64rem;
+  font-weight: 600;
+  color: #5eead4;
+  margin-top: 0.24rem;
+}
+
+/* Clickable Numbered 3D Step Pins */
+.viewer-step-pin {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 6;
+  width: 26px;
+  height: 26px;
+  margin-left: -13px;
+  margin-top: -13px;
+  border-radius: 999px;
+  border: 2px solid #fff;
+  background: rgba(30, 41, 59, 0.85);
+  color: #fff;
+  font: inherit;
+  font-size: 0.66rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  will-change: transform, opacity;
+}
+
+.viewer-step-pin.is-done {
+  background: #0d7a6f;
+}
+
+.viewer-step-pin.is-critical {
+  border-color: #fca5a5;
+}
+
+.viewer-step-pin.is-active {
+  opacity: 0 !important;
+  pointer-events: none;
+}
+
+/* Mobile / Narrow Tablet */
+@media (max-width: 980px) {
+  .cockpit-root {
+    height: auto;
+    min-height: 100vh;
+    overflow: visible;
+  }
+
+  .cockpit-body {
+    grid-template-columns: 1fr !important;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .cockpit-stage {
+    order: 1;
+    height: 46vh;
+    min-height: 300px;
+  }
+
+  .cockpit-left {
+    order: 2;
+    border-right: none;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .cockpit-step-list {
+    flex-direction: row;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  .cockpit-step-item {
+    min-width: 175px;
+    flex-shrink: 0;
+  }
+
+  .cockpit-right {
+    order: 3;
+    border-left: none;
+  }
+
+  .cockpit-root.is-fullscreen .cockpit-left {
+    width: auto;
+    right: 0.6rem;
+    bottom: auto;
+    max-height: 76px;
+  }
+
+  .cockpit-root.is-fullscreen .cockpit-right {
+    left: 0.6rem;
+    right: 0.6rem;
+    width: auto;
+    top: auto;
+    max-height: 44vh;
+  }
+
+  .viewer-callout-card {
+    width: 182px;
+  }
+}

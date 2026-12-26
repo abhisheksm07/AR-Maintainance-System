@@ -11,6 +11,7 @@ import './styles/ar.css';
 import './styles/responsive.css';
 import './styles/assist.css';
 import './styles/fixes.css';
+import './styles/cockpit.css';
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>

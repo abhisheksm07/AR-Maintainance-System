@@ -1,6 +1,11 @@
 import { OVERHEAT_PROCEDURE_DATA } from './overheatProcedureData.js';
+import {
+  BASE_MACHINE_USE_CASES,
+  EXPANDED_MACHINES,
+  EXPANDED_PROCEDURES
+} from './expandedFleetData.js';
 
-export const MACHINE_CATALOG = [
+const BASE_MACHINE_CATALOG = [
   {
     machineId: 'MACHINE-001',
     name: '3-Phase Electric Induction Motor (15 kW)',
@@ -369,6 +374,14 @@ export const MACHINE_CATALOG = [
       }
     }
   }
+];
+
+export const MACHINE_CATALOG = [
+  ...BASE_MACHINE_CATALOG.map((m) => ({
+    ...m,
+    ...(BASE_MACHINE_USE_CASES[m.machineId] || {})
+  })),
+  ...EXPANDED_MACHINES
 ];
 
 export const PROCEDURE_CATALOG = [
@@ -919,5 +932,6 @@ export const PROCEDURE_CATALOG = [
         animationTrigger: 'RUN_NOMINAL_TEST'
       }
     ]
-  }
+  },
+  ...EXPANDED_PROCEDURES
 ];

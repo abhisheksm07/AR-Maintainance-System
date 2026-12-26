@@ -11,7 +11,12 @@ const faultRecordSchema = new mongoose.Schema(
     affectedComponentKey: { type: String, required: true },
     recommendedGuideCode: { type: String, default: '' },
     recommendedProcedureCode: { type: String, required: true },
-    source: { type: String, enum: ['SIMULATED', 'HARDWARE'], default: 'SIMULATED' },
+    source: {
+      type: String,
+      enum: ['SIMULATED', 'HARDWARE', 'BENCHMARK_TRACE', 'REAL_DATASET'],
+      default: 'BENCHMARK_TRACE'
+    },
+    datasetRef: { type: String, default: '' },
     resolved: { type: Boolean, default: false },
     resolvedAt: { type: Date, default: null },
     resolutionNotes: { type: String, default: '' }

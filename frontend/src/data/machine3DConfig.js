@@ -191,6 +191,207 @@ export const MACHINE_3D_CONFIGS = {
       OilSumpBreather: [-0.25, 0.62, 0.25],
       OilSeals: [0.55, 0.12, -0.15]
     }
+  },
+
+  'MACHINE-005': {
+    modelUrl: '/assets/models/plate_heat_exchanger.glb',
+    cameraOffset: [2.8, 1.7, 3.1],
+    mapPart: (n) => {
+      if (n.includes('flange gasket') || n.includes('port lining')) return 'PlateGaskets';
+      if (n.includes('heat transfer plate') || n.includes('start plate') || n.includes('end plate') || n.includes('water channel')) {
+        return 'PlatePack';
+      }
+      if (n.includes('pressure plate')) return 'PressurePlate';
+      if (n.includes('tightening bolt') || n.includes('tightening nut') || n.includes('foundation bolt')) return 'TieBolts';
+      if (n.includes('water inlet') || n.includes('water outlet')) return 'PortConnections';
+      if (n.includes('carrying bar') || n.includes('guiding bar') || n.includes('support column')) return 'CarryingBar';
+      return 'FixedFramePlate';
+    },
+    isOuterShell: (n) => n.includes('frame plate') || n.includes('pressure plate') || n.includes('end plate'),
+    getSpinGroup: () => null,
+    explodeVectors: {
+      FixedFramePlate: [-0.55, 0, 0],
+      PlatePack: [0, 0, 0],
+      PlateGaskets: [0, 0.35, 0],
+      PressurePlate: [0.65, 0, 0],
+      TieBolts: [0, -0.35, 0.4],
+      PortConnections: [-0.7, 0.25, 0],
+      CarryingBar: [0, 0.55, 0]
+    }
+  },
+
+  'MACHINE-006': {
+    modelUrl: '/assets/models/hydraulic_cylinder.glb',
+    cameraOffset: [2.9, 1.75, 3.1],
+    mapPart: (n) => {
+      if (n.includes('hose') || n.includes('pipe')) return 'HydraulicHoses';
+      if (n.includes('directional valve') || n.includes('valve spool') || n.includes('solenoid') || n.includes('manifold') || n.includes('relief valve')) {
+        return 'DirectionalValve';
+      }
+      if (n.includes('pump')) return 'GearPump';
+      if (n.includes('rod gland') || n.includes('wiper') || n.includes('piston seal')) return 'RodSeals';
+      if (n.includes('piston rod') || n.includes('rod eye')) return 'PistonRod';
+      if (n.includes('piston')) return 'PistonAssembly';
+      return 'CylinderBarrel';
+    },
+    isOuterShell: (n) => n.includes('cylinder barrel') || n.includes('oil tank') || n.includes('pump housing'),
+    getSpinGroup: (n) => {
+      if (n.includes('pump drive gear') || n.includes('pump drive shaft') || n.includes('drive coupling')) {
+        return { group: 'hyd_pump_drive', speed: 1.4 };
+      }
+      if (n.includes('pump driven gear')) {
+        return { group: 'hyd_pump_driven', speed: -1.4 };
+      }
+      return null;
+    },
+    explodeVectors: {
+      CylinderBarrel: [0, 0.25, 0],
+      PistonRod: [0.75, 0, 0],
+      PistonAssembly: [0.35, 0.2, 0],
+      RodSeals: [0.55, 0.35, 0],
+      GearPump: [-0.6, 0, 0.35],
+      DirectionalValve: [-0.2, 0.55, 0.25],
+      HydraulicHoses: [0, 0.35, -0.35]
+    }
+  },
+
+  'MACHINE-007': {
+    modelUrl: '/assets/models/planetary_gearbox.glb',
+    cameraOffset: [2.6, 1.65, 2.9],
+    mapPart: (n) => {
+      if (n.includes('oil seal')) return 'OilSeals';
+      if (n.includes('bearing') || n.includes('thrust washer')) return 'CarrierBearings';
+      if (n.includes('sun gear') || n.includes('input shaft') || n.includes('input coupling')) return 'SunGear';
+      if (n.includes('planet gear') || n.includes('planet pin')) return 'PlanetGears';
+      if (n.includes('planet carrier') || n.includes('output shaft')) return 'PlanetCarrier';
+      if (n.includes('ring gear')) return 'RingGear';
+      return 'HousingCover';
+    },
+    isOuterShell: (n) => n.includes('gear housing') || n.includes('input housing') || n.includes('output housing') || n.includes('housing bolt'),
+    getSpinGroup: (n) => {
+      if (n.includes('sun gear') || n.includes('input shaft') || n.includes('input coupling')) {
+        return { group: 'plg_sun', speed: 1.5 };
+      }
+      if (n.includes('planet carrier') || n.includes('output shaft')) {
+        return { group: 'plg_carrier', speed: 0.3 };
+      }
+      return null;
+    },
+    explodeVectors: {
+      RingGear: [0, 0.35, 0],
+      SunGear: [-0.65, 0, 0],
+      PlanetGears: [0, 0.15, 0.25],
+      PlanetCarrier: [0.55, 0, 0],
+      CarrierBearings: [0.35, 0.4, 0],
+      OilSeals: [0.75, 0.15, 0],
+      HousingCover: [0.85, 0, 0]
+    }
+  },
+
+  'MACHINE-008': {
+    modelUrl: '/assets/models/gate_valve.glb',
+    cameraOffset: [2.7, 1.85, 3.0],
+    mapPart: (n) => {
+      if (n.includes('handwheel') || n.includes('yoke nut')) return 'Handwheel';
+      if (n.includes('gland flange') || n.includes('packing gland') || n.includes('gland eye') || n.includes('gland nut')) return 'GlandFollower';
+      if (n.includes('packing ring')) return 'StemPacking';
+      if (n.includes('bonnet gasket')) return 'BonnetGasket';
+      if (n.includes('stem') || n.includes('backseat')) return 'ValveStem';
+      if (n.includes('wedge') || n.includes('seat ring')) return 'WedgeGate';
+      return 'ValveBody';
+    },
+    isOuterShell: (n) => n.includes('valve body') || n.includes('bonnet'),
+    getSpinGroup: () => null,
+    explodeVectors: {
+      ValveBody: [0, -0.25, 0],
+      WedgeGate: [0, 0.15, 0],
+      ValveStem: [0, 0.65, 0],
+      StemPacking: [0, 0.45, 0],
+      BonnetGasket: [0, 0.25, 0],
+      GlandFollower: [0, 0.55, 0],
+      Handwheel: [0, 0.9, 0]
+    }
+  },
+
+  'MACHINE-009': {
+    modelUrl: '/assets/models/synchronous_alternator.glb',
+    cameraOffset: [2.6, 1.65, 2.9],
+    mapPart: (n) => {
+      if (n.includes('avr') || n.includes('regulator')) return 'VoltageRegulator';
+      if (n.includes('rectifier') || n.includes('diode') || n.includes('varistor') || n.includes('exciter')) return 'RectifierBridge';
+      if (n.includes('bearing')) return 'AltBearings';
+      if (n.includes('cooling fan') || n.includes('coupling')) return 'CoolingPulley';
+      if (n.includes('main rotor') || n.includes('field coil') || n.includes('damper') || n.includes('alternator shaft')) return 'ClawRotor';
+      if (n.includes('main stator') || n.includes('output terminals')) return 'StatorWindings';
+      return 'AlternatorHousing';
+    },
+    isOuterShell: (n) => n.includes('alternator frame') || n.includes('nde bracket') || n.includes('sae adaptor') || n.includes('terminal box lid'),
+    getSpinGroup: (n) => {
+      if (
+        n.includes('alternator shaft') ||
+        n.includes('main rotor') ||
+        n.includes('field coil') ||
+        n.includes('damper') ||
+        n.includes('exciter rotor') ||
+        n.includes('rotating rectifier') ||
+        n.includes('rotating diode') ||
+        n.includes('cooling fan') ||
+        n.includes('coupling hub')
+      ) {
+        return { group: 'alt_rotor', speed: 1.0 };
+      }
+      return null;
+    },
+    explodeVectors: {
+      AlternatorHousing: [0, 0.3, 0],
+      StatorWindings: [0, 0, -0.38],
+      ClawRotor: [0.55, 0, 0],
+      RectifierBridge: [-0.6, 0.25, 0],
+      VoltageRegulator: [0, 0.65, 0],
+      AltBearings: [0.42, 0.25, 0],
+      CoolingPulley: [0.85, 0, 0]
+    }
+  },
+
+  'MACHINE-010': {
+    modelUrl: '/assets/models/turbocharger.glb',
+    cameraOffset: [2.6, 1.65, 2.9],
+    mapPart: (n) => {
+      if (n.includes('wastegate') || n.includes('actuator')) return 'WastegateActuator';
+      if (n.includes('bearing') || n.includes('thrust collar') || n.includes('piston-ring seal')) return 'JournalBearings';
+      if (n.includes('compressor wheel') || n.includes('compressor blade') || n.includes('splitter blade') || n.includes('compressor nut')) {
+        return 'CompressorWheel';
+      }
+      if (n.includes('compressor')) return 'CompressorHousing';
+      if (n.includes('turbine wheel') || n.includes('turbine blade') || n.includes('turbine shaft')) return 'TurbineWheel';
+      if (n.includes('turbine')) return 'TurbineHousing';
+      return 'CenterHousing';
+    },
+    isOuterShell: (n) => n.includes('compressor housing') || n.includes('turbine housing') || n.includes('heat shield'),
+    getSpinGroup: (n) => {
+      if (
+        n.includes('compressor wheel') ||
+        n.includes('compressor blade') ||
+        n.includes('splitter blade') ||
+        n.includes('compressor nut') ||
+        n.includes('turbine wheel') ||
+        n.includes('turbine blade') ||
+        n.includes('turbine shaft') ||
+        n.includes('thrust collar')
+      ) {
+        return { group: 'turbo_shaft', speed: 2.4 };
+      }
+      return null;
+    },
+    explodeVectors: {
+      CompressorHousing: [0.65, 0, 0],
+      CompressorWheel: [0.4, 0, 0],
+      CenterHousing: [0, 0.25, 0],
+      JournalBearings: [0, 0.42, 0],
+      TurbineWheel: [-0.4, 0, 0],
+      TurbineHousing: [-0.65, 0, 0],
+      WastegateActuator: [-0.2, 0.6, 0.35]
+    }
   }
 };
 

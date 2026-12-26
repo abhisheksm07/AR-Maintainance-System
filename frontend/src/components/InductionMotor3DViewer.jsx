@@ -3,34 +3,25 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
 import { getMachine3DConfig, isAnchorMesh } from '../data/machine3DConfig.js';
+import { buildRealisticMaterial, LIGHTING_PRESETS } from '../data/pbrMaterials.js';
+
+const HDRI_PATHS = {
+  studio: '/assets/hdri/studio_small_09_1k.hdr',
+  shopfloor: '/assets/hdri/machine_shop_02_1k.hdr',
+  daylight: '/assets/hdri/sunflowers_puresky_1k.hdr',
+  darkbay: '/assets/hdri/machine_shop_02_1k.hdr'
+};
 
 /**
  * Real-scale PBR 3D Digital Twin Viewer (Three.js)
  * Loads realistic named-part GLB assemblies driven by `machine3DConfig.js`:
- * - PMREMGenerator + RoomEnvironment IBL reflections for realistic PBR metals
- * - Name-based component mapping for click-to-inspect, highlight, X-ray & explode
+ * - Procedural PBR CanvasTextures (cast iron, brushed steel, copper coils, elastomer)
+ * - PMREMGenerator + RoomEnvironment IBL reflections + AR lighting presets
+ * - Soft grounding contact shadows in BOTH Studio and transparent AR modes
  * - True coaxial pivot wrapping so shafts, rotors, fans, impellers & gears spin in place
  */
-
-// Refine raw glTF materials slightly so metals/dielectrics catch studio reflections nicely
-function enhanceMaterial(mat, rawName = '') {
-  const n = rawName.toLowerCase();
-  if (!mat) return;
-
-  if (n.includes('coil') || n.includes('winding')) {
-    mat.metalness = Math.max(mat.metalness ?? 0, 0.85);
-    mat.roughness = Math.min(mat.roughness ?? 1, 0.28);
-  } else if (n.includes('shaft') || n.includes('key') || n.includes('bearing') || n.includes('gear') || n.includes('pinion') || n.includes('bolt') || n.includes('piston') || n.includes('blade') || n.includes('impeller')) {
-    mat.metalness = Math.max(mat.metalness ?? 0, 0.82);
-    mat.roughness = Math.min(mat.roughness ?? 1, 0.30);
-  } else if (n.includes('frame') || n.includes('housing') || n.includes('casing') || n.includes('shield') || n.includes('tank') || n.includes('receiver')) {
-    mat.metalness = Math.max(mat.metalness ?? 0, 0.35);
-    mat.roughness = Math.min(mat.roughness ?? 1, 0.45);
-  } else if (n.includes('sight glass') || n.includes('oil')) {
-    mat.roughness = Math.min(mat.roughness ?? 1, 0.18);
-  }
-}
 
 export default function InductionMotor3DViewer({
   machineId = 'MACHINE-001',
@@ -40,15 +31,26 @@ export default function InductionMotor3DViewer({
   exploded = false,
   animationTrigger = '',
   transparentBackground = false,
+  lightingPreset = '',
+  fillHeight = false,
   containerHeight = '580px',
   modelScale = 1,
   modelOffset = { x: 0, y: 0 },
   autoRotate = false,
   resetSignal = 0,
+  callout = null,
+  stepPins = [],
+  showAllPins = false,
+  onSelectPin,
   onSelectComponent
 }) {
   const mountRef = useRef(null);
+  const calloutRef = useRef(null);
+  const pinRefs = useRef({});
   const [loadState, setLoadState] = useState({ loading: true, error: '', partsCount: 0 });
+  const lightRefs = useRef(null);
+
+  const effectivePresetKey = lightingPreset || (transparentBackground ? 'shopfloor' : 'studio');
 
   const stateRef = useRef({
     highlightedComponent,
@@ -57,7 +59,11 @@ export default function InductionMotor3DViewer({
     animationTrigger,
     modelScale,
     modelOffset,
-    autoRotate
+    autoRotate,
+    effectivePresetKey,
+    callout,
+    stepPins,
+    showAllPins
   });
   const onSelectRef = useRef(onSelectComponent);
   const controlsRef = useRef(null);
@@ -75,12 +81,34 @@ export default function InductionMotor3DViewer({
       animationTrigger,
       modelScale,
       modelOffset,
-      autoRotate
+      autoRotate,
+      effectivePresetKey,
+      callout,
+      stepPins,
+      showAllPins
     };
     if (controlsRef.current) {
       controlsRef.current.autoRotate = autoRotate;
     }
-  }, [highlightedComponent, xray, exploded, animationTrigger, modelScale, modelOffset, autoRotate]);
+    const refs = lightRefs.current;
+    if (refs) {
+      const p = LIGHTING_PRESETS[effectivePresetKey] || LIGHTING_PRESETS.studio;
+      refs.renderer.toneMappingExposure = p.exposure;
+      refs.hemiLight.color.setHex(p.hemiSky);
+      refs.hemiLight.groundColor.setHex(p.hemiGround);
+      refs.hemiLight.intensity = p.hemiIntensity;
+      refs.keyLight.color.setHex(p.keyColor);
+      refs.keyLight.intensity = p.keyIntensity;
+      refs.fillLight.color.setHex(p.fillColor);
+      refs.fillLight.intensity = p.fillIntensity;
+      refs.rimLight.color.setHex(p.rimColor);
+      refs.rimLight.intensity = p.rimIntensity;
+      if (refs.floorMat) refs.floorMat.opacity = p.shadowOpacity;
+      for (const entry of refs.meshEntries) {
+        entry.mat.envMapIntensity = p.envIntensity * entry.envScale;
+      }
+    }
+  }, [highlightedComponent, xray, exploded, animationTrigger, modelScale, modelOffset, autoRotate, effectivePresetKey, callout, stepPins, showAllPins]);
 
   useEffect(() => {
     if (resetSignal > 0 && controlsRef.current && cameraRef.current) {
@@ -116,54 +144,85 @@ export default function InductionMotor3DViewer({
     }
     renderer.setSize(width, height);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    const initialPreset =
+      LIGHTING_PRESETS[stateRef.current.effectivePresetKey] || LIGHTING_PRESETS.studio;
+
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.08;
+    renderer.toneMappingExposure = initialPreset.exposure;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.shadowMap.enabled = !transparentBackground;
+    renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.appendChild(renderer.domElement);
 
-    // Studio Image-Based Lighting (IBL) via RoomEnvironment so metallic PBR materials look realistic
+    // Studio Image-Based Lighting (IBL): prefer real Poly Haven HDRI (.hdr) if downloaded,
+    // gracefully fall back to synthetic RoomEnvironment when absent.
     const pmremGenerator = new THREE.PMREMGenerator(renderer);
-    const envTex = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+    pmremGenerator.compileEquirectangularShader();
+    let envTex = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
     scene.environment = envTex;
 
-    // Three-point studio lighting rig (warm light studio)
-    scene.add(new THREE.HemisphereLight(0xfffdf8, 0xb8b2a3, 0.8));
+    const hdriUrl = HDRI_PATHS[stateRef.current.effectivePresetKey] || HDRI_PATHS.studio;
+    new RGBELoader().load(
+      hdriUrl,
+      (hdrData) => {
+        if (disposed) {
+          hdrData.dispose();
+          return;
+        }
+        const nextEnv = pmremGenerator.fromEquirectangular(hdrData).texture;
+        hdrData.dispose();
+        const prevEnv = envTex;
+        envTex = nextEnv;
+        scene.environment = nextEnv;
+        prevEnv?.dispose();
+      },
+      undefined,
+      () => {
+        // Keep RoomEnvironment fallback silently when .hdr hasn't been downloaded yet
+      }
+    );
 
-    const keyLight = new THREE.DirectionalLight(0xffffff, 1.65);
+    // Three-point calibrated lighting rig (adapts live in AR & Studio modes)
+    const hemiLight = new THREE.HemisphereLight(
+      initialPreset.hemiSky,
+      initialPreset.hemiGround,
+      initialPreset.hemiIntensity
+    );
+    scene.add(hemiLight);
+
+    const keyLight = new THREE.DirectionalLight(initialPreset.keyColor, initialPreset.keyIntensity);
     keyLight.position.set(4.5, 6.5, 5.0);
-    if (!transparentBackground) {
-      keyLight.castShadow = true;
-      keyLight.shadow.mapSize.set(1024, 1024);
-      keyLight.shadow.camera.near = 1;
-      keyLight.shadow.camera.far = 20;
-      const d = 3.2;
-      keyLight.shadow.camera.left = -d;
-      keyLight.shadow.camera.right = d;
-      keyLight.shadow.camera.top = d;
-      keyLight.shadow.camera.bottom = -d;
-      keyLight.shadow.bias = -0.0005;
-    }
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(1024, 1024);
+    keyLight.shadow.camera.near = 1;
+    keyLight.shadow.camera.far = 20;
+    const d = 3.2;
+    keyLight.shadow.camera.left = -d;
+    keyLight.shadow.camera.right = d;
+    keyLight.shadow.camera.top = d;
+    keyLight.shadow.camera.bottom = -d;
+    keyLight.shadow.bias = -0.0005;
+    keyLight.shadow.normalBias = 0.02;
     scene.add(keyLight);
 
-    const fillLight = new THREE.DirectionalLight(0xdbeafe, 0.75);
+    const fillLight = new THREE.DirectionalLight(initialPreset.fillColor, initialPreset.fillIntensity);
     fillLight.position.set(-4.5, 3.0, -3.5);
     scene.add(fillLight);
 
-    const rimLight = new THREE.DirectionalLight(0xfff7ed, 0.55);
-    rimLight.position.set(-2.0, 2.5, 4.5);
+    const rimLight = new THREE.DirectionalLight(initialPreset.rimColor, initialPreset.rimIntensity);
+    rimLight.position.set(-2.0, 2.8, 4.5);
     scene.add(rimLight);
 
-    if (!transparentBackground) {
-      const floorGeo = new THREE.CircleGeometry(6, 48);
-      const floorMat = new THREE.ShadowMaterial({ opacity: 0.14 });
-      const floor = new THREE.Mesh(floorGeo, floorMat);
-      floor.rotation.x = -Math.PI / 2;
-      floor.position.y = -0.95;
-      floor.receiveShadow = true;
-      scene.add(floor);
+    // Grounding shadow plane enabled in BOTH Studio and transparent AR mode
+    const floorGeo = new THREE.CircleGeometry(6, 48);
+    const floorMat = new THREE.ShadowMaterial({ opacity: initialPreset.shadowOpacity });
+    const floor = new THREE.Mesh(floorGeo, floorMat);
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.y = -0.95;
+    floor.receiveShadow = true;
+    scene.add(floor);
 
+    if (!transparentBackground) {
       const grid = new THREE.GridHelper(8, 20, 0xc7c0b0, 0xe2ddd0);
       grid.position.y = -0.952;
       grid.material.transparent = true;
@@ -175,8 +234,18 @@ export default function InductionMotor3DViewer({
     scene.add(machineGroup);
 
     const explodeNodes = []; // { obj, basePos, offset }
-    const meshEntries = []; // { mat, componentKey, isShell, baseOpacity, baseTransparent }
+    const meshEntries = []; // { mat, componentKey, isShell, baseOpacity, baseTransparent, envScale }
     const spinPivots = []; // { pivot, speed }
+
+    lightRefs.current = {
+      renderer,
+      hemiLight,
+      keyLight,
+      fillLight,
+      rimLight,
+      floorMat,
+      meshEntries
+    };
 
     const cfg = getMachine3DConfig(machineId, modelUrl);
     const modelPath = modelUrl || cfg.modelUrl;
@@ -238,14 +307,22 @@ export default function InductionMotor3DViewer({
           const isAnchor = isAnchorMesh(rawName);
 
           mesh.userData = { componentKey: compKey, partName: rawName };
-          mesh.castShadow = !transparentBackground;
-          mesh.receiveShadow = !transparentBackground;
+          mesh.castShadow = true;
+          mesh.receiveShadow = true;
 
           const baseMat = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
-          const mat = baseMat
+          const activePreset =
+            LIGHTING_PRESETS[stateRef.current.effectivePresetKey] || LIGHTING_PRESETS.studio;
+          const hasRealEmbeddedTextures = Boolean(
+            baseMat && (baseMat.map || baseMat.normalMap || baseMat.roughnessMap || baseMat.metalnessMap)
+          );
+          const mat = hasRealEmbeddedTextures
             ? baseMat.clone()
-            : new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.5, roughness: 0.4 });
-          enhanceMaterial(mat, rawName);
+            : buildRealisticMaterial(rawName, baseMat, activePreset.envIntensity);
+          if (hasRealEmbeddedTextures) {
+            mat.envMapIntensity = activePreset.envIntensity;
+          }
+          const envScale = (mat.envMapIntensity || 1) / (activePreset.envIntensity || 1);
 
           const baseOpacity = mat.opacity ?? 1;
           const baseTransparent = Boolean(mat.transparent);
@@ -256,7 +333,8 @@ export default function InductionMotor3DViewer({
             componentKey: compKey,
             isShell,
             baseOpacity,
-            baseTransparent
+            baseTransparent,
+            envScale
           });
 
           // Hide Engine-X studio stand in camera AR mode so only the machine floats on camera
@@ -347,12 +425,10 @@ export default function InductionMotor3DViewer({
           spinPivots.push({ pivot, speed: bucket.speed });
         }
 
-        // Frame model nicely above floor
-        if (!transparentBackground) {
-          const framedBox = new THREE.Box3().setFromObject(assemblyGroup);
-          const minY = framedBox.min.y;
-          assemblyGroup.position.y += -0.94 - minY;
-        }
+        // Frame model cleanly above grounding shadow plane (in both Studio & AR)
+        const framedBox = new THREE.Box3().setFromObject(assemblyGroup);
+        const minY = framedBox.min.y;
+        assemblyGroup.position.y += -0.94 - minY;
 
         // Ideal camera framing per machine
         const [cx, cy, cz] = cfg.cameraOffset || [2.6, 1.65, 2.9];
@@ -365,7 +441,11 @@ export default function InductionMotor3DViewer({
       (err) => {
         if (disposed) return;
         console.error(`Failed to load ${modelPath}:`, err);
-        setLoadState({ loading: false, error: `Could not load 3D asset (${modelPath}).`, partsCount: 0 });
+        setLoadState({
+          loading: false,
+          error: `3D model not found yet (${modelPath}). Run scripts/download-models.ps1 to download expanded Engine-X GLB assets.`,
+          partsCount: 0
+        });
       }
     );
 
@@ -417,13 +497,58 @@ export default function InductionMotor3DViewer({
       renderer.setSize(w, h);
     };
     window.addEventListener('resize', handleResize);
+    const resizeObserver = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(handleResize) : null;
+    resizeObserver?.observe(container);
 
     const clock = new THREE.Clock();
     const targetScale = new THREE.Vector3(1, 1, 1);
     const targetPos = new THREE.Vector3(0, 0, 0);
     const targetExplodePos = new THREE.Vector3();
+    const compBoxMap = new Map();
+    const projVec = new THREE.Vector3();
+    const tempBox = new THREE.Box3();
+    const tempCenter = new THREE.Vector3();
+    const meshesByKey = new Map();
+    let meshMapReady = false;
     let explodeFactor = 0;
     let elapsed = 0;
+
+    // Collect live mesh lookup per componentKey once after GLB finishes loading
+    const syncMeshKeyMap = () => {
+      if (meshMapReady || meshEntries.length === 0) return;
+      meshesByKey.clear();
+      machineGroup.traverse((obj) => {
+        if (obj.isMesh && obj.userData?.componentKey) {
+          const k = obj.userData.componentKey;
+          if (!meshesByKey.has(k)) meshesByKey.set(k, []);
+          meshesByKey.get(k).push(obj);
+        }
+      });
+      meshMapReady = meshesByKey.size > 0;
+    };
+
+    const getComponentScreenPos = (compKey, w, h) => {
+      const list = meshesByKey.get(compKey);
+      if (!list || list.length === 0) return null;
+      let box = compBoxMap.get(compKey);
+      if (!box) {
+        box = new THREE.Box3();
+        compBoxMap.set(compKey, box);
+      }
+      box.makeEmpty();
+      for (const m of list) {
+        if (!m.visible) continue;
+        tempBox.setFromObject(m);
+        if (!tempBox.isEmpty()) box.union(tempBox);
+      }
+      if (box.isEmpty()) return null;
+      box.getCenter(tempCenter);
+      projVec.copy(tempCenter).project(camera);
+      if (projVec.z > 1 || projVec.z < -1) return null;
+      const x = (projVec.x * 0.5 + 0.5) * w;
+      const y = (-projVec.y * 0.5 + 0.5) * h;
+      return { x, y };
+    };
 
     renderer.setAnimationLoop(() => {
       const dt = Math.min(clock.getDelta(), 0.05);
@@ -435,7 +560,10 @@ export default function InductionMotor3DViewer({
         exploded: isExploded,
         animationTrigger: anim,
         modelScale: mScale,
-        modelOffset: mOffset
+        modelOffset: mOffset,
+        callout: activeCallout,
+        stepPins: activePins,
+        showAllPins: renderAllPins
       } = stateRef.current;
 
       targetScale.set(mScale, mScale, mScale);
@@ -488,16 +616,59 @@ export default function InductionMotor3DViewer({
 
       controls.update();
       renderer.render(scene, camera);
+
+      // Update 3D→2D projected callout & numbered step pins directly on DOM refs (0 React re-renders)
+      if (activeCallout || (renderAllPins && activePins?.length)) {
+        syncMeshKeyMap();
+        const w = container.clientWidth || 1;
+        const h = container.clientHeight || 1;
+
+        if (calloutRef.current) {
+          const pos = activeCallout?.componentKey
+            ? getComponentScreenPos(activeCallout.componentKey, w, h)
+            : null;
+          if (pos) {
+            const cx = Math.min(Math.max(pos.x, 18), w - 18);
+            const cy = Math.min(Math.max(pos.y, 18), h - 18);
+            calloutRef.current.style.opacity = '1';
+            calloutRef.current.style.transform = `translate3d(${cx.toFixed(1)}px, ${cy.toFixed(1)}px, 0)`;
+            const flipRight = cx > w * 0.56;
+            const flipUp = cy > h * 0.62;
+            calloutRef.current.dataset.side = flipRight ? 'left' : 'right';
+            calloutRef.current.dataset.valign = flipUp ? 'top' : 'bottom';
+          } else {
+            calloutRef.current.style.opacity = '0';
+          }
+        }
+
+        if (renderAllPins && activePins?.length) {
+          for (const pin of activePins) {
+            const el = pinRefs.current[pin.stepNumber];
+            if (!el) continue;
+            const pos = getComponentScreenPos(pin.componentKey, w, h);
+            if (pos) {
+              const px = Math.min(Math.max(pos.x, 20), w - 20);
+              const py = Math.min(Math.max(pos.y, 20), h - 20);
+              el.style.opacity = '1';
+              el.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0)`;
+            } else {
+              el.style.opacity = '0';
+            }
+          }
+        }
+      }
     });
 
     return () => {
       disposed = true;
       renderer.setAnimationLoop(null);
       window.removeEventListener('resize', handleResize);
+      resizeObserver?.disconnect();
       renderer.domElement.removeEventListener('pointerdown', handlePointerDown);
       renderer.domElement.removeEventListener('pointerup', handlePointerUp);
       controlsRef.current = null;
       cameraRef.current = null;
+      lightRefs.current = null;
       controls.dispose();
       envTex.dispose();
       pmremGenerator.dispose();
@@ -513,15 +684,65 @@ export default function InductionMotor3DViewer({
       style={{
         position: 'relative',
         width: '100%',
-        height: transparentBackground ? containerHeight : 'clamp(340px, 52vh, 580px)',
-        minHeight: transparentBackground ? '100%' : '340px',
-        borderRadius: transparentBackground ? '0' : '10px',
-        border: transparentBackground ? 'none' : '1px solid var(--line, #e2ded2)',
+        height: fillHeight ? '100%' : transparentBackground ? containerHeight : 'clamp(340px, 52vh, 580px)',
+        minHeight: fillHeight || transparentBackground ? '100%' : '340px',
+        borderRadius: fillHeight || transparentBackground ? '0' : '10px',
+        border: fillHeight || transparentBackground ? 'none' : '1px solid var(--line, #e2ded2)',
         overflow: 'hidden',
         background: transparentBackground ? 'transparent' : '#f5f1e8'
       }}
     >
       <div ref={mountRef} style={{ width: '100%', height: '100%' }} />
+
+      {/* 3D-Projected Clickable Numbered Step Pins (when showAllPins is enabled) */}
+      {showAllPins &&
+        !loadState.loading &&
+        !loadState.error &&
+        stepPins.map((pin) => (
+          <button
+            key={pin.stepNumber}
+            ref={(el) => {
+              if (el) pinRefs.current[pin.stepNumber] = el;
+              else delete pinRefs.current[pin.stepNumber];
+            }}
+            type="button"
+            className={`viewer-step-pin${pin.active ? ' is-active' : ''}${pin.done ? ' is-done' : ''}${
+              pin.isSafetyCritical ? ' is-critical' : ''
+            }`}
+            style={{ opacity: 0 }}
+            title={`Step ${pin.stepNumber}: ${pin.title} (${pin.componentKey})`}
+            onClick={() => onSelectPin?.(pin.stepNumber)}
+          >
+            {String(pin.stepNumber).padStart(2, '0')}
+          </button>
+        ))}
+
+      {/* 3D-Projected Active Component Callout Pin & Action Card */}
+      {callout && !loadState.loading && !loadState.error && (
+        <div
+          ref={calloutRef}
+          className={`viewer-callout${callout.isSafetyCritical ? ' is-critical' : ''}`}
+          data-side="right"
+          data-valign="bottom"
+          style={{ opacity: 0 }}
+        >
+          <span className="viewer-callout-dot" aria-hidden="true" />
+          <span className="viewer-callout-line" aria-hidden="true" />
+          <div className="viewer-callout-card">
+            <div className="viewer-callout-top">
+              <span className="viewer-callout-step">
+                STEP {String(callout.stepNumber || 1).padStart(2, '0')} · {callout.componentKey}
+              </span>
+              {callout.isSafetyCritical && <span className="viewer-callout-safety">LOTO</span>}
+            </div>
+            <div className="viewer-callout-title">{callout.title}</div>
+            {callout.actionText && <div className="viewer-callout-action">{callout.actionText}</div>}
+            {callout.passCriteria && (
+              <div className="viewer-callout-spec">Spec: {callout.passCriteria}</div>
+            )}
+          </div>
+        </div>
+      )}
 
       {loadState.loading && (
         <div

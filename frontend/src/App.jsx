@@ -37,10 +37,38 @@ function AppRoutes() {
   );
 }
 
+const SIDEBAR_STORAGE_KEY = 'indusxr_sidebar_open';
+
+function readSidebarPref() {
+  try {
+    const raw = localStorage.getItem(SIDEBAR_STORAGE_KEY);
+    return raw === null ? true : raw === '1';
+  } catch {
+    return true;
+  }
+}
+
 export default function App() {
   const { pathname } = useLocation();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(readSidebarPref);
   const closeNav = useCallback(() => setMobileNavOpen(false), []);
+
+  const handleMenuToggle = useCallback(() => {
+    if (typeof window !== 'undefined' && window.innerWidth <= 1100) {
+      setMobileNavOpen((open) => !open);
+    } else {
+      setDesktopSidebarOpen((open) => {
+        const next = !open;
+        try {
+          localStorage.setItem(SIDEBAR_STORAGE_KEY, next ? '1' : '0');
+        } catch {
+          // Ignore storage failures
+        }
+        return next;
+      });
+    }
+  }, []);
 
   const isBareRoute = pathname === '/login' || pathname === '/assist' || pathname.startsWith('/ar/');
 
@@ -62,10 +90,10 @@ export default function App() {
   }
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell${desktopSidebarOpen ? '' : ' sidebar-collapsed'}`}>
       <Navbar open={mobileNavOpen} onClose={closeNav} />
       <div className="main-workspace">
-        <Topbar onMenuClick={() => setMobileNavOpen(true)} />
+        <Topbar onMenuClick={handleMenuToggle} sidebarOpen={desktopSidebarOpen} />
         <div className="content-area">
           <AppRoutes />
         </div>

@@ -1,6 +1,8 @@
+import { EXPANDED_TROUBLESHOOT_GUIDES } from './expandedTroubleshootData.js';
+
 /**
- * 20 realistic industrial troubleshooting & quick-fix guides:
- * 4 machines × 5 problems each, mapped directly to the real Engine-X GLB componentKeys.
+ * 50 realistic industrial troubleshooting & quick-fix guides:
+ * 10 machines × 5 problems each, mapped directly to real Engine-X GLB componentKeys.
  */
 export const TROUBLESHOOT_GUIDE_CATALOG = [
   // ===================== MACHINE-001: 3-Phase Induction Motor =====================
@@ -809,5 +811,6 @@ export const TROUBLESHOOT_GUIDE_CATALOG = [
     estimatedMinutes: 50,
     whenToEscalate: 'Escalate for full split-housing overhaul if axial play exceeds 0.12 mm or steel spalls appear in sump.',
     recommendedProcedureCode: 'PROC-GBX-WEAR-01'
-  }
+  },
+  ...EXPANDED_TROUBLESHOOT_GUIDES
 ];
