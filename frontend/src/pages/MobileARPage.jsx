@@ -20,7 +20,8 @@ import {
   ArrowLeft,
   ArrowRight,
   SlidersHorizontal,
-  Sun
+  Sun,
+  Tag
 } from 'lucide-react';
 import api from '../services/api.js';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -47,6 +48,7 @@ export default function MobileARPage() {
   const [stepError, setStepError] = useState('');
   const [xray, setXray] = useState(false);
   const [exploded, setExploded] = useState(false);
+  const [showPartLabels, setShowPartLabels] = useState(false);
   const [safetyChecked, setSafetyChecked] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(true);
   const [selectedPart, setSelectedPart] = useState('');
@@ -224,6 +226,8 @@ export default function MobileARPage() {
           highlightedComponent={activeHighlight}
           xray={xray}
           exploded={exploded}
+          partLabels={machine?.components || []}
+          showPartLabels={showPartLabels}
           animationTrigger={currentStep?.animationTrigger || ''}
           transparentBackground={true}
           lightingPreset={lightingPreset}
@@ -277,6 +281,15 @@ export default function MobileARPage() {
             >
               <Layers size={15} />
               <span className="btn-text">{exploded ? 'Assemble' : 'Explode'}</span>
+            </button>
+            <button
+              type="button"
+              className={`ar-icon-btn${showPartLabels ? ' is-active' : ''}`}
+              onClick={() => setShowPartLabels((l) => !l)}
+              title="Toggle Part Labels"
+            >
+              <Tag size={15} />
+              <span className="btn-text">Labels</span>
             </button>
             <button
               type="button"

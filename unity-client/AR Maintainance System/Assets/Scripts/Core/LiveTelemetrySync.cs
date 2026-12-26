@@ -106,6 +106,22 @@ namespace IndusXR.Core
                     motorController.SetLiveRpm(latest.rpm);
                 }
                 motorController.SetFaultedComponents(faultedComponents);
+
+                string activeFaultMode = "RUNNING";
+                string activeFaultPart = "";
+                if (data.faults != null)
+                {
+                    foreach (TelemetryFaultDto f in data.faults)
+                    {
+                        if (!f.resolved)
+                        {
+                            activeFaultMode = f.faultType;
+                            activeFaultPart = f.affectedComponentKey;
+                            break;
+                        }
+                    }
+                }
+                motorController.SetMachineVisualState(activeFaultMode, activeFaultPart);
             }
 
             if (hudController != null)

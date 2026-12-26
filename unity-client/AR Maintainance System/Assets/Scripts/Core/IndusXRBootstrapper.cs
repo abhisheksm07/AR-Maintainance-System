@@ -29,6 +29,7 @@ namespace IndusXR.Core
         public LiveTelemetrySync telemetrySync;
         public ComponentInspectorController componentInspector;
         public OrbitCameraRig orbitCameraRig;
+        public StepChoreographyPlayer choreographyPlayer;
 
         [Serializable]
         public class MachineTwinEntry
@@ -56,6 +57,7 @@ namespace IndusXR.Core
         {
             if (componentInspector == null) componentInspector = FindFirstObjectByType<ComponentInspectorController>();
             if (orbitCameraRig == null && Camera.main != null) orbitCameraRig = Camera.main.GetComponent<OrbitCameraRig>();
+            if (choreographyPlayer == null) choreographyPlayer = FindFirstObjectByType<StepChoreographyPlayer>();
 
             Application.deepLinkActivated += OnDeepLinkActivated;
 
@@ -404,6 +406,12 @@ namespace IndusXR.Core
             {
                 motorController.HighlightComponent(step.associatedComponentKey);
                 motorController.TriggerStepAnimation(step.animationTrigger);
+            }
+
+            if (choreographyPlayer != null && _sessionData?.machine != null)
+            {
+                choreographyPlayer.motorController = motorController;
+                choreographyPlayer.PlayStep(_sessionData.machine.machineId, step.stepNumber);
             }
 
             if (hudController != null)

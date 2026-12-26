@@ -6,6 +6,8 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
 import { getMachine3DConfig, isAnchorMesh } from '../data/machine3DConfig.js';
 import { buildRealisticMaterial, LIGHTING_PRESETS } from '../data/pbrMaterials.js';
+import { createXRProp, createGuideArrow3D } from '../data/xrActionProps.js';
+import { getActiveBeat } from '../data/stepChoreography.js';
 
 const HDRI_PATHS = {
   studio: '/assets/hdri/studio_small_09_1k.hdr',
@@ -41,6 +43,15 @@ export default function InductionMotor3DViewer({
   callout = null,
   stepPins = [],
   showAllPins = false,
+  partLabels = [],
+  showPartLabels = false,
+  animationState = null,
+  choreography = null,
+  choreoPlaying = true,
+  choreoSpeed = 1,
+  choreoReplayKey = 0,
+  choreoSeek = null,
+  onChoreoBeat = null,
   pinSafeInsets = null,
   onSelectPin,
   onSelectComponent
@@ -48,6 +59,7 @@ export default function InductionMotor3DViewer({
   const mountRef = useRef(null);
   const calloutRef = useRef(null);
   const pinRefs = useRef({});
+  const labelRefs = useRef({});
   const [loadState, setLoadState] = useState({ loading: true, error: '', partsCount: 0 });
   const lightRefs = useRef(null);
 
@@ -65,15 +77,25 @@ export default function InductionMotor3DViewer({
     callout,
     stepPins,
     showAllPins,
+    partLabels,
+    showPartLabels,
+    animationState,
+    choreography,
+    choreoPlaying,
+    choreoSpeed,
+    choreoReplayKey,
+    choreoSeek,
     pinSafeInsets
   });
   const onSelectRef = useRef(onSelectComponent);
+  const onChoreoBeatRef = useRef(onChoreoBeat);
   const controlsRef = useRef(null);
   const cameraRef = useRef(null);
 
   useEffect(() => {
     onSelectRef.current = onSelectComponent;
-  }, [onSelectComponent]);
+    onChoreoBeatRef.current = onChoreoBeat;
+  }, [onSelectComponent, onChoreoBeat]);
 
   useEffect(() => {
     stateRef.current = {
@@ -88,6 +110,14 @@ export default function InductionMotor3DViewer({
       callout,
       stepPins,
       showAllPins,
+      partLabels,
+      showPartLabels,
+      animationState,
+      choreography,
+      choreoPlaying,
+      choreoSpeed,
+      choreoReplayKey,
+      choreoSeek,
       pinSafeInsets
     };
     if (controlsRef.current) {
@@ -111,7 +141,7 @@ export default function InductionMotor3DViewer({
         entry.mat.envMapIntensity = p.envIntensity * entry.envScale;
       }
     }
-  }, [highlightedComponent, xray, exploded, animationTrigger, modelScale, modelOffset, autoRotate, effectivePresetKey, callout, stepPins, showAllPins, pinSafeInsets]);
+  }, [highlightedComponent, xray, exploded, animationTrigger, modelScale, modelOffset, autoRotate, effectivePresetKey, callout, stepPins, showAllPins, partLabels, showPartLabels, animationState, choreography, choreoPlaying, choreoSpeed, choreoReplayKey, choreoSeek, pinSafeInsets]);
 
   useEffect(() => {
     if (resetSignal > 0 && controlsRef.current && cameraRef.current) {
@@ -236,9 +266,89 @@ export default function InductionMotor3DViewer({
     const machineGroup = new THREE.Group();
     scene.add(machineGroup);
 
-    const explodeNodes = []; // { obj, basePos, offset }
-    const meshEntries = []; // { mat, componentKey, isShell, baseOpacity, baseTransparent, envScale }
+    const explodeNodes = []; // { obj, basePos, offset, componentKey, partName }
+    const meshEntries = []; // { mat, mesh, componentKey, isShell, baseOpacity, baseTransparent, baseSide, baseClearcoat, wasXray, envScale, isFluidChannel }
     const spinPivots = []; // { pivot, speed }
+
+    // Single pooled 1-draw-call particle emitter for steam (OVERHEAT), spray (LEAKAGE), and smoke (CONTAMINATION/FAILED)
+    const PARTICLE_COUNT = 120;
+    const particlePositions = new Float32Array(PARTICLE_COUNT * 3);
+    const particleVelocities = new Float32Array(PARTICLE_COUNT * 3);
+    const particleAges = new Float32Array(PARTICLE_COUNT);
+    const particleLives = new Float32Array(PARTICLE_COUNT);
+    for (let i = 0; i < PARTICLE_COUNT; i++) {
+      particleAges[i] = Math.random();
+      particleLives[i] = 0.8 + Math.random() * 1.1;
+    }
+
+    const pCanvas = document.createElement('canvas');
+    pCanvas.width = 64;
+    pCanvas.height = 64;
+    const pCtx = pCanvas.getContext('2d');
+    const grad = pCtx.createRadialGradient(32, 32, 2, 32, 32, 30);
+    grad.addColorStop(0, 'rgba(255,255,255,1)');
+    grad.addColorStop(0.45, 'rgba(255,255,255,0.65)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    pCtx.fillStyle = grad;
+    pCtx.fillRect(0, 0, 64, 64);
+    const particleTex = new THREE.CanvasTexture(pCanvas);
+
+    const particleGeo = new THREE.BufferGeometry();
+    particleGeo.setAttribute('position', new THREE.BufferAttribute(particlePositions, 3));
+    const particleMat = new THREE.PointsMaterial({
+      map: particleTex,
+      color: 0xfdba74,
+      size: 0.22,
+      transparent: true,
+      opacity: 0.72,
+      depthWrite: false,
+      sizeAttenuation: true
+    });
+    const particleSystem = new THREE.Points(particleGeo, particleMat);
+    particleSystem.visible = false;
+    particleSystem.frustumCulled = false;
+    scene.add(particleSystem);
+    const particleOrigin = new THREE.Vector3();
+
+    // Lazy recycled pool of 12 procedural XR tool props & directional guide arrows
+    const propPool = new Map();
+    const arrowPool = new Map();
+    const propsGroup = new THREE.Group();
+    scene.add(propsGroup);
+    const choreoAnchor = new THREE.Vector3();
+    let lastChoreoRef = null;
+    let lastReplayKey = 0;
+    let lastSeekSeq = -1;
+    let choreoT = 0;
+    let choreoFinished = false;
+    let lastReportedBeat = -1;
+    let lastReportedFinished = false;
+    let lastReportTime = 0;
+
+    const getComponentWorldCenter = (compKey, outVec, pushOutFront = false) => {
+      syncMeshKeyMap();
+      const list = meshesByKey.get(compKey);
+      if (!list || list.length === 0) {
+        outVec.set(0, 0.25, pushOutFront ? 0.95 : 0);
+        return outVec;
+      }
+      tempBox.makeEmpty();
+      for (const m of list) {
+        if (!m.visible) continue;
+        const mb = new THREE.Box3().setFromObject(m);
+        if (!mb.isEmpty()) tempBox.union(mb);
+      }
+      if (tempBox.isEmpty()) {
+        outVec.set(0, 0.25, pushOutFront ? 0.95 : 0);
+      } else {
+        tempBox.getCenter(outVec);
+        // Seat external tools cleanly outside the component's front face so props never clip inside housings/tanks
+        if (pushOutFront) {
+          outVec.z = Math.max(outVec.z, tempBox.max.z + 0.18);
+        }
+      }
+      return outVec;
+    };
 
     lightRefs.current = {
       renderer,
@@ -335,6 +445,7 @@ export default function InductionMotor3DViewer({
           const baseTransparent = Boolean(mat.transparent);
           const baseSide = mat.side;
           const baseClearcoat = 'clearcoat' in mat ? mat.clearcoat : 0;
+          const isFluidChannel = lower.includes('water channel') || lower.includes('oil');
           mesh.material = mat;
 
           meshEntries.push({
@@ -346,6 +457,7 @@ export default function InductionMotor3DViewer({
             baseTransparent,
             baseSide,
             baseClearcoat,
+            isFluidChannel,
             wasXray: false,
             envScale
           });
@@ -400,7 +512,9 @@ export default function InductionMotor3DViewer({
             explodeNodes.push({
               obj: mesh,
               basePos: mesh.position.clone(),
-              offset: dirVec.multiplyScalar(1 / normScale)
+              offset: dirVec.multiplyScalar(1 / normScale),
+              componentKey: compKey,
+              partName: lower
             });
           }
         }
@@ -441,7 +555,9 @@ export default function InductionMotor3DViewer({
               explodeNodes.push({
                 obj: mesh,
                 basePos: mesh.position.clone(),
-                offset: new THREE.Vector3(subVec[0], subVec[1], subVec[2]).multiplyScalar(1 / normScale)
+                offset: new THREE.Vector3(subVec[0], subVec[1], subVec[2]).multiplyScalar(1 / normScale),
+                componentKey: compKey,
+                partName: rawName.toLowerCase()
               });
             }
           }
@@ -598,8 +714,118 @@ export default function InductionMotor3DViewer({
         callout: activeCallout,
         stepPins: activePins,
         showAllPins: renderAllPins,
+        partLabels: activeLabels,
+        showPartLabels: renderPartLabels,
+        animationState: animState,
+        choreography: activeChoreo,
+        choreoPlaying: isChoreoPlaying,
+        choreoSpeed: cSpeed,
+        choreoReplayKey: cReplayKey,
+        choreoSeek: cSeek,
         pinSafeInsets: activeSafeInsets
       } = stateRef.current;
+
+      // Ensure mesh lookup map is ready as soon as the GLB finishes loading
+      if (meshEntries.length > 0 && !meshMapReady) {
+        syncMeshKeyMap();
+      }
+
+      // Step Choreography Timeline Clock (waits for GLB load, plays deliberately once, holds final pose)
+      if (activeChoreo !== lastChoreoRef || cReplayKey !== lastReplayKey) {
+        lastChoreoRef = activeChoreo;
+        lastReplayKey = cReplayKey;
+        choreoT = 0;
+        choreoFinished = false;
+        lastReportedBeat = -1;
+        lastReportedFinished = false;
+        lastReportTime = 0;
+      }
+      if (cSeek && cSeek.seq !== lastSeekSeq) {
+        lastSeekSeq = cSeek.seq;
+        choreoT = Math.max(0, Math.min(1, cSeek.t));
+        choreoFinished = choreoT >= 1;
+        lastReportedBeat = -1;
+        lastReportedFinished = false;
+      }
+
+      if (activeChoreo && isChoreoPlaying && !choreoFinished && meshMapReady) {
+        const beatCount = activeChoreo.beats?.length || 1;
+        const dur = Math.max(Number(activeChoreo.durationSec) || 6, beatCount * 2.6);
+        choreoT = Math.min(1, choreoT + (dt * (cSpeed || 1)) / dur);
+        if (choreoT >= 1) choreoFinished = true;
+      }
+
+      const activeBeatInfo = activeChoreo ? getActiveBeat(activeChoreo, choreoT) : null;
+      const activeBeat = activeBeatInfo?.beat || null;
+      const localBeatT = activeBeatInfo?.localT ?? 0;
+
+      // Notify UI on beat transitions, completion (once), or every ~120ms for smooth scrub bar
+      if (activeChoreo && onChoreoBeatRef.current && activeBeatInfo) {
+        const finishedEdge = choreoFinished && !lastReportedFinished;
+        if (activeBeatInfo.index !== lastReportedBeat || finishedEdge || (!choreoFinished && t - lastReportTime > 0.12)) {
+          lastReportedBeat = activeBeatInfo.index;
+          lastReportedFinished = choreoFinished;
+          lastReportTime = t;
+          onChoreoBeatRef.current({
+            index: activeBeatInfo.index,
+            total: activeBeatInfo.total,
+            caption: activeBeat.caption || '',
+            progress: choreoT,
+            finished: choreoFinished
+          });
+        }
+      }
+
+      // Hide all pooled props & arrows first, then reveal only the current beat's prop/arrow
+      propPool.forEach((p) => { p.group.visible = false; });
+      arrowPool.forEach((a) => { a.group.visible = false; });
+
+      if (activeBeat?.prop?.type && meshMapReady) {
+        let pObj = propPool.get(activeBeat.prop.type);
+        if (!pObj) {
+          pObj = createXRProp(activeBeat.prop.type);
+          if (pObj) {
+            pObj.group.scale.setScalar(1.22);
+            propPool.set(activeBeat.prop.type, pObj);
+            propsGroup.add(pObj.group);
+          }
+        }
+        if (pObj) {
+          getComponentWorldCenter(activeBeat.prop.target || hl, choreoAnchor, true);
+          pObj.group.visible = true;
+          pObj.update(localBeatT, activeBeat.prop, choreoAnchor);
+        }
+      }
+
+      if (activeBeat?.arrow?.kind && meshMapReady) {
+        let aObj = arrowPool.get(activeBeat.arrow.kind);
+        if (!aObj) {
+          aObj = createGuideArrow3D(activeBeat.arrow.kind);
+          aObj.group.scale.setScalar(1.2);
+          arrowPool.set(activeBeat.arrow.kind, aObj);
+          propsGroup.add(aObj.group);
+        }
+        getComponentWorldCenter(activeBeat.arrow.target || hl, choreoAnchor);
+        aObj.group.visible = true;
+        aObj.update(localBeatT, activeBeat.arrow, choreoAnchor);
+      }
+
+      const effectiveXray = Boolean(isXray || activeBeat?.xray);
+      const effectiveExplode = Boolean(isExploded || activeBeat?.explode);
+      const choreoRunTest = Boolean(activeBeat?.runTest);
+
+      const curNormScale = machineGroup.children[0]?.scale?.x || 1;
+      const mode = choreoRunTest ? 'RUNNING' : (animState?.mode || 'RUNNING');
+      const vibAmp = animState?.vibrationAmp || 0;
+      const vibPart = animState?.vibrationPart || '';
+      const thermalHeat = animState?.thermalHeat || 0;
+      const thermalPart = animState?.thermalPart || '';
+      const arcPart = animState?.arcPart || '';
+      const strokeSpeed = animState?.strokeSpeed ?? 1;
+      const flowSpeed = animState?.flowSpeed ?? 1;
+      const rpmFactor = animState?.rpmFactor ?? 1;
+      const stutter = Boolean(animState?.stutter);
+      const particleMode = animState?.particleMode || 'none';
 
       targetScale.set(mScale, mScale, mScale);
       targetPos.set(mOffset?.x || 0, mOffset?.y || 0, 0);
@@ -607,7 +833,7 @@ export default function InductionMotor3DViewer({
       machineGroup.position.lerp(targetPos, 0.16);
 
       // Smooth explode transition + one-shot 3/4 wide camera pull-back so all layers separate cleanly
-      const desiredExplode = isExploded || anim === 'EXPLODE_INTERNAL_CORE' ? 1 : 0;
+      const desiredExplode = effectiveExplode || anim === 'EXPLODE_INTERNAL_CORE' ? 1 : 0;
       if (desiredExplode !== prevDesiredExplode) {
         const [cx, cy, cz] = cfg.cameraOffset || [2.6, 1.65, 2.9];
         if (desiredExplode === 1) {
@@ -631,16 +857,67 @@ export default function InductionMotor3DViewer({
       }
 
       explodeFactor = THREE.MathUtils.lerp(explodeFactor, desiredExplode, 0.12);
+      const pistonStroke =
+        machineId === 'MACHINE-006' && explodeFactor < 0.08 && strokeSpeed > 0
+          ? Math.sin(t * 1.45 * strokeSpeed) * 0.16 / curNormScale
+          : 0;
+      const valveStroke =
+        machineId === 'MACHINE-008' && explodeFactor < 0.08 && strokeSpeed > 0
+          ? (Math.sin(t * 1.15 * strokeSpeed) * 0.5 + 0.5) * 0.18 / curNormScale
+          : 0;
+
       for (const node of explodeNodes) {
         targetExplodePos.copy(node.basePos).addScaledVector(node.offset, explodeFactor);
+
+        // Non-rotary linear actuators (Hydraulic piston stroke / Gate valve rising stem & wedge)
+        if (pistonStroke !== 0 && (node.componentKey === 'PistonRod' || node.componentKey === 'PistonAssembly')) {
+          targetExplodePos.x += pistonStroke;
+        }
+        if (valveStroke !== 0 && (node.componentKey === 'ValveStem' || node.componentKey === 'WedgeGate')) {
+          targetExplodePos.y += valveStroke;
+        }
+
+        // Per-step choreographed GLB sub-mesh movements (unscrew bolts, lift lids/covers, slide fans/flanges)
+        if (activeBeat?.meshMoves?.length && node.partName) {
+          for (const mv of activeBeat.meshMoves) {
+            if (mv.match && node.partName.includes(mv.match)) {
+              const easeM = localBeatT < 0.5 ? 2 * localBeatT * localBeatT : 1 - Math.pow(-2 * localBeatT + 2, 2) / 2;
+              const off = mv.offset || [0, 0, 0];
+              targetExplodePos.x += (off[0] * easeM) / curNormScale;
+              targetExplodePos.y += (off[1] * easeM) / curNormScale;
+              targetExplodePos.z += (off[2] * easeM) / curNormScale;
+              if (mv.spin) {
+                node.obj.rotation.x += dt * 7.5;
+              }
+            }
+          }
+        }
+
+        // Per-part vibration / fault jitter (layered cleanly without mutating basePos)
+        if (vibAmp > 0 && (!vibPart || node.componentKey === vibPart || mode === 'FAILED')) {
+          const jScale = vibAmp / curNormScale;
+          targetExplodePos.x += Math.sin(t * 58 + targetExplodePos.y * 7) * jScale;
+          targetExplodePos.y += Math.cos(t * 64 + targetExplodePos.x * 7) * jScale * 0.7;
+          targetExplodePos.z += Math.sin(t * 52) * jScale * 0.5;
+        }
+
         node.obj.position.copy(targetExplodePos);
       }
 
-      // Spin coaxial rotating parts during nominal assembled operation (respects machine shaft axis)
+      // Spin coaxial rotating parts scaled by live RPM / fault mode (supports stutter, stall & coast-down)
       const spinAxisKey = cfg.spinAxis === 'z' ? 'z' : 'x';
-      if (explodeFactor < 0.02 && (anim === 'RUN_NOMINAL_TEST' || !anim)) {
+      const allowSpin = explodeFactor < 0.08 && (choreoRunTest || !anim || anim === 'RUN_NOMINAL_TEST' || animState);
+      if (allowSpin && (rpmFactor > 0.01 || stutter)) {
+        let effectiveSpeed = rpmFactor;
+        if (mode === 'START_FAILURE' && stutter) {
+          // Micro-jerk stall attempt
+          effectiveSpeed = Math.sin(t * 12) > 0.85 ? 0.55 : -0.15;
+        } else if (stutter) {
+          // Strained torque pulsing on overload / electrical fault
+          effectiveSpeed *= 0.55 + Math.max(0, Math.sin(t * 7.5)) * 0.65;
+        }
         for (const item of spinPivots) {
-          item.pivot.rotation[spinAxisKey] += dt * 2.2 * item.speed;
+          item.pivot.rotation[spinAxisKey] += dt * 2.4 * item.speed * effectiveSpeed;
         }
       } else if (desiredExplode === 1) {
         for (const item of spinPivots) {
@@ -657,7 +934,7 @@ export default function InductionMotor3DViewer({
       for (const entry of meshEntries) {
         const { mat, mesh, componentKey, isShell, baseOpacity, baseTransparent, baseSide, baseClearcoat } = entry;
         const isHighlighted = Boolean(hl && componentKey === hl);
-        const shouldXray = Boolean(isXray && isShell && !isHighlighted);
+        const shouldXray = Boolean(effectiveXray && isShell && !isHighlighted);
 
         if (shouldXray) {
           if (!entry.wasXray) {
@@ -689,17 +966,91 @@ export default function InductionMotor3DViewer({
         } else if (shouldXray && mat.emissive) {
           mat.emissive.setHex(0x38bdf8);
           mat.emissiveIntensity = 0.28;
+        } else if (arcPart && componentKey === arcPart && mat.emissive) {
+          // Crisp intermittent electrical arc-flash burst
+          const flash = Math.sin(t * 37) * Math.sin(t * 11) > 0.72;
+          mat.emissive.setHex(flash ? 0xe0f2fe : 0xfacc15);
+          mat.emissiveIntensity = flash ? 1.85 : 0.25 + Math.sin(t * 9) * 0.12;
+        } else if (mode === 'FAILED' && mat.emissive && (!thermalPart || componentKey === thermalPart)) {
+          // Heavy crimson fault strobe
+          mat.emissive.setHex(0xdc2626);
+          mat.emissiveIntensity = 0.45 + (Math.sin(t * 7.5) * 0.5 + 0.5) * 0.55;
+        } else if (thermalHeat > 0 && thermalPart && componentKey === thermalPart && mat.emissive) {
+          // Thermal heat-map pulse (amber -> crimson based on severity)
+          mat.emissive.setHex(thermalHeat > 0.75 ? 0xea580c : 0xf59e0b);
+          mat.emissiveIntensity = thermalHeat * (0.48 + Math.sin(t * 4.2) * 0.2);
+        } else if (entry.isFluidChannel && flowSpeed > 0 && mat.emissive) {
+          // Animated translucent fluid flow shimmer (PHE water channels / oil sight glass)
+          mat.emissive.copy(mat.color);
+          mat.emissiveIntensity = 0.16 + (Math.sin(t * 3.8 * flowSpeed) * 0.5 + 0.5) * 0.26;
         } else if (mat.emissive) {
           mat.emissive.setHex(0x000000);
           mat.emissiveIntensity = 0;
         }
       }
 
+      // Pooled 1-draw-call particle emitter (steam / leak spray / dark smoke)
+      if (particleMode !== 'none' && animState?.particlePart) {
+        syncMeshKeyMap();
+        const pList = meshesByKey.get(animState.particlePart);
+        if (pList && pList.length > 0) {
+          tempBox.makeEmpty();
+          for (const pm of pList) {
+            if (!pm.visible) continue;
+            const mb = new THREE.Box3().setFromObject(pm);
+            if (!mb.isEmpty()) tempBox.union(mb);
+          }
+          if (!tempBox.isEmpty()) {
+            tempBox.getCenter(particleOrigin);
+            particleSystem.visible = true;
+            particleMat.color.setHex(animState.particleColor || 0xfdba74);
+            particleMat.size = particleMode === 'leak' ? 0.10 : particleMode === 'smoke' ? 0.34 : 0.26;
+            particleMat.opacity = particleMode === 'leak' ? 0.85 : particleMode === 'smoke' ? 0.52 : 0.45;
+
+            for (let i = 0; i < PARTICLE_COUNT; i++) {
+              particleAges[i] += dt;
+              const idx = i * 3;
+              if (particleAges[i] >= particleLives[i]) {
+                particleAges[i] = 0;
+                particleLives[i] = particleMode === 'leak' ? 0.45 + Math.random() * 0.55 : 0.9 + Math.random() * 1.1;
+                particlePositions[idx] = particleOrigin.x + (Math.random() - 0.5) * 0.28;
+                particlePositions[idx + 1] = particleOrigin.y + (Math.random() - 0.5) * 0.16;
+                particlePositions[idx + 2] = particleOrigin.z + (Math.random() - 0.5) * 0.28;
+                if (particleMode === 'leak') {
+                  const angle = (i / PARTICLE_COUNT) * Math.PI * 2;
+                  particleVelocities[idx] = Math.cos(angle) * (0.45 + Math.random() * 0.35);
+                  particleVelocities[idx + 1] = 0.2 + Math.random() * 0.45;
+                  particleVelocities[idx + 2] = Math.sin(angle) * (0.45 + Math.random() * 0.35);
+                } else {
+                  particleVelocities[idx] = (Math.random() - 0.5) * 0.22;
+                  particleVelocities[idx + 1] = (particleMode === 'smoke' ? 0.75 : 0.95) + Math.random() * 0.45;
+                  particleVelocities[idx + 2] = (Math.random() - 0.5) * 0.22;
+                }
+              } else {
+                particlePositions[idx] += particleVelocities[idx] * dt;
+                particlePositions[idx + 1] += particleVelocities[idx + 1] * dt;
+                particlePositions[idx + 2] += particleVelocities[idx + 2] * dt;
+                if (particleMode === 'leak') {
+                  particleVelocities[idx + 1] -= 2.2 * dt; // gravity on spray droplets
+                }
+              }
+            }
+            particleGeo.attributes.position.needsUpdate = true;
+          } else {
+            particleSystem.visible = false;
+          }
+        } else {
+          particleSystem.visible = false;
+        }
+      } else {
+        particleSystem.visible = false;
+      }
+
       controls.update();
       renderer.render(scene, camera);
 
-      // Update 3D→2D projected callout & numbered step pins directly on DOM refs (0 React re-renders)
-      if (activeCallout || (renderAllPins && activePins?.length)) {
+      // Update 3D→2D projected callout, numbered step pins, and all-part name labels (0 React re-renders)
+      if (activeCallout || (renderAllPins && activePins?.length) || (renderPartLabels && activeLabels?.length)) {
         syncMeshKeyMap();
         const w = container.clientWidth || 1;
         const h = container.clientHeight || 1;
@@ -798,6 +1149,59 @@ export default function InductionMotor3DViewer({
             n.el.style.transform = `translate3d(${n.x.toFixed(1)}px, ${n.y.toFixed(1)}px, 0)`;
           }
         }
+
+        if (renderPartLabels && activeLabels?.length) {
+          const padLeft = activeSafeInsets?.left ?? 58;
+          const padRight = activeSafeInsets?.right ?? 58;
+          const padTop = activeSafeInsets?.top ?? 48;
+          const padBottom = activeSafeInsets?.bottom ?? 56;
+          const minX = Math.min(padLeft, w * 0.35);
+          const maxX = Math.max(minX + 60, w - Math.min(padRight, w * 0.35));
+          const minY = Math.min(padTop, h * 0.25);
+          const maxY = Math.max(minY + 40, h - Math.min(padBottom, h * 0.25));
+
+          const lNodes = [];
+          for (const lbl of activeLabels) {
+            const el = labelRefs.current[lbl.componentKey];
+            if (!el) continue;
+            let pos = getComponentScreenPos(lbl.componentKey, w, h);
+            if (!pos) pos = { x: (minX + maxX) * 0.5, y: (minY + maxY) * 0.5 };
+            lNodes.push({
+              el,
+              x: Math.min(Math.max(pos.x, minX), maxX),
+              y: Math.min(Math.max(pos.y, minY), maxY)
+            });
+          }
+
+          // Vertical-biased 2D repulsion so wide part name pills stack cleanly without covering each other
+          for (let iter = 0; iter < 10; iter++) {
+            for (let i = 0; i < lNodes.length; i++) {
+              for (let j = i + 1; j < lNodes.length; j++) {
+                let dx = lNodes[j].x - lNodes[i].x;
+                let dy = lNodes[j].y - lNodes[i].y;
+                if (Math.abs(dx) < 118 && Math.abs(dy) < 29) {
+                  const pushY = (29 - Math.abs(dy)) * 0.55;
+                  const signY = dy >= 0 ? 1 : -1;
+                  if (Math.abs(dy) < 0.01) dy = j % 2 === 0 ? 1 : -1;
+                  lNodes[i].y -= signY * pushY;
+                  lNodes[j].y += signY * pushY;
+                  const pushX = dx >= 0 ? 1.5 : -1.5;
+                  lNodes[i].x -= pushX;
+                  lNodes[j].x += pushX;
+                }
+              }
+            }
+            for (const n of lNodes) {
+              n.x = Math.min(Math.max(n.x, minX), maxX);
+              n.y = Math.min(Math.max(n.y, minY), maxY);
+            }
+          }
+
+          for (const n of lNodes) {
+            n.el.style.opacity = '1';
+            n.el.style.transform = `translate3d(${n.x.toFixed(1)}px, ${n.y.toFixed(1)}px, 0)`;
+          }
+        }
       }
     });
 
@@ -811,6 +1215,11 @@ export default function InductionMotor3DViewer({
       controlsRef.current = null;
       cameraRef.current = null;
       lightRefs.current = null;
+      particleGeo.dispose();
+      particleMat.dispose();
+      particleTex.dispose();
+      propPool.forEach((p) => p.dispose());
+      arrowPool.forEach((a) => a.dispose());
       controls.dispose();
       envTex.dispose();
       pmremGenerator.dispose();
@@ -858,6 +1267,33 @@ export default function InductionMotor3DViewer({
             {String(pin.stepNumber).padStart(2, '0')}
           </button>
         ))}
+
+      {/* 3D-Projected All-Part Name Labels (clickable, de-overlapped, live fault dot) */}
+      {showPartLabels &&
+        !loadState.loading &&
+        !loadState.error &&
+        partLabels.map((lbl) => {
+          const isSelected = Boolean(highlightedComponent && highlightedComponent === lbl.componentKey);
+          const isFaulted = Boolean(animationState?.faultedParts?.includes(lbl.componentKey));
+          const shortName = (lbl.name || lbl.componentKey).split(' (')[0];
+          return (
+            <button
+              key={lbl.componentKey}
+              ref={(el) => {
+                if (el) labelRefs.current[lbl.componentKey] = el;
+                else delete labelRefs.current[lbl.componentKey];
+              }}
+              type="button"
+              className={`viewer-part-label${isSelected ? ' is-selected' : ''}${isFaulted ? ' is-faulted' : ''}`}
+              style={{ opacity: 0 }}
+              title={`${lbl.name}${lbl.partNumber ? ` (${lbl.partNumber})` : ''}`}
+              onClick={() => onSelectComponent?.(lbl.componentKey)}
+            >
+              <span className="viewer-part-dot" aria-hidden="true" />
+              <span className="viewer-part-name">{shortName}</span>
+            </button>
+          );
+        })}
 
       {/* 3D-Projected Active Component Callout Pin & Action Card */}
       {callout && !loadState.loading && !loadState.error && (

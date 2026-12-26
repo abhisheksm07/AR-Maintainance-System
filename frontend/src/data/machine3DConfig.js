@@ -36,13 +36,13 @@ export const MACHINE_3D_CONFIGS = {
       return null;
     },
     explodeVectors: {
-      MotorCasing: [0, 0.92, 0],
-      Stator: [0, 0, 0],
-      Rotor: [0.95, 0, 0],
-      Shaft: [1.62, 0, 0],
-      Bearings: [0, 0, 0],
+      MotorCasing: [-0.13, 1.17, 0],
+      Stator: [-0.01, -0.15, 0.47],
+      Rotor: [1.22, 0, -0.32],
+      Shaft: [1.73, -0.04, 0.32],
+      Bearings: [-0.23, -0.08, -0.47],
       CoolingFan: [-1.45, 0, 0],
-      TerminalBox: [0, 1.55, 0]
+      TerminalBox: [0, 1.64, 0]
     }
   },
 
@@ -74,11 +74,11 @@ export const MACHINE_3D_CONFIGS = {
       return null;
     },
     explodeVectors: {
-      VoluteCasing: [0.15, 1.05, 0],
-      Impeller: [0.95, 0, 0],
-      MechanicalSeal: [0.22, 0.55, 0],
-      PumpShaft: [-0.32, 0, 0],
-      BearingHousing: [-0.35, 0.65, 0],
+      VoluteCasing: [0.32, 1.05, 0],
+      Impeller: [1.2, 0, 0],
+      MechanicalSeal: [-0.08, 0.55, 0],
+      PumpShaft: [-0.37, 0, -0.24],
+      BearingHousing: [-0.42, 0.65, 0.24],
       SuctionFlange: [1.62, 0, 0],
       CouplingGuard: [-1.25, 0, 0]
     }
@@ -134,13 +134,13 @@ export const MACHINE_3D_CONFIGS = {
       return null;
     },
     explodeVectors: {
-      AirendHousing: [0, 1.08, -0.15],
-      ScrewRotors: [0, 0.55, 0.25],
+      AirendHousing: [0, 1.23, -0.15],
+      ScrewRotors: [0.13, 0.4, 0.21],
       OilSeparatorTank: [0, -0.12, 0],
       IntakeFilter: [0.15, 1.35, -0.85],
       Aftercooler: [0.95, 0.65, 0.12],
-      DriveMotor: [-0.45, 0.18, 1.05],
-      ControlPanel: [-0.95, 0.55, -0.12]
+      DriveMotor: [-0.45, 0.18, 1.09],
+      ControlPanel: [-1.08, 0.55, -0.12]
     }
   },
 
@@ -188,13 +188,13 @@ export const MACHINE_3D_CONFIGS = {
       return null;
     },
     explodeVectors: {
-      GearboxHousing: [0, 1.05, 0],
+      GearboxHousing: [-0.43, 1.25, 0],
       InputPinion: [-0.42, 0.28, -1.05],
-      HelicalBullGear: [0, 0.35, 0],
+      HelicalBullGear: [0.51, 0.62, 0],
       OutputShaft: [0.92, 0.15, 0.95],
-      TaperedBearings: [0, 0.25, 0],
-      OilSumpBreather: [0.55, 1.25, 0.35],
-      OilSeals: [-0.75, 0.15, 0.55]
+      TaperedBearings: [0.06, -0.15, 0],
+      OilSumpBreather: [0.55, 1.75, 0.35],
+      OilSeals: [-0.89, 0.12, 0.55]
     }
   },
 
@@ -219,12 +219,12 @@ export const MACHINE_3D_CONFIGS = {
     getSpinGroup: () => null,
     explodeVectors: {
       FixedFramePlate: [-1.18, 0, 0],
-      PlatePack: [0, 0, 0],
-      PlateGaskets: [0, 0.92, 0],
-      PressurePlate: [1.18, 0, 0],
-      TieBolts: [0, -0.25, 0.82],
+      PlatePack: [-0.33, 0, -0.1],
+      PlateGaskets: [-0.45, 0.92, 0],
+      PressurePlate: [1.71, 0, 0],
+      TieBolts: [0.02, -0.15, 0.96],
       PortConnections: [-1.68, 0.15, 0],
-      CarryingBar: [0, 1.18, 0]
+      CarryingBar: [0.23, 1.18, -0.04]
     }
   },
 
@@ -257,13 +257,13 @@ export const MACHINE_3D_CONFIGS = {
       return null;
     },
     explodeVectors: {
-      CylinderBarrel: [0, 0.85, 0],
-      PistonRod: [1.35, 0.32, 0],
+      CylinderBarrel: [-0.15, 0.65, 0.11],
+      PistonRod: [1.5, 0.32, 0],
       PistonAssembly: [-1.15, 0.32, 0],
-      RodSeals: [0.55, 0.92, 0],
+      RodSeals: [0.55, 1.12, 0],
       GearPump: [-1.05, -0.05, 0.52],
-      DirectionalValve: [0.78, 0.32, -0.62],
-      HydraulicHoses: [0, 0.28, 0.92]
+      DirectionalValve: [0.78, 0.32, -0.85],
+      HydraulicHoses: [0, 0.28, 1.04]
     }
   },
 
@@ -291,13 +291,13 @@ export const MACHINE_3D_CONFIGS = {
     },
     spinAxis: 'z',
     explodeVectors: {
-      RingGear: [0, 0.88, 0],
-      SunGear: [0, 0, -1.25],
-      PlanetGears: [0, 0.12, -0.35],
-      PlanetCarrier: [0, 0, 0.78],
-      CarrierBearings: [0, 0.22, 0],
+      RingGear: [0, 0.93, 0],
+      SunGear: [0, -0.14, -1.25],
+      PlanetGears: [0, 0.12, -0.43],
+      PlanetCarrier: [0, 0, 0.88],
+      CarrierBearings: [0, 0.17, 0.28],
       OilSeals: [0, 0, 1.38],
-      HousingCover: [0, 0.65, -0.88]
+      HousingCover: [0, 0.79, -1.17]
     }
   },
 
@@ -320,13 +320,13 @@ export const MACHINE_3D_CONFIGS = {
       (n.includes('valve body') || n.includes('bonnet')),
     getSpinGroup: () => null,
     explodeVectors: {
-      ValveBody: [0, -0.10, 0],
+      ValveBody: [0.38, -0.12, 0.08],
       WedgeGate: [0, 0.25, 0.95],
-      ValveStem: [0, 1.05, 0],
-      StemPacking: [0, 0.62, -0.52],
-      BonnetGasket: [0, 0.30, -0.48],
-      GlandFollower: [0, 0.88, 0.48],
-      Handwheel: [0, 1.62, 0]
+      ValveStem: [-0.42, 1.15, 0],
+      StemPacking: [0, 0.62, -0.6],
+      BonnetGasket: [0, 1.02, -0.78],
+      GlandFollower: [0, 0.88, 0.55],
+      Handwheel: [0, 1.72, 0]
     }
   },
 
@@ -364,13 +364,13 @@ export const MACHINE_3D_CONFIGS = {
       return null;
     },
     explodeVectors: {
-      AlternatorHousing: [0, 1.02, 0],
-      StatorWindings: [0, 0, 0],
-      ClawRotor: [0.92, 0, 0],
-      RectifierBridge: [-0.88, 0.18, 0],
-      VoltageRegulator: [-0.15, 1.38, 0],
-      AltBearings: [-1.45, 0, 0],
-      CoolingPulley: [1.55, 0, 0]
+      AlternatorHousing: [0, 2.02, 0],
+      StatorWindings: [-0.55, -0.1, 0],
+      ClawRotor: [1.45, -0.1, 0],
+      RectifierBridge: [-0.95, 0.22, 0.55],
+      VoltageRegulator: [-0.15, 2.52, 0],
+      AltBearings: [-1.52, 0, 0],
+      CoolingPulley: [1.82, 0, 0]
     }
   },
 
@@ -407,13 +407,13 @@ export const MACHINE_3D_CONFIGS = {
       return null;
     },
     explodeVectors: {
-      CompressorHousing: [-1.38, 0, 0],
-      CompressorWheel: [-0.78, 0, 0],
-      CenterHousing: [0, 0.78, 0],
-      JournalBearings: [0, 1.12, 0],
-      TurbineWheel: [0.78, 0, 0],
-      TurbineHousing: [1.42, 0, 0],
-      WastegateActuator: [0.28, 1.15, 0.68]
+      CompressorHousing: [-1.42, 0, 0],
+      CompressorWheel: [-0.74, 0, 0],
+      CenterHousing: [0, 0.72, -0.4],
+      JournalBearings: [0, 0.97, 0.4],
+      TurbineWheel: [0.61, -0.11, 0],
+      TurbineHousing: [1.59, 0, 0],
+      WastegateActuator: [0.28, 1.46, 0.68]
     }
   }
 };
