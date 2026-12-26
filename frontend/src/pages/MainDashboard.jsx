@@ -76,10 +76,7 @@ export default function MainDashboard() {
           </p>
         </div>
         <div className="page-actions">
-          <Link to="/assist" className="btn btn-primary">
-            <Smartphone size={16} /> Open Quick Assist
-          </Link>
-          <Link to="/scan" className="btn btn-secondary">
+          <Link to="/scan" className="btn btn-primary">
             <QrCode size={16} /> Scan machine QR
           </Link>
           <Link to="/machines" className="btn btn-secondary">

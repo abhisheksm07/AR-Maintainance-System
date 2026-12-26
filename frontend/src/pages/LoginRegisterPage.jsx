@@ -47,8 +47,7 @@ export default function LoginRegisterPage() {
     name: '',
     email: 'tech@indusxr.io',
     password: 'Tech@123',
-    badgeId: 'TECH-205',
-    role: 'TECHNICIAN'
+    badgeId: 'TECH-205'
   });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -64,8 +63,7 @@ export default function LoginRegisterPage() {
       name: account.name,
       email: account.email,
       password: account.password,
-      badgeId: account.badgeId,
-      role: account.role
+      badgeId: account.badgeId
     }));
     setIsRegister(false);
     setError('');
@@ -77,7 +75,8 @@ export default function LoginRegisterPage() {
     setLoading(true);
     try {
       if (isRegister) {
-        await register(form);
+        const { name, email, password, badgeId } = form;
+        await register({ name, email, password, badgeId });
       } else {
         await login(form.email, form.password);
       }
@@ -159,7 +158,7 @@ export default function LoginRegisterPage() {
             <h2>{isRegister ? 'Create your operator profile' : 'Welcome back to the floor.'}</h2>
             <p>
               {isRegister
-                ? 'Register a technician or administrator badge to access asset workflows.'
+                ? 'Register a technician badge to access asset workflows.'
                 : 'Sign in with your operator badge to pick up where your shift left off.'}
             </p>
           </div>
@@ -227,20 +226,6 @@ export default function LoginRegisterPage() {
                         onChange={(e) => setForm({ ...form, badgeId: e.target.value })}
                       />
                     </div>
-                  </div>
-                  <div className="field">
-                    <label className="field-label" htmlFor="auth-role">
-                      Role
-                    </label>
-                    <select
-                      id="auth-role"
-                      className="select"
-                      value={form.role}
-                      onChange={(e) => setForm({ ...form, role: e.target.value })}
-                    >
-                      <option value="TECHNICIAN">Technician</option>
-                      <option value="ADMIN">Administrator</option>
-                    </select>
                   </div>
                 </div>
               </>

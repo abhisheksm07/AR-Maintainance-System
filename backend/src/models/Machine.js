@@ -53,6 +53,11 @@ const machineSchema = new mongoose.Schema(
       unityPrefabKey: { type: String, default: 'ElectricInductionMotor' }
     },
     qrIdentifier: { type: String, required: true, unique: true },
+    activeSessionId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'MaintenanceHistory',
+      default: null
+    },
     sensorConfig: {
       mode: { type: String, enum: ['SIMULATED', 'HARDWARE'], default: 'SIMULATED' },
       pollingIntervalMs: { type: Number, default: 3000 },

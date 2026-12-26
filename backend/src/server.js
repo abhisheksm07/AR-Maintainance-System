@@ -13,6 +13,7 @@ import telemetryRoutes from './routes/telemetryRoutes.js';
 import maintenanceRoutes from './routes/maintenanceRoutes.js';
 import unityRoutes from './routes/unityRoutes.js';
 import { startTelemetrySimulator } from './services/telemetryEngine.js';
+import { getJwtSecret, getUnityLaunchSecret } from './middleware/authMiddleware.js';
 
 import User from './models/User.js';
 import Machine from './models/Machine.js';
@@ -22,6 +23,10 @@ import { MACHINE_CATALOG, PROCEDURE_CATALOG } from './seed/machineCatalogData.js
 import { TROUBLESHOOT_GUIDE_CATALOG } from './seed/troubleshootCatalogData.js';
 
 dotenv.config();
+
+// Fail fast in production when required signing secrets are missing.
+getJwtSecret();
+getUnityLaunchSecret();
 
 const app = express();
 const server = http.createServer(app);
@@ -69,28 +74,32 @@ async function ensureSeedData() {
   const adminHash = await bcrypt.hash('Admin@123', 10);
   const techHash = await bcrypt.hash('Tech@123', 10);
 
-  await User.findOneAndUpdate(
+  await User.updateOne(
     { email: 'admin@indusxr.io' },
     {
-      name: 'Plant Administrator',
-      email: 'admin@indusxr.io',
-      passwordHash: adminHash,
-      role: 'ADMIN',
-      badgeId: 'ADM-001'
+      $setOnInsert: {
+        name: 'Plant Administrator',
+        email: 'admin@indusxr.io',
+        passwordHash: adminHash,
+        role: 'ADMIN',
+        badgeId: 'ADM-001'
+      }
     },
-    { upsert: true, new: true }
+    { upsert: true }
   );
 
-  await User.findOneAndUpdate(
+  await User.updateOne(
     { email: 'tech@indusxr.io' },
     {
-      name: 'Senior Field Technician',
-      email: 'tech@indusxr.io',
-      passwordHash: techHash,
-      role: 'TECHNICIAN',
-      badgeId: 'TECH-104'
+      $setOnInsert: {
+        name: 'Senior Field Technician',
+        email: 'tech@indusxr.io',
+        passwordHash: techHash,
+        role: 'TECHNICIAN',
+        badgeId: 'TECH-104'
+      }
     },
-    { upsert: true, new: true }
+    { upsert: true }
   );
 
   for (const machine of MACHINE_CATALOG) {

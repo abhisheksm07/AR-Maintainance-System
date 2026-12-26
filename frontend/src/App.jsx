@@ -13,7 +13,6 @@ import MaintenanceProcedurePage from './pages/MaintenanceProcedurePage.jsx';
 import MaintenanceHistoryPage from './pages/MaintenanceHistoryPage.jsx';
 import AdminDashboardPage from './pages/AdminDashboardPage.jsx';
 import MobileARPage from './pages/MobileARPage.jsx';
-import AssistPage from './pages/AssistPage.jsx';
 import FixesCatalogPage from './pages/FixesCatalogPage.jsx';
 
 function AppRoutes() {
@@ -26,7 +25,6 @@ function AppRoutes() {
       <Route path="/machines/register" element={<MachineRegistrationPage />} />
       <Route path="/machines/:machineId" element={<MachineDetailsPage />} />
       <Route path="/scan" element={<QRScannerPage />} />
-      <Route path="/assist" element={<AssistPage />} />
       <Route path="/fixes" element={<FixesCatalogPage />} />
       <Route path="/monitoring/:machineId" element={<FaultMonitoringPage />} />
       <Route path="/procedures/:procedureCode" element={<MaintenanceProcedurePage />} />
@@ -70,7 +68,7 @@ export default function App() {
     }
   }, []);
 
-  const isBareRoute = pathname === '/login' || pathname === '/assist' || pathname.startsWith('/ar/');
+  const isBareRoute = pathname === '/login' || pathname.startsWith('/ar/');
 
   useEffect(() => {
     closeNav();

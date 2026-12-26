@@ -19,7 +19,7 @@ const maintenanceHistorySchema = new mongoose.Schema(
     technicianBadgeId: { type: String, default: 'TECH-000' },
     executionMode: {
       type: String,
-      enum: ['WEB', 'UNITY_DIGITAL_TWIN', 'UNITY_AR', 'UNITY_VR'],
+      enum: ['WEB', 'MOBILE', 'UNITY_DIGITAL_TWIN', 'UNITY_AR', 'UNITY_VR'],
       default: 'WEB'
     },
     status: {
@@ -33,6 +33,8 @@ const maintenanceHistorySchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+maintenanceHistorySchema.index({ machineId: 1, status: 1 });
 
 export default mongoose.model('MaintenanceHistory', maintenanceHistorySchema);
 

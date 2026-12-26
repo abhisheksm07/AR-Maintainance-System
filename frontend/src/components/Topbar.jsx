@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { ChevronRight, Clock3, ListChecks, PanelLeftClose, PanelLeftOpen, QrCode } from 'lucide-react';
+import { ChevronRight, Clock3, PanelLeftClose, PanelLeftOpen, QrCode } from 'lucide-react';
 
 function getRouteMeta(pathname) {
   if (pathname.startsWith('/machines/register')) {
@@ -14,9 +14,6 @@ function getRouteMeta(pathname) {
   }
   if (pathname === '/scan') {
     return { section: 'Field tools', page: 'QR asset scan' };
-  }
-  if (pathname === '/assist') {
-    return { section: 'Field tools', page: 'Quick assist' };
   }
   if (pathname === '/fixes') {
     return { section: 'Field tools', page: 'Fixes & assists' };
@@ -86,14 +83,6 @@ export default function Topbar({ onMenuClick, sidebarOpen = true }) {
           <span>{dateLabel}</span>
           <span className="clock-time">{timeLabel}</span>
         </div>
-        <Link
-          to="/assist"
-          className="btn btn-secondary topbar-scan topbar-assist"
-          aria-label="Open Quick Assist"
-        >
-          <ListChecks size={15} />
-          <span className="btn-label">Quick assist</span>
-        </Link>
         <Link to="/scan" className="btn btn-secondary topbar-scan" aria-label="Scan asset QR code">
           <QrCode size={15} />
           <span className="btn-label">Scan asset</span>

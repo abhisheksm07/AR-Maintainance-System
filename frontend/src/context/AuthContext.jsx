@@ -22,7 +22,8 @@ export function AuthProvider({ children }) {
   };
 
   const register = async (payload) => {
-    const { data } = await api.post('/auth/register', payload);
+    const { role: _ignoredRole, ...registrationPayload } = payload || {};
+    const { data } = await api.post('/auth/register', registrationPayload);
     localStorage.setItem('indusxr_token', data.token);
     localStorage.setItem('indusxr_user', JSON.stringify(data.user));
     setUser(data.user);

@@ -44,6 +44,9 @@ namespace IndusXR.Core
         private string _activeToken;
         private long _lastLaunchSeq = -1;
         private BootstrapResponse _sessionData;
+
+        public string ActiveLaunchToken => _activeToken;
+
         private int _currentStepIndex = 0;
         private int _currentGuideIndex = 0;
         private bool _isCompleted = false;

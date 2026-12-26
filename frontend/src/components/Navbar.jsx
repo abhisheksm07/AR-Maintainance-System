@@ -5,7 +5,6 @@ import {
   Cpu,
   History,
   LayoutDashboard,
-  ListChecks,
   LogIn,
   LogOut,
   QrCode,
@@ -99,9 +98,6 @@ export default function Navbar({ open, onClose }) {
                 <NavLink to="/scan" className={navClass}>
                   <QrCode size={16} /> QR asset scan
                 </NavLink>
-                <NavLink to="/assist" className={navClass}>
-                  <ListChecks size={16} /> Quick assist
-                </NavLink>
                 <NavLink to="/fixes" className={navClass}>
                   <Wrench size={16} /> Fixes &amp; assists
                 </NavLink>
@@ -132,16 +128,6 @@ export default function Navbar({ open, onClose }) {
           <div className="sidebar-spacer" />
 
           <div className="sidebar-utility">
-            <Link to="/assist" className="sidebar-assist-cta" onClick={onClose}>
-              <span className="sidebar-assist-icon">
-                <ListChecks size={16} />
-              </span>
-              <span className="sidebar-assist-copy">
-                <strong>Quick Assist</strong>
-                <small>Installable phone companion</small>
-              </span>
-              <Sparkles size={14} className="sidebar-assist-spark" />
-            </Link>
             <div className="sidebar-note">
               <div className="sidebar-note-label">
                 <Sparkles size={12} /> Field tip

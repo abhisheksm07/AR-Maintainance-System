@@ -1,0 +1,47 @@
+{
+  "expo": {
+    "name": "IndusXR Field",
+    "slug": "indusxr-field",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "scheme": "indusxrfield",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "bundleIdentifier": "io.indusxr.field",
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSCameraUsageDescription": "IndusXR Field uses the camera only to scan machine QR labels."
+      }
+    },
+    "android": {
+      "package": "io.indusxr.field",
+      "adaptiveIcon": {
+        "backgroundColor": "#ff5a1f",
+        "foregroundImage": "./assets/adaptive-icon.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow IndusXR Field to use your camera to scan machine QR labels."
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#f2f0e9",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 180
+        }
+      ],
+      "expo-secure-store"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

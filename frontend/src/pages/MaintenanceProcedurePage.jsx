@@ -63,7 +63,7 @@ const INTERNAL_COMPONENTS = new Set([
 
 export default function MaintenanceProcedurePage() {
   const { procedureCode } = useParams();
-  const { user } = useAuth();
+  const { user, login, register } = useAuth();
   const rootRef = useRef(null);
   const videoRef = useRef(null);
   const sessionPromiseRef = useRef({ key: '', promise: null });
@@ -108,15 +108,18 @@ export default function MaintenanceProcedurePage() {
         setProcedure(loadedProc);
         setMachine(res.data.machine);
 
-        const cacheKey = `${procedureCode}:${user?.badgeId || 'anon'}`;
+        if (!user?.badgeId) {
+          sessionPromiseRef.current = { key: '', promise: null };
+          return;
+        }
+
+        const cacheKey = `${procedureCode}:${user.badgeId}`;
         if (sessionPromiseRef.current.key !== cacheKey || !sessionPromiseRef.current.promise) {
           sessionPromiseRef.current = {
             key: cacheKey,
             promise: api.post('/maintenance/sessions', {
               machineId: loadedProc.machineId,
               procedureCode: loadedProc.procedureCode,
-              technicianName: user?.name || 'Field Technician',
-              technicianBadgeId: user?.badgeId || 'TECH-104',
               executionMode: 'WEB'
             })
           };
@@ -143,7 +146,7 @@ export default function MaintenanceProcedurePage() {
     return () => {
       active = false;
     };
-  }, [procedureCode, user?.name, user?.badgeId]);
+  }, [procedureCode, user?.badgeId]);
 
   // Auto-align X-Ray & Explode when changing steps
   const currentStep = procedure?.steps?.[activeStepIdx] || null;
@@ -236,6 +239,31 @@ export default function MaintenanceProcedurePage() {
       isSafetyCritical: step.isSafetyCritical
     }));
   }, [procedure, session, activeStepIdx]);
+
+  if (!user) {
+    return (
+      <main className="page-container page-container-narrow">
+        <Link to="/machines" className="back-link">
+          <ArrowLeft size={14} /> Machine library
+        </Link>
+        <div className="card">
+          <div className="empty-state">
+            <span className="empty-icon">
+              <Lock size={22} />
+            </span>
+            <h3>Sign in to start a guided procedure</h3>
+            <p>
+              Procedure steps are safety-gated and recorded against your technician badge. Sign in with
+              your operator account to start or resume this procedure.
+            </p>
+            <Link to="/login" className="btn btn-primary btn-sm" style={{ marginTop: '0.5rem' }}>
+              Operator sign in
+            </Link>
+          </div>
+        </div>
+      </main>
+    );
+  }
 
   if (!procedure || !session || !currentStep) {
     return (

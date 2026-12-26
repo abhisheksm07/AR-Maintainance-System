@@ -121,6 +121,7 @@ export default function FaultMonitoringPage() {
   const [assistsLoading, setAssistsLoading] = useState(true);
   const [assistsError, setAssistsError] = useState('');
   const [scenario, setScenario] = useState('NORMAL');
+  const [actionError, setActionError] = useState('');
   const [thresholds, setThresholds] = useState({
     temperatureMaxC: 75,
     rpmMin: 1400,
@@ -199,21 +200,27 @@ export default function FaultMonitoringPage() {
   }, [machineId, loadTelemetry]);
 
   const handleScenarioChange = async (nextScenario) => {
+    setActionError('');
     try {
       await api.post(`/telemetry/${machineId}/simulate`, { scenario: nextScenario });
       setScenario(nextScenario);
       loadTelemetry();
-    } catch {
-      // Keep the last known scenario if the telemetry service is unavailable.
+    } catch (err) {
+      setActionError(
+        err.response?.data?.message || 'Unable to change the simulation scenario. Sign in or try again.'
+      );
     }
   };
 
   const handleResolveFault = async (faultId) => {
+    setActionError('');
     try {
       await api.patch(`/telemetry/faults/${faultId}/resolve`);
       loadTelemetry();
-    } catch {
-      // Leave the fault open when the update fails.
+    } catch (err) {
+      setActionError(
+        err.response?.data?.message || 'Unable to resolve this fault. Sign in or try again.'
+      );
     }
   };
 
@@ -271,6 +278,12 @@ export default function FaultMonitoringPage() {
           </Link>
         </div>
       </div>
+
+      {actionError && (
+        <div className="alert-error" role="alert" style={{ marginBottom: '1rem' }}>
+          {actionError}
+        </div>
+      )}
 
       <section className="scenario-bar" aria-label="Simulation scenarios">
         <div className="scenario-info">

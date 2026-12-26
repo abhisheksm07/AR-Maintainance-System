@@ -9,6 +9,10 @@ import {
   evaluateAndRecordTelemetry
 } from '../services/telemetryEngine.js';
 import { getDatasetInfo, getNextReplaySample } from '../data/benchmarkDatasets.js';
+import {
+  requireAuth,
+  requireAuthOrUnityLaunchToken
+} from '../middleware/authMiddleware.js';
 
 const router = express.Router();
 
@@ -37,7 +41,7 @@ router.get('/:machineId/dataset-info', (req, res) => {
   res.json({ machineId, datasetInfo: getDatasetInfo(machineId) });
 });
 
-router.post('/:machineId/simulate', async (req, res) => {
+router.post('/:machineId/simulate', requireAuth, async (req, res) => {
   try {
     const machineId = req.params.machineId.toUpperCase();
     const { scenario } = req.body;
@@ -61,7 +65,7 @@ router.post('/:machineId/simulate', async (req, res) => {
   }
 });
 
-router.patch('/faults/:faultId/resolve', async (req, res) => {
+router.patch('/faults/:faultId/resolve', requireAuth, async (req, res) => {
   try {
     const fault = await FaultRecord.findByIdAndUpdate(
       req.params.faultId,
@@ -84,17 +88,30 @@ router.patch('/faults/:faultId/resolve', async (req, res) => {
   }
 });
 
-router.patch('/:machineId/faults/resolve-component', async (req, res) => {
+router.patch(
+  '/:machineId/faults/resolve-component',
+  requireAuthOrUnityLaunchToken,
+  async (req, res) => {
   try {
     const machineId = req.params.machineId.toUpperCase();
-    const {
-      componentKey,
-      resolutionNotes,
-      completedSteps,
-      technicianName = 'Senior Field Technician',
-      technicianBadgeId = 'TECH-104',
-      executionMode = 'UNITY_DIGITAL_TWIN'
-    } = req.body;
+    const { componentKey, resolutionNotes, completedSteps } = req.body;
+
+    let technicianName;
+    let technicianBadgeId;
+    let executionMode;
+    if (req.authKind === 'unity') {
+      const tokenMachineId = String(req.unitySession.machineId || '').toUpperCase();
+      if (tokenMachineId !== machineId) {
+        return res.status(403).json({ message: 'Unity launch token does not match this machine' });
+      }
+      technicianName = req.unitySession.technicianName || 'Unity Technician';
+      technicianBadgeId = req.unitySession.badgeId || 'UNITY';
+      executionMode = `UNITY_${req.unitySession.mode}`;
+    } else {
+      technicianName = req.user.name || req.user.email || 'Field Technician';
+      technicianBadgeId = req.user.badgeId || 'TECH-000';
+      executionMode = 'WEB';
+    }
 
     if (!componentKey) {
       return res.status(400).json({ message: 'componentKey is required' });
@@ -181,7 +198,8 @@ router.patch('/:machineId/faults/resolve-component', async (req, res) => {
   } catch (error) {
     res.status(500).json({ message: 'Failed to resolve component faults', error: error.message });
   }
-});
+  }
+);
 
 router.get('/:machineId/live', async (req, res) => {
   try {

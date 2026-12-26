@@ -27,6 +27,7 @@ namespace IndusXR.DigitalTwin
         public Button closeInspectorButton;
 
         private MotorComponentNode _selectedNode;
+        private IndusXRBootstrapper _bootstrapper;
         private int _resolutionStage = 0;
         private bool _isSubmitting = false;
         private System.Collections.Generic.List<CompletedStepDto> _completedSteps = new System.Collections.Generic.List<CompletedStepDto>();
@@ -43,6 +44,12 @@ namespace IndusXR.DigitalTwin
 
         private void Start()
         {
+            _bootstrapper = GetComponent<IndusXRBootstrapper>();
+            if (_bootstrapper == null)
+            {
+                _bootstrapper = FindObjectOfType<IndusXRBootstrapper>();
+            }
+
             if (inspectorPanel != null)
             {
                 inspectorPanel.SetActive(false);
@@ -275,10 +282,47 @@ namespace IndusXR.DigitalTwin
             }
         }
 
+        private void HandleResolveFailure(string message)
+        {
+            _isSubmitting = false;
+            if (resolveFaultButton != null) resolveFaultButton.interactable = true;
+
+            // Restore the final step so the technician can retry after fixing auth/network.
+            _resolutionStage = 2;
+            if (_completedSteps.Count > 0)
+            {
+                _completedSteps.RemoveAt(_completedSteps.Count - 1);
+            }
+
+            UpdateInspectorDisplay();
+            if (faultStatusText != null)
+            {
+                faultStatusText.text += $"\n<color=#F87171><b>ERROR:</b> {message}</color>";
+            }
+            UpdateHudBanner($"Fault Resolution Failed: {message}");
+            Debug.LogError($"[IndusXR] Failed to resolve fault for component: {message}");
+        }
+
         private IEnumerator ResolveFaultRequest(string componentKey)
         {
             _isSubmitting = true;
             if (resolveFaultButton != null) resolveFaultButton.interactable = false;
+
+            if (_bootstrapper == null)
+            {
+                _bootstrapper = GetComponent<IndusXRBootstrapper>();
+                if (_bootstrapper == null)
+                {
+                    _bootstrapper = FindObjectOfType<IndusXRBootstrapper>();
+                }
+            }
+
+            string launchToken = _bootstrapper != null ? _bootstrapper.ActiveLaunchToken : null;
+            if (string.IsNullOrWhiteSpace(launchToken))
+            {
+                HandleResolveFailure("Unity launch token unavailable. Relaunch from the web portal.");
+                yield break;
+            }
 
             string baseUrl = telemetrySync.apiBaseUrl;
             string machineId = telemetrySync.machineId;
@@ -287,12 +331,10 @@ namespace IndusXR.DigitalTwin
 
             string url = $"{baseUrl.TrimEnd('/')}/telemetry/{machineId}/faults/resolve-component";
 
+            // Identity and execution mode are derived on the server from the verified launch token.
             string json = JsonConvert.SerializeObject(new
             {
                 componentKey = componentKey,
-                technicianName = technicianName,
-                technicianBadgeId = technicianBadgeId,
-                executionMode = "UNITY_DIGITAL_TWIN",
                 completedSteps = _completedSteps,
                 resolutionNotes = $"Completed 3-step guided resolution for {componentKey} via Unity Digital Twin"
             });
@@ -302,14 +344,14 @@ namespace IndusXR.DigitalTwin
             req.uploadHandler = new UploadHandlerRaw(bodyRaw);
             req.downloadHandler = new DownloadHandlerBuffer();
             req.SetRequestHeader("Content-Type", "application/json");
+            req.SetRequestHeader("Authorization", $"Bearer {launchToken.Trim()}");
 
             yield return req.SendWebRequest();
 
-            _isSubmitting = false;
-            if (resolveFaultButton != null) resolveFaultButton.interactable = true;
-
             if (req.result == UnityWebRequest.Result.Success)
             {
+                _isSubmitting = false;
+                if (resolveFaultButton != null) resolveFaultButton.interactable = true;
                 Debug.Log($"[IndusXR] Successfully resolved fault for component {componentKey} with 3-step audit");
                 UpdateHudBanner("Fault Resolved & Audit Logged Successfully!");
                 if (motorController != null)
@@ -321,10 +363,18 @@ namespace IndusXR.DigitalTwin
                 _completedSteps.Clear();
                 UpdateInspectorDisplay();
             }
+            else if (req.responseCode == 401 || req.responseCode == 403)
+            {
+                HandleResolveFailure(
+                    $"Authorization failed ({req.responseCode}). The Unity launch token is invalid or expired; relaunch from the web portal."
+                );
+            }
             else
             {
-                Debug.LogError($"[IndusXR] Failed to resolve fault for {componentKey}: {req.error}");
-                UpdateHudBanner($"Fault Resolution Failed: {req.error}");
+                string reason = string.IsNullOrEmpty(req.error)
+                    ? $"HTTP {req.responseCode}"
+                    : $"HTTP {req.responseCode}: {req.error}";
+                HandleResolveFailure(reason);
             }
         }
     }

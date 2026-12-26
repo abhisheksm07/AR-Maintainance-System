@@ -4,19 +4,21 @@ import jwt from 'jsonwebtoken';
 import User from '../models/User.js';
 import { requireAuth } from '../middleware/authMiddleware.js';
 
+import { getJwtSecret } from '../middleware/authMiddleware.js';
+
 const router = express.Router();
 
 function signUserToken(user) {
   return jwt.sign(
     { id: user._id, email: user.email, name: user.name, role: user.role, badgeId: user.badgeId },
-    process.env.JWT_SECRET || 'indusxr_super_secret_jwt_key_2026',
+    getJwtSecret(),
     { expiresIn: '12h' }
   );
 }
 
 router.post('/register', async (req, res) => {
   try {
-    const { name, email, password, role, badgeId } = req.body;
+    const { name, email, password, badgeId } = req.body;
     if (!name || !email || !password || !badgeId) {
       return res.status(400).json({ message: 'Name, email, password, and badgeId are required' });
     }
@@ -29,7 +31,7 @@ router.post('/register', async (req, res) => {
       name,
       email: email.toLowerCase(),
       passwordHash,
-      role: role === 'ADMIN' ? 'ADMIN' : 'TECHNICIAN',
+      role: 'TECHNICIAN',
       badgeId
     });
     const token = signUserToken(user);

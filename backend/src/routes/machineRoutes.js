@@ -208,7 +208,7 @@ router.post('/', requireAuth, requireAdmin, async (req, res) => {
 });
 
 // PATCH /api/machines/:machineId/thresholds - Update fault detection thresholds
-router.patch('/:machineId/thresholds', requireAuth, async (req, res) => {
+router.patch('/:machineId/thresholds', requireAuth, requireAdmin, async (req, res) => {
   try {
     const machineId = req.params.machineId.toUpperCase();
     const machine = await Machine.findOne({ machineId });
