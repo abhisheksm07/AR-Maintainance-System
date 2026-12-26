@@ -3,9 +3,45 @@ import MaintenanceProcedure from '../models/MaintenanceProcedure.js';
 import MaintenanceHistory from '../models/MaintenanceHistory.js';
 import Machine from '../models/Machine.js';
 import FaultRecord from '../models/FaultRecord.js';
+import TroubleshootGuide from '../models/TroubleshootGuide.js';
 import { setSimulationScenario } from '../services/telemetryEngine.js';
 
 const router = express.Router();
+
+// GET /api/maintenance/assists - Browse & filter troubleshooting guides across all machine types
+router.get('/assists', async (req, res) => {
+  try {
+    const { machineId, category, severity, faultType, q } = req.query;
+    const query = {};
+    if (machineId && machineId !== 'ALL') query.machineId = machineId.trim().toUpperCase();
+    if (category && category !== 'ALL') query.category = category.trim();
+    if (severity && severity !== 'ALL') query.severity = severity.trim().toUpperCase();
+    if (faultType && faultType !== 'ALL') query.faultType = faultType.trim().toUpperCase();
+    if (q && q.trim()) {
+      const regex = new RegExp(q.trim(), 'i');
+      query.$or = [
+        { title: regex },
+        { summary: regex },
+        { symptoms: regex },
+        { likelyCauses: regex },
+        { immediateFixes: regex },
+        { affectedComponentKey: regex },
+        { faultType: regex },
+        { category: regex }
+      ];
+    }
+
+    const severityRank = { CRITICAL: 0, WARNING: 1, ADVISORY: 2 };
+    const assists = (await TroubleshootGuide.find(query).lean()).sort((a, b) => {
+      if (a.machineId !== b.machineId) return a.machineId.localeCompare(b.machineId);
+      return (severityRank[a.severity] ?? 9) - (severityRank[b.severity] ?? 9);
+    });
+
+    res.json({ count: assists.length, assists });
+  } catch (error) {
+    res.status(500).json({ message: 'Failed to load troubleshooting catalog', error: error.message });
+  }
+});
 
 // GET /api/maintenance/procedures/:procedureCode
 router.get('/procedures/:procedureCode', async (req, res) => {

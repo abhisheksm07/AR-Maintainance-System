@@ -1,6 +1,45 @@
-﻿import React, { useEffect, useState, useCallback } from 'react';
+﻿import React, { useCallback, useEffect, useState } from 'react';
 import { io } from 'socket.io-client';
+import {
+  CheckCircle2,
+  Clock3,
+  FileClock,
+  Glasses,
+  History,
+  RefreshCw,
+  Wrench,
+  XCircle
+} from 'lucide-react';
 import api from '../services/api.js';
+
+const STATUS_CLASS = {
+  COMPLETED: 'badge-ok',
+  IN_PROGRESS: 'badge-warn',
+  ABORTED: 'badge-crit'
+};
+
+function initialsOf(name = '') {
+  return (
+    name
+      .split(' ')
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0])
+      .join('')
+      .toUpperCase() || 'OP'
+  );
+}
+
+function formatStamp(value) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return { date: '—', time: '' };
+  }
+  return {
+    date: date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+    time: date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false })
+  };
+}
 
 export default function MaintenanceHistoryPage() {
   const [history, setHistory] = useState([]);
@@ -11,6 +50,8 @@ export default function MaintenanceHistoryPage() {
     try {
       const res = await api.get('/maintenance/history');
       setHistory(res.data.history || []);
+    } catch {
+      // Keep the last known audit trail when a background refresh fails.
     } finally {
       if (!silent) setLoading(false);
     }
@@ -33,7 +74,7 @@ export default function MaintenanceHistoryPage() {
   const parseNotes = (h) => {
     const notes = h.notes || '';
     const parts = notes.split(' | ').map((p) => p.trim());
-    let mainNote = parts[0] || 'Resolved component fault';
+    const mainNote = parts[0] || 'Resolved component fault';
     let component = '';
     let cleared = '';
 
@@ -50,73 +91,232 @@ export default function MaintenanceHistoryPage() {
     return { mainNote, component, cleared, steps };
   };
 
+  const completedCount = history.filter((item) => item.status === 'COMPLETED').length;
+  const openCount = history.filter((item) => item.status === 'IN_PROGRESS').length;
+  const xrCount = history.filter((item) => item.executionMode && item.executionMode !== 'WEB').length;
+
   return (
     <main className="page-container">
-      <div className="page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <div>
-          <h1>Maintenance Audit Log & Progress History</h1>
-          <p>Tracks technician work orders and 3D component fault resolutions across Web, Unity Digital Twin, AR, and VR sessions.</p>
+      <div className="page-header">
+        <div className="page-heading">
+          <span className="eyebrow">Audit trail · Session ledger</span>
+          <h1>
+            Maintenance <span className="title-accent">history</span>
+          </h1>
+          <p>
+            Every technician work order and 3D component fault resolution, captured across Web, Unity
+            Digital Twin, AR, and VR sessions.
+          </p>
         </div>
-        <button className="btn btn-secondary" onClick={() => loadHistory(false)} disabled={loading}>
-          {loading ? 'Refreshing...' : 'Refresh Audit Log'}
-        </button>
+        <div className="page-actions">
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => loadHistory(false)}
+            disabled={loading}
+          >
+            <RefreshCw size={15} className={loading ? 'spin' : undefined} />
+            {loading ? 'Refreshing…' : 'Refresh audit log'}
+          </button>
+        </div>
       </div>
 
-      <div className="card">
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Machine ID</th>
-              <th>Procedure / Action</th>
-              <th>Technician</th>
-              <th>Execution Mode</th>
-              <th>Resolution / Audit Notes</th>
-              <th>Status</th>
-              <th>Timestamp</th>
-            </tr>
-          </thead>
-          <tbody>
-            {history.map((h) => {
-              const parsed = parseNotes(h);
-              const stepCount = parsed.steps.length || 3;
-              return (
-                <tr key={h._id}>
-                  <td className="mono"><strong>{h.machineId}</strong></td>
-                  <td className="mono">{h.procedureCode}</td>
-                  <td>{h.technicianName} ({h.technicianBadgeId})</td>
-                  <td>
-                    <span className={`badge ${h.executionMode === 'UNITY_DIGITAL_TWIN' ? 'badge-warn' : 'badge-info'}`}>
-                      {h.executionMode}
-                    </span>
-                  </td>
-                  <td style={{ fontSize: '0.82rem', maxWidth: '340px' }}>
-                    <div><strong>{parsed.mainNote}</strong></div>
-                    {parsed.component && <div style={{ color: '#38bdf8', marginTop: '2px' }}>Component: {parsed.component}</div>}
-                    {parsed.cleared && <div style={{ color: '#f87171', marginTop: '2px' }}>Cleared Faults: {parsed.cleared}</div>}
-                    {parsed.steps.length > 0 && (
-                      <ul style={{ margin: '4px 0 0 16px', padding: 0, fontSize: '0.78rem', color: '#cbd5e1' }}>
-                        {parsed.steps.map((s, idx) => (
-                          <li key={idx}>
-                            <strong>Step {s.stepNumber || idx + 1} ({s.label || 'Step'}):</strong> {s.stateChange || 'Completed'}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </td>
-                  <td>
-                    <span className={`badge ${h.status === 'COMPLETED' ? 'badge-ok' : 'badge-warn'}`}>
-                      {h.status} ({stepCount}/3)
-                    </span>
-                  </td>
-                  <td style={{ fontSize: '0.78rem', color: '#94a3b8' }}>
-                    {new Date(h.completedAt || h.createdAt).toLocaleString()}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+      <div className="grid-4 history-stats">
+        <div className="stat-card">
+          <div className="stat-top">
+            <span className="stat-label">Total sessions logged</span>
+            <span className="stat-icon tone-blue">
+              <FileClock size={18} />
+            </span>
+          </div>
+          <div className="stat-value">{history.length}</div>
+          <div className="stat-foot">
+            <History size={13} /> Work orders in the audit ledger
+          </div>
+        </div>
+
+        <div className="stat-card">
+          <div className="stat-top">
+            <span className="stat-label">Completed procedures</span>
+            <span className="stat-icon tone-green">
+              <CheckCircle2 size={18} />
+            </span>
+          </div>
+          <div className="stat-value">{completedCount}</div>
+          <div className="stat-foot">
+            {completedCount > 0 ? 'Verified and closed on the floor' : 'No verified sessions yet'}
+          </div>
+        </div>
+
+        <div className="stat-card">
+          <div className="stat-top">
+            <span className="stat-label">In progress</span>
+            <span className="stat-icon tone-amber">
+              <Clock3 size={18} />
+            </span>
+          </div>
+          <div className="stat-value">{openCount}</div>
+          <div className="stat-foot">
+            {openCount > 0 ? 'Sessions still awaiting step verification' : 'No open sessions right now'}
+          </div>
+        </div>
+
+        <div className="stat-card is-dark">
+          <div className="stat-top">
+            <span className="stat-label">Immersive XR sessions</span>
+            <span className="stat-icon" style={{ background: 'rgba(255,90,31,0.16)', color: 'var(--accent)' }}>
+              <Glasses size={18} />
+            </span>
+          </div>
+          <div className="stat-value">{xrCount}</div>
+          <div className="stat-foot">
+            <Wrench size={13} /> Executed in Unity AR, VR, or digital twin
+          </div>
+        </div>
       </div>
+
+      <section className="card card-flush" aria-labelledby="audit-ledger-title">
+        <div className="section-head" style={{ padding: '1.3rem 1.35rem 1.05rem', marginBottom: 0 }}>
+          <div>
+            <span className="section-kicker">Chronological record</span>
+            <h2 className="section-title" id="audit-ledger-title">
+              <History size={18} /> Session audit log
+            </h2>
+            <p className="section-sub">
+              Updates arrive live as technicians finish steps and resolve component faults.
+            </p>
+          </div>
+          <span className="badge badge-neutral">{history.length} records</span>
+        </div>
+
+        {loading && history.length === 0 ? (
+          <div className="loading-state">
+            <span className="spinner" /> Loading audit trail…
+          </div>
+        ) : history.length === 0 ? (
+          <div style={{ padding: '0 1.35rem 1.4rem' }}>
+            <div className="empty-state">
+              <span className="empty-icon">
+                <History size={22} />
+              </span>
+              <h3>No maintenance sessions recorded</h3>
+              <p>
+                Start a guided procedure from any machine profile. Completed and in-progress sessions will
+                appear here automatically.
+              </p>
+            </div>
+          </div>
+        ) : (
+          <div className="table-wrap" style={{ border: 'none', borderRadius: 0, borderTop: '1px solid var(--line)' }}>
+            <table className="table audit-table">
+              <thead>
+                <tr>
+                  <th>Asset / procedure</th>
+                  <th>Technician</th>
+                  <th>Execution mode</th>
+                  <th>Resolution / audit notes</th>
+                  <th>Status</th>
+                  <th>Timestamp</th>
+                </tr>
+              </thead>
+              <tbody>
+                {history.map((record) => {
+                  const parsed = parseNotes(record);
+                  const stamp = formatStamp(record.completedAt || record.createdAt);
+                  const statusClass = STATUS_CLASS[record.status] || 'badge-neutral';
+                  const StatusIcon =
+                    record.status === 'COMPLETED'
+                      ? CheckCircle2
+                      : record.status === 'ABORTED'
+                        ? XCircle
+                        : Clock3;
+
+                  return (
+                    <tr key={record._id}>
+                      <td>
+                        <div className="audit-code">
+                          <strong>{record.machineId}</strong>
+                          <span>{record.procedureCode}</span>
+                        </div>
+                      </td>
+                      <td>
+                        <div className="tech-cell">
+                          <span className="mini-avatar">{initialsOf(record.technicianName)}</span>
+                          <div>
+                            <span className="tech-name">{record.technicianName}</span>
+                            <span className="tech-badge">{record.technicianBadgeId || 'TECH-000'}</span>
+                          </div>
+                        </div>
+                      </td>
+                      <td>
+                        <span
+                          className={`badge ${
+                            record.executionMode === 'WEB'
+                              ? 'badge-info'
+                              : record.executionMode === 'UNITY_DIGITAL_TWIN'
+                                ? 'badge-warn'
+                                : 'badge-accent'
+                          }`}
+                        >
+                          {record.executionMode || 'WEB'}
+                        </span>
+                      </td>
+                      <td>
+                        <div className="audit-note">
+                          <div className="audit-note-main">{parsed.mainNote}</div>
+                          {(parsed.component || parsed.cleared) && (
+                            <div className="audit-note-meta">
+                              {parsed.component && (
+                                <div className="audit-meta-line">
+                                  <strong>Component:</strong> {parsed.component}
+                                </div>
+                              )}
+                              {parsed.cleared && (
+                                <div className="audit-meta-line is-cleared">
+                                  <strong>Cleared faults:</strong> {parsed.cleared}
+                                </div>
+                              )}
+                            </div>
+                          )}
+                          {parsed.steps.length > 0 && (
+                            <ul className="audit-steps">
+                              {parsed.steps.map((step, index) => (
+                                <li className="audit-step" key={index}>
+                                  <strong>
+                                    Step {step.stepNumber || index + 1}
+                                    {step.label ? ` (${step.label})` : ''}:
+                                  </strong>{' '}
+                                  {step.stateChange || 'Completed'}
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+                      </td>
+                      <td>
+                        <span className={`badge ${statusClass}`}>
+                          <StatusIcon size={12} /> {(record.status || 'IN_PROGRESS').replace('_', ' ')}
+                        </span>
+                        {parsed.steps.length > 0 && (
+                          <div className="mono" style={{ marginTop: '0.35rem', fontSize: '0.56rem', color: 'var(--text-3)' }}>
+                            {parsed.steps.length} step{parsed.steps.length === 1 ? '' : 's'} logged
+                          </div>
+                        )}
+                      </td>
+                      <td>
+                        <div className="time-cell">
+                          {stamp.date}
+                          {stamp.time && <span>{stamp.time}</span>}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
     </main>
   );
 }

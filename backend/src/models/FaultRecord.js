@@ -9,6 +9,7 @@ const faultRecordSchema = new mongoose.Schema(
     observedValue: { type: Number, required: true },
     thresholdValue: { type: Number, required: true },
     affectedComponentKey: { type: String, required: true },
+    recommendedGuideCode: { type: String, default: '' },
     recommendedProcedureCode: { type: String, required: true },
     source: { type: String, enum: ['SIMULATED', 'HARDWARE'], default: 'SIMULATED' },
     resolved: { type: Boolean, default: false },

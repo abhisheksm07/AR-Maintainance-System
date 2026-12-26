@@ -4,6 +4,7 @@ import Machine from '../models/Machine.js';
 import MaintenanceProcedure from '../models/MaintenanceProcedure.js';
 import FaultRecord from '../models/FaultRecord.js';
 import SensorReading from '../models/SensorReading.js';
+import TroubleshootGuide from '../models/TroubleshootGuide.js';
 import { requireAuth, requireAdmin } from '../middleware/authMiddleware.js';
 
 const router = express.Router();
@@ -54,6 +55,64 @@ router.get('/:machineId', async (req, res) => {
     res.json({ machine, procedures, openFaults, recentReadings: recentReadings.reverse() });
   } catch (error) {
     res.status(500).json({ message: 'Failed to fetch machine details', error: error.message });
+  }
+});
+
+// GET /api/machines/:machineId/assists - Problem-by-problem fixes & triage guides for a machine
+router.get('/:machineId/assists', async (req, res) => {
+  try {
+    const rawId = req.params.machineId.trim().toUpperCase();
+    const machine = await Machine.findOne({
+      $or: [{ machineId: rawId }, { qrIdentifier: rawId }]
+    }).lean();
+
+    if (!machine) {
+      return res.status(404).json({ message: `Machine ${rawId} not found in registry` });
+    }
+
+    const { faultType, q } = req.query;
+    const query = { machineId: machine.machineId };
+    if (faultType && faultType !== 'ALL') {
+      query.faultType = faultType.trim().toUpperCase();
+    }
+    if (q && q.trim()) {
+      const regex = new RegExp(q.trim(), 'i');
+      query.$or = [
+        { title: regex },
+        { summary: regex },
+        { symptoms: regex },
+        { likelyCauses: regex },
+        { immediateFixes: regex },
+        { affectedComponentKey: regex },
+        { faultType: regex }
+      ];
+    }
+
+    const [guides, openFaults] = await Promise.all([
+      TroubleshootGuide.find(query).lean(),
+      FaultRecord.find({ machineId: machine.machineId, resolved: false }).lean()
+    ]);
+
+    const activeFaultTypes = new Set(openFaults.map((f) => f.faultType));
+    const severityRank = { CRITICAL: 0, WARNING: 1, ADVISORY: 2 };
+
+    const sorted = guides
+      .map((g) => ({
+        ...g,
+        isActiveFault: activeFaultTypes.has(g.faultType)
+      }))
+      .sort((a, b) => {
+        if (a.isActiveFault !== b.isActiveFault) return a.isActiveFault ? -1 : 1;
+        return (severityRank[a.severity] ?? 9) - (severityRank[b.severity] ?? 9);
+      });
+
+    res.json({
+      machineId: machine.machineId,
+      count: sorted.length,
+      assists: sorted
+    });
+  } catch (error) {
+    res.status(500).json({ message: 'Failed to load troubleshooting guides', error: error.message });
   }
 });
 

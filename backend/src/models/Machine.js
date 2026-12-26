@@ -31,6 +31,8 @@ const machineSchema = new mongoose.Schema(
     modelNumber: { type: String, required: true, trim: true },
     manufacturer: { type: String, default: 'ABB Industrial Drives' },
     location: { type: String, default: 'Plant Floor - Bay 1' },
+    industrySector: { type: String, default: 'General Manufacturing' },
+    useCases: { type: [String], default: [] },
     status: {
       type: String,
       enum: ['OPERATIONAL', 'WARNING', 'CRITICAL', 'MAINTENANCE'],

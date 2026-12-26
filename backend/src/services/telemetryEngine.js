@@ -13,6 +13,48 @@ export function getSimulationScenario(machineId) {
   return simOverrides.get(machineId.toUpperCase()) || 'NORMAL';
 }
 
+// Data-driven fault routing map per machineId (add new machines here instead of chaining ternaries)
+const DEFAULT_FAULT_ROUTE = {
+  overheatComp: 'CoolingFan',
+  overheatGuide: 'GUIDE-MTR-OVERHEAT',
+  vibComp: 'Bearings',
+  vibGuide: 'GUIDE-MTR-VIBRATION',
+  torqueComp: 'Shaft',
+  torqueGuide: 'GUIDE-MTR-OVERLOAD',
+  proc: 'PROC-MTR-OVERHEAT-01'
+};
+
+export const FAULT_ROUTING_MAP = {
+  'MACHINE-001': DEFAULT_FAULT_ROUTE,
+  'MACHINE-002': {
+    overheatComp: 'VoluteCasing',
+    overheatGuide: 'GUIDE-PMP-OVERHEAT',
+    vibComp: 'Impeller',
+    vibGuide: 'GUIDE-PMP-CAVITATION',
+    torqueComp: 'PumpShaft',
+    torqueGuide: 'GUIDE-PMP-OVERLOAD',
+    proc: 'PROC-PMP-CAVITATION-01'
+  },
+  'MACHINE-003': {
+    overheatComp: 'Aftercooler',
+    overheatGuide: 'GUIDE-CMP-OVERHEAT',
+    vibComp: 'ScrewRotors',
+    vibGuide: 'GUIDE-CMP-VIBRATION',
+    torqueComp: 'DriveMotor',
+    torqueGuide: 'GUIDE-CMP-OVERLOAD',
+    proc: 'PROC-CMP-OVERPRESSURE-01'
+  },
+  'MACHINE-004': {
+    overheatComp: 'OilSumpBreather',
+    overheatGuide: 'GUIDE-GBX-OVERHEAT',
+    vibComp: 'HelicalBullGear',
+    vibGuide: 'GUIDE-GBX-GEAR-WEAR',
+    torqueComp: 'OutputShaft',
+    torqueGuide: 'GUIDE-GBX-OVERLOAD',
+    proc: 'PROC-GBX-WEAR-01'
+  }
+};
+
 export async function evaluateAndRecordTelemetry(machine, rawMetrics, io) {
   const thresholds = machine.sensorConfig?.thresholds || {
     temperatureMaxC: 75,
@@ -25,34 +67,7 @@ export async function evaluateAndRecordTelemetry(machine, rawMetrics, io) {
   let operatingStatus = 'NORMAL';
   const detectedFaults = [];
 
-  const faultMap =
-    machine.machineId === 'MACHINE-002'
-      ? {
-          overheatComp: 'VoluteCasing',
-          vibComp: 'BearingHousing',
-          torqueComp: 'PumpShaft',
-          proc: 'PROC-PMP-CAVITATION-01'
-        }
-      : machine.machineId === 'MACHINE-003'
-      ? {
-          overheatComp: 'AirendHousing',
-          vibComp: 'ScrewRotors',
-          torqueComp: 'DriveMotor',
-          proc: 'PROC-CMP-OVERPRESSURE-01'
-        }
-      : machine.machineId === 'MACHINE-004'
-      ? {
-          overheatComp: 'OilSumpBreather',
-          vibComp: 'TaperedBearings',
-          torqueComp: 'HelicalBullGear',
-          proc: 'PROC-GBX-WEAR-01'
-        }
-      : {
-          overheatComp: 'CoolingFan',
-          vibComp: 'Bearings',
-          torqueComp: 'Shaft',
-          proc: 'PROC-MTR-OVERHEAT-01'
-        };
+  const faultMap = FAULT_ROUTING_MAP[machine.machineId] || DEFAULT_FAULT_ROUTE;
 
   if (rawMetrics.temperatureC > thresholds.temperatureMaxC) {
     operatingStatus = 'CRITICAL';
@@ -63,6 +78,7 @@ export async function evaluateAndRecordTelemetry(machine, rawMetrics, io) {
       observedValue: rawMetrics.temperatureC,
       thresholdValue: thresholds.temperatureMaxC,
       affectedComponentKey: faultMap.overheatComp,
+      recommendedGuideCode: faultMap.overheatGuide,
       recommendedProcedureCode: faultMap.proc
     });
   }
@@ -76,6 +92,7 @@ export async function evaluateAndRecordTelemetry(machine, rawMetrics, io) {
       observedValue: rawMetrics.vibrationMmS,
       thresholdValue: thresholds.vibrationMaxMmS,
       affectedComponentKey: faultMap.vibComp,
+      recommendedGuideCode: faultMap.vibGuide,
       recommendedProcedureCode: faultMap.proc
     });
   }
@@ -89,6 +106,7 @@ export async function evaluateAndRecordTelemetry(machine, rawMetrics, io) {
       observedValue: rawMetrics.torqueNm,
       thresholdValue: thresholds.torqueMaxNm,
       affectedComponentKey: faultMap.torqueComp,
+      recommendedGuideCode: faultMap.torqueGuide,
       recommendedProcedureCode: faultMap.proc
     });
   }

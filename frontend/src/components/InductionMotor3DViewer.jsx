@@ -1,17 +1,40 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { getMachine3DConfig, isAnchorMesh } from '../data/machine3DConfig.js';
 
 /**
- * Multi-Machine Interactive 3D Digital Twin (Three.js)
- * Renders bright, component-level 7-part CAD assemblies for:
- * - MACHINE-001: 3-Phase Electric Induction Motor
- * - MACHINE-002: Centrifugal Process Pump
- * - MACHINE-003: Rotary Screw Air Compressor
+ * Real-scale PBR 3D Digital Twin Viewer (Three.js)
+ * Loads realistic named-part GLB assemblies driven by `machine3DConfig.js`:
+ * - PMREMGenerator + RoomEnvironment IBL reflections for realistic PBR metals
+ * - Name-based component mapping for click-to-inspect, highlight, X-ray & explode
+ * - True coaxial pivot wrapping so shafts, rotors, fans, impellers & gears spin in place
  */
+
+// Refine raw glTF materials slightly so metals/dielectrics catch studio reflections nicely
+function enhanceMaterial(mat, rawName = '') {
+  const n = rawName.toLowerCase();
+  if (!mat) return;
+
+  if (n.includes('coil') || n.includes('winding')) {
+    mat.metalness = Math.max(mat.metalness ?? 0, 0.85);
+    mat.roughness = Math.min(mat.roughness ?? 1, 0.28);
+  } else if (n.includes('shaft') || n.includes('key') || n.includes('bearing') || n.includes('gear') || n.includes('pinion') || n.includes('bolt') || n.includes('piston') || n.includes('blade') || n.includes('impeller')) {
+    mat.metalness = Math.max(mat.metalness ?? 0, 0.82);
+    mat.roughness = Math.min(mat.roughness ?? 1, 0.30);
+  } else if (n.includes('frame') || n.includes('housing') || n.includes('casing') || n.includes('shield') || n.includes('tank') || n.includes('receiver')) {
+    mat.metalness = Math.max(mat.metalness ?? 0, 0.35);
+    mat.roughness = Math.min(mat.roughness ?? 1, 0.45);
+  } else if (n.includes('sight glass') || n.includes('oil')) {
+    mat.roughness = Math.min(mat.roughness ?? 1, 0.18);
+  }
+}
+
 export default function InductionMotor3DViewer({
   machineId = 'MACHINE-001',
+  modelUrl = '',
   highlightedComponent = '',
   xray = false,
   exploded = false,
@@ -25,6 +48,8 @@ export default function InductionMotor3DViewer({
   onSelectComponent
 }) {
   const mountRef = useRef(null);
+  const [loadState, setLoadState] = useState({ loading: true, error: '', partsCount: 0 });
+
   const stateRef = useRef({
     highlightedComponent,
     xray,
@@ -34,8 +59,13 @@ export default function InductionMotor3DViewer({
     modelOffset,
     autoRotate
   });
+  const onSelectRef = useRef(onSelectComponent);
   const controlsRef = useRef(null);
   const cameraRef = useRef(null);
+
+  useEffect(() => {
+    onSelectRef.current = onSelectComponent;
+  }, [onSelectComponent]);
 
   useEffect(() => {
     stateRef.current = {
@@ -54,7 +84,7 @@ export default function InductionMotor3DViewer({
 
   useEffect(() => {
     if (resetSignal > 0 && controlsRef.current && cameraRef.current) {
-      cameraRef.current.position.set(2.5, 1.8, 3.2);
+      cameraRef.current.position.set(2.8, 1.9, 3.2);
       controlsRef.current.target.set(0, 0, 0);
       controlsRef.current.update();
     }
@@ -64,345 +94,341 @@ export default function InductionMotor3DViewer({
     const container = mountRef.current;
     if (!container) return;
 
+    let disposed = false;
+    setLoadState({ loading: true, error: '', partsCount: 0 });
+
     const scene = new THREE.Scene();
-    scene.background = transparentBackground ? null : new THREE.Color(0xeef2f7);
+    scene.background = transparentBackground ? null : new THREE.Color(0xf5f1e8);
 
-    const camera = new THREE.PerspectiveCamera(
-      44,
-      container.clientWidth / container.clientHeight,
-      0.1,
-      100
-    );
-    camera.position.set(2.5, 1.8, 3.2);
+    const width = container.clientWidth || 640;
+    const height = container.clientHeight || 420;
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: transparentBackground });
+    const camera = new THREE.PerspectiveCamera(40, width / height, 0.05, 100);
+    camera.position.set(2.8, 1.9, 3.2);
+
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      alpha: transparentBackground,
+      powerPreference: 'high-performance'
+    });
     if (transparentBackground) {
       renderer.setClearColor(0x000000, 0);
     }
-    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.setSize(width, height);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.25;
+    renderer.toneMappingExposure = 1.08;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.shadowMap.enabled = !transparentBackground;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.appendChild(renderer.domElement);
 
-    scene.add(new THREE.HemisphereLight(0xffffff, 0xcbd5e1, 1.35));
-    const keyLight = new THREE.DirectionalLight(0xffffff, 1.8);
-    keyLight.position.set(4, 6, 5);
+    // Studio Image-Based Lighting (IBL) via RoomEnvironment so metallic PBR materials look realistic
+    const pmremGenerator = new THREE.PMREMGenerator(renderer);
+    const envTex = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environment = envTex;
+
+    // Three-point studio lighting rig (warm light studio)
+    scene.add(new THREE.HemisphereLight(0xfffdf8, 0xb8b2a3, 0.8));
+
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.65);
+    keyLight.position.set(4.5, 6.5, 5.0);
+    if (!transparentBackground) {
+      keyLight.castShadow = true;
+      keyLight.shadow.mapSize.set(1024, 1024);
+      keyLight.shadow.camera.near = 1;
+      keyLight.shadow.camera.far = 20;
+      const d = 3.2;
+      keyLight.shadow.camera.left = -d;
+      keyLight.shadow.camera.right = d;
+      keyLight.shadow.camera.top = d;
+      keyLight.shadow.camera.bottom = -d;
+      keyLight.shadow.bias = -0.0005;
+    }
     scene.add(keyLight);
-    const rimLight = new THREE.DirectionalLight(0xe0f2fe, 1.1);
-    rimLight.position.set(-4, 3, -4);
+
+    const fillLight = new THREE.DirectionalLight(0xdbeafe, 0.75);
+    fillLight.position.set(-4.5, 3.0, -3.5);
+    scene.add(fillLight);
+
+    const rimLight = new THREE.DirectionalLight(0xfff7ed, 0.55);
+    rimLight.position.set(-2.0, 2.5, 4.5);
     scene.add(rimLight);
 
     if (!transparentBackground) {
-      const grid = new THREE.GridHelper(8, 20, 0x94a3b8, 0xcbd5e1);
-      grid.position.y = -1.05;
+      const floorGeo = new THREE.CircleGeometry(6, 48);
+      const floorMat = new THREE.ShadowMaterial({ opacity: 0.14 });
+      const floor = new THREE.Mesh(floorGeo, floorMat);
+      floor.rotation.x = -Math.PI / 2;
+      floor.position.y = -0.95;
+      floor.receiveShadow = true;
+      scene.add(floor);
+
+      const grid = new THREE.GridHelper(8, 20, 0xc7c0b0, 0xe2ddd0);
+      grid.position.y = -0.952;
+      grid.material.transparent = true;
+      grid.material.opacity = 0.45;
       scene.add(grid);
     }
 
     const machineGroup = new THREE.Group();
     scene.add(machineGroup);
 
-    const partMaterials = {};
-    const makeMat = (key, color, metalness = 0.45, roughness = 0.3, transparent = false, opacity = 1) => {
-      const m = new THREE.MeshStandardMaterial({
-        color,
-        metalness,
-        roughness,
-        transparent,
-        opacity
-      });
-      partMaterials[key] = m;
-      return m;
-    };
-
-    const tagMesh = (mesh, componentKey) => {
-      mesh.userData = { componentKey };
-      return mesh;
-    };
-
-    // Track per-machine animated parts & exploded offsets
     const explodeNodes = []; // { obj, basePos, offset }
-    const spinNodes = []; // { obj, axis }
-    const glbMeshEntries = []; // { mat, componentKey }
-    let outerShellMat = null;
+    const meshEntries = []; // { mat, componentKey, isShell, baseOpacity, baseTransparent }
+    const spinPivots = []; // { pivot, speed }
 
-    if (machineId === 'MACHINE-004') {
-      // ================== REAL GLB ASSET (GEARBOX ASSEMBLY) ==================
-      const loader = new GLTFLoader();
-      const gbxKeys = [
-        'GearboxHousing',
-        'InputPinion',
-        'HelicalBullGear',
-        'OutputShaft',
-        'TaperedBearings',
-        'OilSumpBreather',
-        'OilSeals'
-      ];
-      loader.load('/assets/models/gearbox_assy.glb', (gltf) => {
-        const model = gltf.scene;
-        const box = new THREE.Box3().setFromObject(model);
-        const size = box.getSize(new THREE.Vector3());
-        const center = box.getCenter(new THREE.Vector3());
-        const maxDim = Math.max(size.x, size.y, size.z) || 1;
-        const scale = 2.3 / maxDim;
+    const cfg = getMachine3DConfig(machineId, modelUrl);
+    const modelPath = modelUrl || cfg.modelUrl;
+    const loader = new GLTFLoader();
 
-        model.scale.setScalar(scale);
-        model.position.sub(center.multiplyScalar(scale));
+    loader.load(
+      modelPath,
+      (gltf) => {
+        if (disposed) return;
 
-        let idx = 0;
-        model.traverse((child) => {
+        const root = gltf.scene;
+        root.updateMatrixWorld(true);
+
+        // Compute normalized scale & centering in raw assembly space
+        const fullBox = new THREE.Box3().setFromObject(root);
+        const fullSize = fullBox.getSize(new THREE.Vector3());
+        const fullCenter = fullBox.getCenter(new THREE.Vector3());
+        const maxDim = Math.max(fullSize.x, fullSize.y, fullSize.z) || 1;
+        const normScale = 2.5 / maxDim;
+
+        // Collect all meshes once before reparenting into pivots
+        const collectedMeshes = [];
+        root.traverse((child) => {
           if (child.isMesh) {
-            const key = gbxKeys[idx % gbxKeys.length];
-            idx++;
-            child.userData = { componentKey: key };
-
-            const mat = child.material ? child.material.clone() : new THREE.MeshStandardMaterial({ color: 0x64748b });
-            mat.transparent = true;
-            mat.opacity = 1;
-            child.material = mat;
-            glbMeshEntries.push({ mat, componentKey: key });
-
-            // Compute radial explode vector from model center
-            const meshBox = new THREE.Box3().setFromObject(child);
-            const meshCenter = meshBox.getCenter(new THREE.Vector3());
-            const dir = meshCenter.clone().normalize();
-            if (dir.lengthSq() < 0.01) dir.set(0, 1, 0);
-            explodeNodes.push({
-              obj: child,
-              basePos: child.position.clone(),
-              offset: dir.multiplyScalar(0.45 / scale)
-            });
+            collectedMeshes.push(child);
           }
         });
 
-        machineGroup.add(model);
-      });
-    } else if (machineId === 'MACHINE-002') {
-      // ================== CENTRIFUGAL PROCESS PUMP ==================
-      outerShellMat = makeMat('VoluteCasing', 0x2563eb, 0.35, 0.32, true, 0.92);
-      const voluteGroup = new THREE.Group();
-      const voluteBody = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.72, 0.48, 32), outerShellMat), 'VoluteCasing');
-      voluteBody.rotation.z = Math.PI / 2;
-      const dischargePipe = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.8, 20), outerShellMat), 'VoluteCasing');
-      dischargePipe.position.set(0, 0.68, 0);
-      const dischargeFlange = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.08, 24), outerShellMat), 'VoluteCasing');
-      dischargeFlange.position.set(0, 1.06, 0);
-      voluteGroup.position.set(-0.55, 0, 0);
-      voluteGroup.add(voluteBody, dischargePipe, dischargeFlange);
-      machineGroup.add(voluteGroup);
-      explodeNodes.push({ obj: voluteGroup, basePos: voluteGroup.position.clone(), offset: new THREE.Vector3(-0.35, 0.45, 0) });
+        const assemblyGroup = new THREE.Group();
+        assemblyGroup.scale.setScalar(normScale);
+        assemblyGroup.position.set(
+          -fullCenter.x * normScale,
+          -fullCenter.y * normScale,
+          -fullCenter.z * normScale
+        );
+        machineGroup.add(assemblyGroup);
 
-      const impMat = makeMat('Impeller', 0xf97316, 0.55, 0.25, true, 1);
-      const impGroup = new THREE.Group();
-      impGroup.position.set(-0.55, 0, 0);
-      const impHub = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.24, 24), impMat), 'Impeller');
-      impHub.rotation.z = Math.PI / 2;
-      impGroup.add(impHub);
-      for (let i = 0; i < 6; i++) {
-        const vane = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.44, 0.05), impMat), 'Impeller');
-        const a = (i / 6) * Math.PI * 2;
-        vane.position.set(0, Math.cos(a) * 0.32, Math.sin(a) * 0.32);
-        vane.rotation.x = a;
-        impGroup.add(vane);
+        // Prepare coaxial spin pivots so baked-offset meshes spin around their true shaft centerline
+        const spinBuckets = new Map();
+        const nonSpinMeshes = [];
+
+        for (const mesh of collectedMeshes) {
+          const rawName = mesh.name || mesh.parent?.name || '';
+          const spinInfo = cfg.getSpinGroup(rawName.toLowerCase());
+          if (spinInfo) {
+            if (!spinBuckets.has(spinInfo.group)) {
+              spinBuckets.set(spinInfo.group, { speed: spinInfo.speed, meshes: [] });
+            }
+            spinBuckets.get(spinInfo.group).meshes.push({ mesh, rawName });
+          } else {
+            nonSpinMeshes.push({ mesh, rawName });
+          }
+        }
+
+        const setupMeshVisuals = (mesh, rawName) => {
+          const lower = rawName.toLowerCase();
+          const compKey = cfg.mapPart(lower);
+          const isShell = cfg.isOuterShell(lower);
+          const isAnchor = isAnchorMesh(rawName);
+
+          mesh.userData = { componentKey: compKey, partName: rawName };
+          mesh.castShadow = !transparentBackground;
+          mesh.receiveShadow = !transparentBackground;
+
+          const baseMat = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+          const mat = baseMat
+            ? baseMat.clone()
+            : new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.5, roughness: 0.4 });
+          enhanceMaterial(mat, rawName);
+
+          const baseOpacity = mat.opacity ?? 1;
+          const baseTransparent = Boolean(mat.transparent);
+          mesh.material = mat;
+
+          meshEntries.push({
+            mat,
+            componentKey: compKey,
+            isShell,
+            baseOpacity,
+            baseTransparent
+          });
+
+          // Hide Engine-X studio stand in camera AR mode so only the machine floats on camera
+          if (transparentBackground && rawName.toLowerCase().includes('display stand')) {
+            mesh.visible = false;
+          }
+
+          return { compKey, isShell, isAnchor };
+        };
+
+        // Add non-spinning meshes directly to assemblyGroup with semantic explode offsets
+        for (const { mesh, rawName } of nonSpinMeshes) {
+          const { compKey, isAnchor } = setupMeshVisuals(mesh, rawName);
+          const worldPos = new THREE.Vector3();
+          const worldQuat = new THREE.Quaternion();
+          const worldScale = new THREE.Vector3();
+          mesh.getWorldPosition(worldPos);
+          mesh.getWorldQuaternion(worldQuat);
+          mesh.getWorldScale(worldScale);
+
+          assemblyGroup.add(mesh);
+          mesh.position.copy(worldPos);
+          mesh.quaternion.copy(worldQuat);
+          mesh.scale.copy(worldScale);
+
+          if (!isAnchor && compKey) {
+            const vecArr = cfg.explodeVectors[compKey] || [0, 0.25, 0];
+            const dirVec = new THREE.Vector3(vecArr[0], vecArr[1], vecArr[2]);
+
+            // Subtle fan-out for multi-part groups (coils, end shield bolts, upper/lower housing)
+            const lower = rawName.toLowerCase();
+            if (lower.includes('upper housing')) dirVec.set(0, 0.72, 0);
+            else if (lower.includes('lower housing')) dirVec.set(0, -0.1, 0);
+            else if (lower.includes('inspection cover')) dirVec.set(0, 1.05, 0);
+            else if (lower.includes('nde end shield') || lower.includes('fan cover')) dirVec.set(-0.92, 0, 0);
+            else if (lower.includes('de end shield')) dirVec.set(0.68, 0, 0);
+            else if (lower.includes('terminal box lid')) dirVec.set(0, 0.85, 0);
+
+            explodeNodes.push({
+              obj: mesh,
+              basePos: mesh.position.clone(),
+              offset: dirVec.multiplyScalar(1 / normScale)
+            });
+          }
+        }
+
+        // Build concentric pivot groups for coaxial rotating parts
+        for (const [groupKey, bucket] of spinBuckets.entries()) {
+          const groupBox = new THREE.Box3();
+          for (const { mesh } of bucket.meshes) {
+            groupBox.expandByObject(mesh);
+          }
+          const pivotCenter = groupBox.getCenter(new THREE.Vector3());
+
+          const pivot = new THREE.Group();
+          pivot.name = `pivot_${groupKey}`;
+          pivot.position.copy(pivotCenter);
+          assemblyGroup.add(pivot);
+
+          let firstCompKey = '';
+          for (const { mesh, rawName } of bucket.meshes) {
+            const { compKey } = setupMeshVisuals(mesh, rawName);
+            if (!firstCompKey) firstCompKey = compKey;
+
+            const worldPos = new THREE.Vector3();
+            const worldQuat = new THREE.Quaternion();
+            const worldScale = new THREE.Vector3();
+            mesh.getWorldPosition(worldPos);
+            mesh.getWorldQuaternion(worldQuat);
+            mesh.getWorldScale(worldScale);
+
+            pivot.add(mesh);
+            mesh.position.copy(worldPos.sub(pivotCenter));
+            mesh.quaternion.copy(worldQuat);
+            mesh.scale.copy(worldScale);
+
+            // Individual explode offset relative to pivot when separating shaft/rotor/fan/impeller
+            const subVec = cfg.explodeVectors[compKey];
+            if (subVec) {
+              explodeNodes.push({
+                obj: mesh,
+                basePos: mesh.position.clone(),
+                offset: new THREE.Vector3(subVec[0], subVec[1], subVec[2]).multiplyScalar(1 / normScale)
+              });
+            }
+          }
+
+          spinPivots.push({ pivot, speed: bucket.speed });
+        }
+
+        // Frame model nicely above floor
+        if (!transparentBackground) {
+          const framedBox = new THREE.Box3().setFromObject(assemblyGroup);
+          const minY = framedBox.min.y;
+          assemblyGroup.position.y += -0.94 - minY;
+        }
+
+        // Ideal camera framing per machine
+        const [cx, cy, cz] = cfg.cameraOffset || [2.6, 1.65, 2.9];
+        const camOffset = new THREE.Vector3(cx, cy, cz);
+        camera.position.copy(camOffset);
+
+        setLoadState({ loading: false, error: '', partsCount: collectedMeshes.length });
+      },
+      undefined,
+      (err) => {
+        if (disposed) return;
+        console.error(`Failed to load ${modelPath}:`, err);
+        setLoadState({ loading: false, error: `Could not load 3D asset (${modelPath}).`, partsCount: 0 });
       }
-      machineGroup.add(impGroup);
-      spinNodes.push({ obj: impGroup, axis: 'x' });
-      explodeNodes.push({ obj: impGroup, basePos: impGroup.position.clone(), offset: new THREE.Vector3(-0.55, 0, 0) });
-
-      const sealMat = makeMat('MechanicalSeal', 0x8b5cf6, 0.35, 0.3, true, 1);
-      const sealMesh = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.22, 24), sealMat), 'MechanicalSeal');
-      sealMesh.rotation.z = Math.PI / 2;
-      sealMesh.position.set(-0.12, 0, 0);
-      machineGroup.add(sealMesh);
-      explodeNodes.push({ obj: sealMesh, basePos: sealMesh.position.clone(), offset: new THREE.Vector3(-0.15, 0.5, 0) });
-
-      const shaftMat = makeMat('PumpShaft', 0xf1f5f9, 0.75, 0.15, true, 1);
-      const shaftMesh = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 2.2, 20), shaftMat), 'PumpShaft');
-      shaftMesh.rotation.z = Math.PI / 2;
-      shaftMesh.position.set(0.15, 0, 0);
-      machineGroup.add(shaftMesh);
-      spinNodes.push({ obj: shaftMesh, axis: 'x' });
-
-      const brgMat = makeMat('BearingHousing', 0x10b981, 0.45, 0.3, true, 1);
-      const brgHousing = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.62, 0.58), brgMat), 'BearingHousing');
-      brgHousing.position.set(0.45, -0.05, 0);
-      machineGroup.add(brgHousing);
-      explodeNodes.push({ obj: brgHousing, basePos: brgHousing.position.clone(), offset: new THREE.Vector3(0.4, -0.35, 0) });
-
-      const sucMat = makeMat('SuctionFlange', 0x06b6d4, 0.35, 0.3, true, 1);
-      const sucGroup = new THREE.Group();
-      sucGroup.position.set(-1.12, 0, 0);
-      const sucPipe = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.55, 24), sucMat), 'SuctionFlange');
-      sucPipe.rotation.z = Math.PI / 2;
-      const sucRing = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.08, 24), sucMat), 'SuctionFlange');
-      sucRing.rotation.z = Math.PI / 2;
-      sucRing.position.x = -0.26;
-      sucGroup.add(sucPipe, sucRing);
-      machineGroup.add(sucGroup);
-      explodeNodes.push({ obj: sucGroup, basePos: sucGroup.position.clone(), offset: new THREE.Vector3(-0.7, 0, 0) });
-
-      const guardMat = makeMat('CouplingGuard', 0xfacc15, 0.35, 0.3, true, 1);
-      const guardMesh = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.45, 20), guardMat), 'CouplingGuard');
-      guardMesh.rotation.z = Math.PI / 2;
-      guardMesh.position.set(1.1, 0, 0);
-      machineGroup.add(guardMesh);
-      explodeNodes.push({ obj: guardMesh, basePos: guardMesh.position.clone(), offset: new THREE.Vector3(0.75, 0.45, 0) });
-    } else if (machineId === 'MACHINE-003') {
-      // ================== ROTARY SCREW AIR COMPRESSOR ==================
-      outerShellMat = makeMat('AirendHousing', 0x2563eb, 0.35, 0.32, true, 0.92);
-      const airendMesh = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.65, 0.72), outerShellMat), 'AirendHousing');
-      airendMesh.position.set(-0.35, 0.05, 0);
-      machineGroup.add(airendMesh);
-      explodeNodes.push({ obj: airendMesh, basePos: airendMesh.position.clone(), offset: new THREE.Vector3(0, 0.55, 0) });
-
-      const screwMat = makeMat('ScrewRotors', 0xfacc15, 0.7, 0.2, true, 1);
-      const screw1 = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.75, 20), screwMat), 'ScrewRotors');
-      screw1.rotation.z = Math.PI / 2;
-      screw1.position.set(-0.35, 0.12, 0.12);
-      const screw2 = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.75, 20), screwMat), 'ScrewRotors');
-      screw2.rotation.z = Math.PI / 2;
-      screw2.position.set(-0.35, 0.0, -0.12);
-      machineGroup.add(screw1, screw2);
-      spinNodes.push({ obj: screw1, axis: 'x' }, { obj: screw2, axis: 'x' });
-
-      const sepMat = makeMat('OilSeparatorTank', 0xf97316, 0.45, 0.28, true, 1);
-      const sepTank = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 1.15, 28), sepMat), 'OilSeparatorTank');
-      sepTank.position.set(0.65, 0.15, -0.45);
-      machineGroup.add(sepTank);
-      explodeNodes.push({ obj: sepTank, basePos: sepTank.position.clone(), offset: new THREE.Vector3(0.45, 0.35, -0.35) });
-
-      const filterMat = makeMat('IntakeFilter', 0x06b6d4, 0.3, 0.35, true, 1);
-      const filterMesh = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.52, 24), filterMat), 'IntakeFilter');
-      filterMesh.position.set(-0.55, 0.65, 0);
-      machineGroup.add(filterMesh);
-      explodeNodes.push({ obj: filterMesh, basePos: filterMesh.position.clone(), offset: new THREE.Vector3(-0.35, 0.65, 0) });
-
-      const coolerMat = makeMat('Aftercooler', 0xf1f5f9, 0.75, 0.2, true, 1);
-      const coolerMesh = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.45, 0.25), coolerMat), 'Aftercooler');
-      coolerMesh.position.set(0.1, 0.75, -0.55);
-      machineGroup.add(coolerMesh);
-      explodeNodes.push({ obj: coolerMesh, basePos: coolerMesh.position.clone(), offset: new THREE.Vector3(0, 0.65, -0.45) });
-
-      const driveMat = makeMat('DriveMotor', 0x10b981, 0.45, 0.3, true, 1);
-      const driveMotor = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.85, 24), driveMat), 'DriveMotor');
-      driveMotor.rotation.z = Math.PI / 2;
-      driveMotor.position.set(0.68, 0.0, 0.32);
-      machineGroup.add(driveMotor);
-      explodeNodes.push({ obj: driveMotor, basePos: driveMotor.position.clone(), offset: new THREE.Vector3(0.55, 0, 0.35) });
-
-      const plcMat = makeMat('ControlPanel', 0x8b5cf6, 0.3, 0.3, true, 1);
-      const plcBox = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.75, 0.38), plcMat), 'ControlPanel');
-      plcBox.position.set(-1.12, 0.15, 0.35);
-      machineGroup.add(plcBox);
-      explodeNodes.push({ obj: plcBox, basePos: plcBox.position.clone(), offset: new THREE.Vector3(-0.55, 0, 0.4) });
-    } else {
-      // ================== 3-PHASE ELECTRIC INDUCTION MOTOR (MACHINE-001) ==================
-      outerShellMat = makeMat('MotorCasing', 0x2563eb, 0.35, 0.32, true, 0.92);
-      const casingGroup = new THREE.Group();
-      const shell = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 1.7, 32, 1, true), outerShellMat), 'MotorCasing');
-      shell.rotation.z = Math.PI / 2;
-      casingGroup.add(shell);
-      for (let f = -6; f <= 6; f++) {
-        const rib = tagMesh(new THREE.Mesh(new THREE.TorusGeometry(0.77, 0.022, 8, 32), outerShellMat), 'MotorCasing');
-        rib.rotation.y = Math.PI / 2;
-        rib.position.x = f * 0.12;
-        casingGroup.add(rib);
-      }
-      machineGroup.add(casingGroup);
-
-      const statorMat = makeMat('Stator', 0xf97316, 0.55, 0.25, true, 1);
-      const statorCore = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.64, 0.64, 1.25, 28), statorMat), 'Stator');
-      statorCore.rotation.z = Math.PI / 2;
-      machineGroup.add(statorCore);
-
-      const rotorMat = makeMat('Rotor', 0x10b981, 0.5, 0.25, true, 1);
-      const rotorMesh = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 1.15, 24), rotorMat), 'Rotor');
-      rotorMesh.rotation.z = Math.PI / 2;
-      machineGroup.add(rotorMesh);
-      spinNodes.push({ obj: rotorMesh, axis: 'x' });
-
-      const shaftMat = makeMat('Shaft', 0xf1f5f9, 0.75, 0.15, true, 1);
-      const shaftMesh = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 2.55, 20), shaftMat), 'Shaft');
-      shaftMesh.rotation.z = Math.PI / 2;
-      machineGroup.add(shaftMesh);
-      spinNodes.push({ obj: shaftMesh, axis: 'x' });
-
-      const bearingMat = makeMat('Bearings', 0xfacc15, 0.65, 0.2, true, 1);
-      const bearingDE = tagMesh(new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.055, 14, 28), bearingMat), 'Bearings');
-      bearingDE.rotation.y = Math.PI / 2;
-      bearingDE.position.x = 0.82;
-      const bearingNDE = bearingDE.clone();
-      bearingNDE.position.x = -0.82;
-      bearingNDE.userData = { componentKey: 'Bearings' };
-      machineGroup.add(bearingDE, bearingNDE);
-      explodeNodes.push(
-        { obj: bearingDE, basePos: bearingDE.position.clone(), offset: new THREE.Vector3(0.45, 0, 0) },
-        { obj: bearingNDE, basePos: bearingNDE.position.clone(), offset: new THREE.Vector3(-0.35, 0, 0) }
-      );
-
-      const fanMat = makeMat('CoolingFan', 0x06b6d4, 0.25, 0.3, true, 1);
-      const fanGroup = new THREE.Group();
-      fanGroup.position.x = -1.05;
-      const fanHub = tagMesh(new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.16, 20), fanMat), 'CoolingFan');
-      fanHub.rotation.z = Math.PI / 2;
-      fanGroup.add(fanHub);
-      for (let b = 0; b < 8; b++) {
-        const blade = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.46, 0.025), fanMat), 'CoolingFan');
-        const angle = (b / 8) * Math.PI * 2;
-        blade.position.set(0, Math.cos(angle) * 0.34, Math.sin(angle) * 0.34);
-        blade.rotation.x = angle;
-        fanGroup.add(blade);
-      }
-      machineGroup.add(fanGroup);
-      spinNodes.push({ obj: fanGroup, axis: 'x' });
-      explodeNodes.push({ obj: fanGroup, basePos: fanGroup.position.clone(), offset: new THREE.Vector3(-0.65, 0, 0) });
-
-      const tboxMat = makeMat('TerminalBox', 0x8b5cf6, 0.3, 0.3, true, 1);
-      const terminalGroup = new THREE.Group();
-      terminalGroup.position.set(0.1, 0.92, 0);
-      const tboxBase = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.28, 0.48), tboxMat), 'TerminalBox');
-      const tboxLid = tagMesh(new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.06, 0.52), tboxMat), 'TerminalBox');
-      tboxLid.position.y = 0.17;
-      terminalGroup.add(tboxBase, tboxLid);
-      machineGroup.add(terminalGroup);
-      explodeNodes.push({ obj: terminalGroup, basePos: terminalGroup.position.clone(), offset: new THREE.Vector3(0, 0.45, 0) });
-    }
+    );
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
     controls.enablePan = true;
+    controls.minDistance = 1.1;
+    controls.maxDistance = 9.0;
     controls.autoRotate = stateRef.current.autoRotate;
-    controls.autoRotateSpeed = 2.0;
+    controls.autoRotateSpeed = 1.6;
     controlsRef.current = controls;
     cameraRef.current = camera;
 
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
+    let pointerDownPos = { x: 0, y: 0 };
 
     const handlePointerDown = (e) => {
+      pointerDownPos = { x: e.clientX, y: e.clientY };
+    };
+
+    const handlePointerUp = (e) => {
+      // Ignore orbit drags; only trigger part selection on crisp click/tap
+      const dx = e.clientX - pointerDownPos.x;
+      const dy = e.clientY - pointerDownPos.y;
+      if (dx * dx + dy * dy > 36) return;
+
       const rect = renderer.domElement.getBoundingClientRect();
       pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
       raycaster.setFromCamera(pointer, camera);
       const hits = raycaster.intersectObjects(machineGroup.children, true);
-      const hit = hits.find((h) => h.object.userData?.componentKey);
-      if (hit && onSelectComponent) {
-        onSelectComponent(hit.object.userData.componentKey);
+      const hit = hits.find((h) => h.object.visible && h.object.userData?.componentKey);
+      if (hit && onSelectRef.current) {
+        onSelectRef.current(hit.object.userData.componentKey);
       }
     };
+
     renderer.domElement.addEventListener('pointerdown', handlePointerDown);
+    renderer.domElement.addEventListener('pointerup', handlePointerUp);
 
     const handleResize = () => {
       if (!container) return;
-      camera.aspect = container.clientWidth / container.clientHeight;
+      const w = container.clientWidth || 1;
+      const h = container.clientHeight || 1;
+      camera.aspect = w / h;
       camera.updateProjectionMatrix();
-      renderer.setSize(container.clientWidth, container.clientHeight);
+      renderer.setSize(w, h);
     };
     window.addEventListener('resize', handleResize);
 
     const clock = new THREE.Clock();
+    const targetScale = new THREE.Vector3(1, 1, 1);
+    const targetPos = new THREE.Vector3(0, 0, 0);
+    const targetExplodePos = new THREE.Vector3();
+    let explodeFactor = 0;
+    let elapsed = 0;
+
     renderer.setAnimationLoop(() => {
-      const t = clock.getElapsedTime();
+      const dt = Math.min(clock.getDelta(), 0.05);
+      elapsed += dt;
+      const t = elapsed;
       const {
         highlightedComponent: hl,
         xray: isXray,
@@ -412,77 +438,149 @@ export default function InductionMotor3DViewer({
         modelOffset: mOffset
       } = stateRef.current;
 
-      // Smoothly apply mobile scale & screen-plane position nudges
-      machineGroup.scale.lerp(new THREE.Vector3(mScale, mScale, mScale), 0.18);
-      machineGroup.position.lerp(new THREE.Vector3(mOffset?.x || 0, mOffset?.y || 0, 0), 0.18);
+      targetScale.set(mScale, mScale, mScale);
+      targetPos.set(mOffset?.x || 0, mOffset?.y || 0, 0);
+      machineGroup.scale.lerp(targetScale, 0.16);
+      machineGroup.position.lerp(targetPos, 0.16);
 
-      if (outerShellMat) {
-        outerShellMat.opacity = isXray ? 0.18 : 0.92;
+      // Smooth explode transition
+      const desiredExplode = isExploded || anim === 'EXPLODE_INTERNAL_CORE' ? 1 : 0;
+      explodeFactor = THREE.MathUtils.lerp(explodeFactor, desiredExplode, 0.12);
+      for (const node of explodeNodes) {
+        targetExplodePos.copy(node.basePos).addScaledVector(node.offset, explodeFactor);
+        node.obj.position.copy(targetExplodePos);
       }
 
-      glbMeshEntries.forEach(({ mat, componentKey }) => {
-        if (componentKey === 'GearboxHousing') {
-          mat.opacity = isXray ? 0.2 : 1;
+      // Spin coaxial rotating parts during nominal assembled operation
+      if (explodeFactor < 0.02 && (anim === 'RUN_NOMINAL_TEST' || !anim)) {
+        for (const item of spinPivots) {
+          item.pivot.rotation.x += dt * 2.2 * item.speed;
         }
-        if (hl && componentKey === hl) {
-          mat.emissive?.setHex(0xef4444);
-          mat.emissiveIntensity = 0.45 + Math.sin(t * 6) * 0.25;
+      } else if (desiredExplode === 1) {
+        for (const item of spinPivots) {
+          item.pivot.rotation.x = THREE.MathUtils.lerp(item.pivot.rotation.x % (Math.PI * 2), 0, 0.12);
+        }
+      }
+
+      // Highlight & X-Ray material states
+      for (const entry of meshEntries) {
+        const { mat, componentKey, isShell, baseOpacity, baseTransparent } = entry;
+        const isHighlighted = Boolean(hl && componentKey === hl);
+
+        if (isXray && isShell && !isHighlighted) {
+          mat.transparent = true;
+          mat.opacity = 0.18;
+          mat.depthWrite = false;
         } else {
-          mat.emissive?.setHex(0x000000);
-          mat.emissiveIntensity = 0;
+          mat.transparent = baseTransparent || baseOpacity < 1;
+          mat.opacity = baseOpacity;
+          mat.depthWrite = !mat.transparent;
         }
-      });
 
-      const exp = isExploded || anim === 'EXPLODE_INTERNAL_CORE' ? 1 : 0;
-      explodeNodes.forEach(({ obj, basePos, offset }) => {
-        obj.position.lerpVectors(basePos, basePos.clone().add(offset), exp);
-      });
-
-      if (anim === 'RUN_NOMINAL_TEST' || !anim) {
-        spinNodes.forEach(({ obj }) => {
-          obj.rotation.x += 0.06;
-        });
-      }
-
-      Object.entries(partMaterials).forEach(([key, mat]) => {
-        if (hl && key === hl) {
+        if (isHighlighted && mat.emissive) {
           mat.emissive.setHex(0xef4444);
-          mat.emissiveIntensity = 0.45 + Math.sin(t * 6) * 0.25;
-        } else {
+          mat.emissiveIntensity = 0.45 + Math.sin(t * 6) * 0.2;
+        } else if (mat.emissive) {
           mat.emissive.setHex(0x000000);
           mat.emissiveIntensity = 0;
         }
-      });
+      }
 
       controls.update();
       renderer.render(scene, camera);
     });
 
     return () => {
+      disposed = true;
       renderer.setAnimationLoop(null);
       window.removeEventListener('resize', handleResize);
       renderer.domElement.removeEventListener('pointerdown', handlePointerDown);
+      renderer.domElement.removeEventListener('pointerup', handlePointerUp);
       controlsRef.current = null;
       cameraRef.current = null;
       controls.dispose();
+      envTex.dispose();
+      pmremGenerator.dispose();
       renderer.dispose();
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);
       }
     };
-  }, [machineId, transparentBackground, onSelectComponent]);
+  }, [machineId, modelUrl, transparentBackground]);
 
   return (
     <div
-      ref={mountRef}
       style={{
+        position: 'relative',
         width: '100%',
         height: transparentBackground ? containerHeight : 'clamp(340px, 52vh, 580px)',
         minHeight: transparentBackground ? '100%' : '340px',
-        borderRadius: transparentBackground ? '0' : '6px',
-        border: transparentBackground ? 'none' : '1px solid var(--border-subtle)',
-        overflow: 'hidden'
+        borderRadius: transparentBackground ? '0' : '10px',
+        border: transparentBackground ? 'none' : '1px solid var(--line, #e2ded2)',
+        overflow: 'hidden',
+        background: transparentBackground ? 'transparent' : '#f5f1e8'
       }}
-    />
+    >
+      <div ref={mountRef} style={{ width: '100%', height: '100%' }} />
+
+      {loadState.loading && (
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '0.5rem',
+            background: transparentBackground ? 'rgba(250, 248, 243, 0.45)' : 'rgba(250, 248, 243, 0.82)',
+            color: 'var(--text-2, #57615a)',
+            fontSize: '0.85rem',
+            fontWeight: 500,
+            pointerEvents: 'none'
+          }}
+        >
+          <span className="spinner" /> Loading realistic 3D assembly…
+        </div>
+      )}
+
+      {loadState.error && (
+        <div
+          style={{
+            position: 'absolute',
+            bottom: '0.75rem',
+            left: '0.75rem',
+            right: '0.75rem',
+            padding: '0.5rem 0.75rem',
+            border: '1px solid #f4c7c3',
+            borderRadius: '9px',
+            background: '#fdeceb',
+            color: '#8f211c',
+            fontSize: '0.8rem'
+          }}
+        >
+          {loadState.error}
+        </div>
+      )}
+
+      {!loadState.loading && !loadState.error && !transparentBackground && (
+        <div
+          style={{
+            position: 'absolute',
+            bottom: '0.5rem',
+            right: '0.6rem',
+            padding: '0.22rem 0.55rem',
+            border: '1px solid var(--line, #e2ded2)',
+            borderRadius: '999px',
+            background: 'rgba(255, 254, 250, 0.88)',
+            color: 'var(--text-2, #57615a)',
+            fontSize: '0.66rem',
+            pointerEvents: 'none',
+            backdropFilter: 'blur(8px)'
+          }}
+        >
+          {loadState.partsCount} CAD parts · Model: Engine-X (CC BY-NC 4.0)
+        </div>
+      )}
+    </div>
   );
 }

@@ -1,0 +1,33 @@
+{
+  "name": "IndusXR Quick Assist",
+  "short_name": "IndusXR Assist",
+  "description": "Mobile field companion for scanning assets, checking live machine health, running safety-gated maintenance procedures, and launching AR guidance.",
+  "id": "/assist",
+  "start_url": "/assist",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f2f0e9",
+  "theme_color": "#f2f0e9",
+  "categories": ["business", "productivity", "utilities"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

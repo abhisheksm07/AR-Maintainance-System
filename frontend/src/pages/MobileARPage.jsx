@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
-  Camera,
   Eye,
   Layers,
   ChevronLeft,
@@ -28,16 +27,20 @@ import InductionMotor3DViewer from '../components/InductionMotor3DViewer.jsx';
 
 export default function MobileARPage() {
   const { machineId = 'MACHINE-001' } = useParams();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { user } = useAuth();
   const videoRef = useRef(null);
 
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraError, setCameraError] = useState('');
+  const [machineList, setMachineList] = useState([]);
   const [machine, setMachine] = useState(null);
+  const [procedures, setProcedures] = useState([]);
   const [procedure, setProcedure] = useState(null);
   const [session, setSession] = useState(null);
   const [stepIdx, setStepIdx] = useState(0);
+  const [stepError, setStepError] = useState('');
   const [xray, setXray] = useState(false);
   const [exploded, setExploded] = useState(false);
   const [safetyChecked, setSafetyChecked] = useState(false);
@@ -48,68 +51,127 @@ export default function MobileARPage() {
   const [autoRotate, setAutoRotate] = useState(false);
   const [resetSignal, setResetSignal] = useState(0);
   const [controlsOpen, setControlsOpen] = useState(true);
+  const sessionPromiseRef = useRef({ key: '', promise: null });
 
-  // Start rear camera feed for Mobile WebAR overlay
+  // Start rear camera feed for Mobile WebAR overlay (with unmount leak guard)
   useEffect(() => {
     let stream = null;
+    let cancelled = false;
+
     async function startCamera() {
       if (!navigator.mediaDevices?.getUserMedia) {
-        setCameraError('Camera API unavailable (use HTTPS or localhost via adb reverse). Showing 3D AR Studio fallback.');
+        if (!cancelled) {
+          setCameraError('Camera API unavailable (use HTTPS or localhost via adb reverse). Showing 3D AR Studio fallback.');
+        }
         return;
       }
       try {
-        stream = await navigator.mediaDevices.getUserMedia({
+        const mediaStream = await navigator.mediaDevices.getUserMedia({
           video: { facingMode: { ideal: 'environment' } },
           audio: false
         });
+        if (cancelled) {
+          mediaStream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        stream = mediaStream;
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
           setCameraActive(true);
           setCameraError('');
         }
       } catch (err) {
-        setCameraError(`Camera permission/HTTPS required (${err.message}). Showing 3D AR Studio fallback.`);
+        if (!cancelled) {
+          setCameraError(`Camera permission/HTTPS required (${err.message}). Showing 3D AR Studio fallback.`);
+        }
       }
     }
     startCamera();
 
     return () => {
+      cancelled = true;
       if (stream) {
         stream.getTracks().forEach((t) => t.stop());
       }
     };
   }, []);
 
-  // Load machine, procedure, and optional maintenance session
+  // Load machine & available procedures (respects ?part=&xray=1&explode=1 deep links from fix guides)
   useEffect(() => {
-    setStepIdx(0);
-    setSelectedPart('');
-    setSafetyChecked(false);
+    let cancelled = false;
+    const qPart = searchParams.get('part') || '';
+    const qXray = searchParams.get('xray') === '1';
+    const qExplode = searchParams.get('explode') === '1';
 
-    api.get(`/machines/${machineId}`).then(async (res) => {
-      setMachine(res.data.machine);
-      const procs = res.data.procedures || [];
-      if (procs.length > 0) {
-        setProcedure(procs[0]);
-        if (user) {
-          try {
-            const sRes = await api.post('/maintenance/sessions', {
-              machineId: res.data.machine.machineId,
-              procedureCode: procs[0].procedureCode,
-              technicianName: user.name,
-              technicianBadgeId: user.badgeId || 'TECH-104',
-              executionMode: 'MOBILE_WEBAR'
-            });
-            setSession(sRes.data.session);
-          } catch {
-            setSession(null);
-          }
+    setStepIdx(0);
+    setStepError('');
+    setSelectedPart(qPart);
+    setXray(qXray);
+    setExploded(qExplode);
+    setSafetyChecked(false);
+    setProcedure(null);
+    setSession(null);
+
+    api
+      .get('/machines')
+      .then((res) => {
+        if (!cancelled) setMachineList(res.data.machines || []);
+      })
+      .catch(() => {});
+
+    api
+      .get(`/machines/${machineId}`)
+      .then((res) => {
+        if (cancelled) return;
+        setMachine(res.data.machine);
+        setProcedures(res.data.procedures || []);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setProcedures([]);
         }
-      } else {
-        setProcedure(null);
-      }
-    });
-  }, [machineId, user]);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [machineId, searchParams]);
+
+  const handleStartProcedure = async (proc) => {
+    setStepError('');
+    setStepIdx(0);
+    setSafetyChecked(false);
+    setProcedure(proc);
+    setDrawerOpen(true);
+
+    if (!user || !machine) {
+      setSession(null);
+      return;
+    }
+
+    const cacheKey = `${machine.machineId}:${proc.procedureCode}:${user.badgeId || 'anon'}`;
+    if (sessionPromiseRef.current.key !== cacheKey || !sessionPromiseRef.current.promise) {
+      sessionPromiseRef.current = {
+        key: cacheKey,
+        promise: api.post('/maintenance/sessions', {
+          machineId: machine.machineId,
+          procedureCode: proc.procedureCode,
+          technicianName: user.name,
+          technicianBadgeId: user.badgeId || 'TECH-104',
+          executionMode: 'MOBILE_WEBAR'
+        })
+      };
+    }
+
+    try {
+      const sRes = await sessionPromiseRef.current.promise;
+      setSession(sRes.data.session);
+    } catch {
+      sessionPromiseRef.current = { key: '', promise: null };
+      setSession(null);
+      setStepError('Could not start a logged session — running in preview mode.');
+    }
+  };
 
   const currentStep = procedure?.steps?.[stepIdx] || null;
   const activeHighlight = selectedPart || currentStep?.associatedComponentKey || '';
@@ -117,6 +179,7 @@ export default function MobileARPage() {
 
   const handleCompleteStep = async () => {
     if (!currentStep) return;
+    setStepError('');
     if (session) {
       try {
         const { data } = await api.patch(`/maintenance/sessions/${session._id}/step`, {
@@ -124,8 +187,11 @@ export default function MobileARPage() {
           safetyVerified: currentStep.isSafetyCritical ? safetyChecked : true
         });
         setSession(data.session);
-      } catch {
-        // Ignore if unauthenticated preview
+      } catch (err) {
+        setStepError(
+          err.response?.data?.message || 'Safety gate blocked step completion. Verify prior steps first.'
+        );
+        return;
       }
     }
     setSafetyChecked(false);
@@ -135,37 +201,21 @@ export default function MobileARPage() {
   };
 
   return (
-    <div
-      style={{
-        position: 'relative',
-        width: '100%',
-        height: 'calc(100dvh - 54px)',
-        minHeight: '520px',
-        background: cameraActive ? '#000' : 'linear-gradient(160deg, #1e293b 0%, #0f172a 100%)',
-        overflow: 'hidden'
-      }}
-    >
+    <div className={`ar-root${cameraError ? ' has-alert' : ''}`}>
       {/* Live Mobile Rear Camera Feed */}
       <video
         ref={videoRef}
         autoPlay
         playsInline
         muted
-        style={{
-          position: 'absolute',
-          inset: 0,
-          width: '100%',
-          height: '100%',
-          objectFit: 'cover',
-          opacity: cameraActive ? 1 : 0,
-          pointerEvents: 'none'
-        }}
+        className={`ar-video${cameraActive ? ' is-active' : ''}`}
       />
 
       {/* Transparent 3D AR Model Overlay */}
-      <div style={{ position: 'absolute', inset: 0, zIndex: 2 }}>
+      <div className="ar-layer">
         <InductionMotor3DViewer
           machineId={machineId}
+          modelUrl={machine?.assets?.modelUrl || ''}
           highlightedComponent={activeHighlight}
           xray={xray}
           exploded={exploded}
@@ -181,108 +231,83 @@ export default function MobileARPage() {
       </div>
 
       {/* Top Floating AR Controls */}
-      <div
-        style={{
-          position: 'absolute',
-          top: '0.75rem',
-          left: '0.75rem',
-          right: '0.75rem',
-          zIndex: 10,
-          display: 'flex',
-          flexWrap: 'wrap',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          gap: '0.5rem',
-          pointerEvents: 'none'
-        }}
-      >
-        <div
-          style={{
-            pointerEvents: 'auto',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.45rem',
-            background: 'rgba(15, 23, 42, 0.85)',
-            backdropFilter: 'blur(8px)',
-            border: '1px solid rgba(148, 163, 184, 0.3)',
-            borderRadius: '6px',
-            padding: '0.4rem 0.65rem',
-            color: '#f8fafc'
-          }}
-        >
-          <Camera size={15} color={cameraActive ? '#4ade80' : '#fbbf24'} />
-          <select
-            value={machineId}
-            onChange={(e) => navigate(`/ar/${e.target.value}`)}
-            style={{
-              background: 'transparent',
-              color: '#f8fafc',
-              border: 'none',
-              fontWeight: 700,
-              fontSize: '0.78rem',
-              maxWidth: '160px',
-              outline: 'none'
-            }}
-          >
-            <option value="MACHINE-001" style={{ color: '#0f172a' }}>MACHINE-001 (Motor)</option>
-            <option value="MACHINE-002" style={{ color: '#0f172a' }}>MACHINE-002 (Pump)</option>
-            <option value="MACHINE-003" style={{ color: '#0f172a' }}>MACHINE-003 (Compressor)</option>
-            <option value="MACHINE-004" style={{ color: '#0f172a' }}>MACHINE-004 (Gearbox GLB)</option>
-          </select>
+      <div className="ar-hud">
+        <div className="ar-hud-row">
+          <div className="ar-pill">
+            <span className={`ar-camera-dot${cameraActive ? ' is-live' : ''}`} aria-hidden="true" />
+            <select
+              className="ar-select"
+              value={machineId}
+              onChange={(e) => navigate(`/ar/${e.target.value}`)}
+              aria-label="Select machine"
+            >
+              {machineList.length > 0 ? (
+                machineList.map((m) => (
+                  <option key={m.machineId} value={m.machineId}>
+                    {m.machineId} ({m.name.split(' (')[0]})
+                  </option>
+                ))
+              ) : (
+                <option value={machineId}>{machine?.name || machineId}</option>
+              )}
+            </select>
+          </div>
+
+          <div className="ar-hud-group">
+            <button
+              type="button"
+              className={`ar-icon-btn${xray ? ' is-active' : ''}`}
+              onClick={() => setXray((x) => !x)}
+              title="Toggle X-Ray"
+            >
+              <Eye size={15} />
+              <span className="btn-text">{xray ? 'Solid' : 'X-Ray'}</span>
+            </button>
+            <button
+              type="button"
+              className={`ar-icon-btn${exploded ? ' is-active' : ''}`}
+              onClick={() => setExploded((e) => !e)}
+              title="Toggle Exploded View"
+            >
+              <Layers size={15} />
+              <span className="btn-text">{exploded ? 'Assemble' : 'Explode'}</span>
+            </button>
+            <button
+              type="button"
+              className={`ar-icon-btn${controlsOpen ? ' is-active' : ''}`}
+              onClick={() => setControlsOpen((c) => !c)}
+              title="Toggle Model Controls"
+            >
+              <SlidersHorizontal size={15} />
+            </button>
+          </div>
         </div>
 
-        <div style={{ pointerEvents: 'auto', display: 'flex', gap: '0.4rem' }}>
-          <button className="btn btn-secondary" onClick={() => setXray((x) => !x)} style={{ padding: '0.4rem 0.7rem' }}>
-            <Eye size={14} /> {xray ? 'Solid' : 'X-Ray'}
-          </button>
-          <button className="btn btn-secondary" onClick={() => setExploded((e) => !e)} style={{ padding: '0.4rem 0.7rem' }}>
-            <Layers size={14} /> {exploded ? 'Assemble' : 'Explode'}
-          </button>
-          <button
-            className={`btn ${controlsOpen ? 'btn-primary' : 'btn-secondary'}`}
-            onClick={() => setControlsOpen((c) => !c)}
-            style={{ padding: '0.4rem 0.6rem' }}
-            title="Toggle Model Controls"
-          >
-            <SlidersHorizontal size={14} />
-          </button>
-        </div>
+        {cameraError && (
+          <div className="ar-alert" role="status">
+            {cameraError}
+          </div>
+        )}
       </div>
 
       {/* Right Floating Touch Controls for Scale, Nudge, Auto-Rotate & Reset */}
       {controlsOpen && (
-        <div
-          style={{
-            position: 'absolute',
-            top: '3.6rem',
-            right: '0.75rem',
-            zIndex: 10,
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '0.4rem',
-            background: 'rgba(15, 23, 42, 0.84)',
-            backdropFilter: 'blur(8px)',
-            border: '1px solid rgba(148, 163, 184, 0.28)',
-            borderRadius: '8px',
-            padding: '0.5rem',
-            color: '#f8fafc'
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.3rem' }}>
+        <div className="ar-controls">
+          <div className="ar-controls-label">Placement</div>
+
+          <div className="ar-control-row">
             <button
-              className="btn btn-secondary"
-              style={{ padding: '0.35rem 0.45rem' }}
+              type="button"
+              className="ar-control-btn"
               onClick={() => setModelScale((s) => Math.max(0.5, +(s - 0.15).toFixed(2)))}
               title="Scale Down"
             >
               <ZoomOut size={14} />
             </button>
-            <span className="mono" style={{ fontSize: '0.72rem', fontWeight: 700, minWidth: '38px', textAlign: 'center' }}>
-              {modelScale.toFixed(1)}x
-            </span>
+            <span className="ar-control-value">{modelScale.toFixed(1)}x</span>
             <button
-              className="btn btn-secondary"
-              style={{ padding: '0.35rem 0.45rem' }}
+              type="button"
+              className="ar-control-btn"
               onClick={() => setModelScale((s) => Math.min(2.2, +(s + 0.15).toFixed(2)))}
               title="Scale Up"
             >
@@ -290,11 +315,11 @@ export default function MobileARPage() {
             </button>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.25rem' }}>
+          <div className="ar-nudge-grid">
             <div />
             <button
-              className="btn btn-secondary"
-              style={{ padding: '0.3rem' }}
+              type="button"
+              className="ar-control-btn"
               onClick={() => setModelOffset((o) => ({ ...o, y: +(o.y + 0.15).toFixed(2) }))}
               title="Move Up"
             >
@@ -302,24 +327,24 @@ export default function MobileARPage() {
             </button>
             <div />
             <button
-              className="btn btn-secondary"
-              style={{ padding: '0.3rem' }}
+              type="button"
+              className="ar-control-btn"
               onClick={() => setModelOffset((o) => ({ ...o, x: +(o.x - 0.15).toFixed(2) }))}
               title="Move Left"
             >
               <ArrowLeft size={13} />
             </button>
             <button
-              className="btn btn-secondary"
-              style={{ padding: '0.3rem' }}
+              type="button"
+              className="ar-control-btn"
               onClick={() => setModelOffset((o) => ({ ...o, y: +(o.y - 0.15).toFixed(2) }))}
               title="Move Down"
             >
               <ArrowDown size={13} />
             </button>
             <button
-              className="btn btn-secondary"
-              style={{ padding: '0.3rem' }}
+              type="button"
+              className="ar-control-btn"
               onClick={() => setModelOffset((o) => ({ ...o, x: +(o.x + 0.15).toFixed(2) }))}
               title="Move Right"
             >
@@ -327,18 +352,18 @@ export default function MobileARPage() {
             </button>
           </div>
 
-          <div style={{ display: 'flex', gap: '0.3rem' }}>
+          <div className="ar-control-row">
             <button
-              className={`btn ${autoRotate ? 'btn-primary' : 'btn-secondary'}`}
-              style={{ flex: 1, padding: '0.35rem', fontSize: '0.72rem' }}
+              type="button"
+              className={`ar-control-btn${autoRotate ? ' is-active' : ''}`}
               onClick={() => setAutoRotate((r) => !r)}
               title="Auto-Rotate"
             >
               <RotateCw size={13} /> Spin
             </button>
             <button
-              className="btn btn-secondary"
-              style={{ flex: 1, padding: '0.35rem', fontSize: '0.72rem' }}
+              type="button"
+              className="ar-control-btn"
               onClick={() => {
                 setModelScale(1);
                 setModelOffset({ x: 0, y: 0 });
@@ -358,126 +383,158 @@ export default function MobileARPage() {
       {selectedPart && (
         <button
           type="button"
+          className="ar-selected-chip"
           onClick={() => setSelectedPart('')}
-          style={{
-            position: 'absolute',
-            top: '3.6rem',
-            left: '0.75rem',
-            zIndex: 10,
-            background: 'rgba(15, 76, 129, 0.92)',
-            color: '#fff',
-            border: '1px solid rgba(191, 219, 254, 0.5)',
-            borderRadius: '4px',
-            padding: '0.3rem 0.6rem',
-            fontSize: '0.74rem',
-            fontWeight: 700,
-            cursor: 'pointer'
-          }}
+          title="Clear selected part"
         >
           Part: {selectedPart} ×
         </button>
       )}
 
-      {/* Camera Fallback Notice */}
-      {cameraError && (
-        <div
-          style={{
-            position: 'absolute',
-            top: '3.6rem',
-            left: '0.75rem',
-            right: '0.75rem',
-            zIndex: 10,
-            background: 'rgba(180, 83, 9, 0.9)',
-            color: '#fff',
-            fontSize: '0.75rem',
-            padding: '0.4rem 0.7rem',
-            borderRadius: '5px',
-            pointerEvents: 'none'
-          }}
-        >
-          {cameraError}
+      {/* Procedure / Problem Picker Drawer before jumping into Step 1 */}
+      {!procedure && procedures.length > 0 && (
+        <div className={`ar-drawer${drawerOpen ? '' : ' is-collapsed'}`}>
+          <div className="ar-drawer-head">
+            <div className="ar-drawer-chips">
+              <span className="ar-chip ar-chip-accent">SELECT PROBLEM / PROCEDURE</span>
+              <span className="ar-chip">{machineId}</span>
+            </div>
+            <button
+              type="button"
+              className="ar-drawer-toggle"
+              onClick={() => setDrawerOpen((o) => !o)}
+              aria-label={drawerOpen ? 'Collapse selector' : 'Expand selector'}
+            >
+              {drawerOpen ? <ChevronDown size={16} /> : <ChevronUp size={16} />}
+            </button>
+          </div>
+          <div className="ar-drawer-title">
+            {machine?.name || machineId}
+          </div>
+          {drawerOpen && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', marginTop: '0.5rem' }}>
+              {procedures.map((proc) => (
+                <button
+                  key={proc.procedureCode}
+                  type="button"
+                  className="ar-btn ar-btn-success"
+                  style={{ justifyContent: 'space-between', textAlign: 'left', width: '100%' }}
+                  onClick={() => handleStartProcedure(proc)}
+                >
+                  <span>
+                    {proc.title} ({proc.steps?.length || 0} steps · {proc.estimatedMinutes} min)
+                  </span>
+                  <ChevronRight size={15} />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Empty-state hint when no procedure is attached */}
+      {!procedure && procedures.length === 0 && (
+        <div className="ar-empty-chip">
+          {`${machine?.name || machineId} · No maintenance procedure attached.`}
         </div>
       )}
 
       {/* Bottom Collapsible AR Maintenance Assist Drawer */}
       {currentStep && (
-        <div
-          style={{
-            position: 'absolute',
-            bottom: '0.75rem',
-            left: '0.75rem',
-            right: '0.75rem',
-            zIndex: 10,
-            background: 'rgba(255, 255, 255, 0.96)',
-            border: '1px solid var(--border-subtle)',
-            borderRadius: '8px',
-            padding: '0.85rem 1rem',
-            boxShadow: '0 8px 24px rgba(15, 23, 42, 0.25)',
-            maxHeight: drawerOpen ? '44dvh' : '58px',
-            overflowY: 'auto'
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
-            <div>
-              <span className="badge badge-info">
+        <div className={`ar-drawer${drawerOpen ? '' : ' is-collapsed'}`}>
+          <div className="ar-drawer-head">
+            <div className="ar-drawer-chips">
+              <button
+                type="button"
+                className="ar-chip"
+                onClick={() => {
+                  setProcedure(null);
+                  setSession(null);
+                  setStepError('');
+                  sessionPromiseRef.current = { key: '', promise: null };
+                }}
+                title="Back to problem selector"
+              >
+                <ChevronLeft size={12} style={{ verticalAlign: '-1px' }} /> Problems
+              </button>
+              <span className="ar-chip ar-chip-accent">
                 STEP {currentStep.stepNumber} OF {procedure.steps.length}
-              </span>{' '}
-              <span className="badge badge-warn">{activeHighlight}</span>
+              </span>
+              <span className="ar-chip">{activeHighlight}</span>
             </div>
             <button
-              className="btn btn-secondary"
-              style={{ padding: '0.25rem 0.5rem' }}
+              type="button"
+              className="ar-drawer-toggle"
               onClick={() => setDrawerOpen((o) => !o)}
+              aria-label={drawerOpen ? 'Collapse procedure' : 'Expand procedure'}
             >
-              {drawerOpen ? <ChevronDown size={15} /> : <ChevronUp size={15} />}
+              {drawerOpen ? <ChevronDown size={16} /> : <ChevronUp size={16} />}
             </button>
           </div>
 
-          <div style={{ fontWeight: 700, fontSize: '0.98rem', marginTop: '0.4rem', color: 'var(--text-primary)' }}>
-            {currentStep.title}
-          </div>
+          <div className="ar-drawer-title">{currentStep.title}</div>
+
+          {stepError && (
+            <div className="ar-alert" role="alert" style={{ marginTop: '0.45rem' }}>
+              {stepError}
+            </div>
+          )}
 
           {drawerOpen && (
-            <div style={{ marginTop: '0.45rem' }}>
-              <p style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', marginBottom: '0.5rem' }}>
-                {currentStep.instructions}
-              </p>
+            <>
+              <p className="ar-drawer-instructions">{currentStep.instructions}</p>
 
               {currentStep.detailedSteps?.length > 0 && (
-                <ol style={{ paddingLeft: '1.15rem', marginBottom: '0.6rem', fontSize: '0.78rem', color: 'var(--text-primary)' }}>
+                <ol className="ar-drawer-list">
                   {currentStep.detailedSteps.map((s, i) => (
-                    <li key={i} style={{ marginBottom: '0.2rem' }}>{s}</li>
+                    <li key={i}>{s}</li>
                   ))}
                 </ol>
               )}
 
               {(currentStep.dos?.length > 0 || currentStep.donts?.length > 0) && (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.5rem', marginBottom: '0.6rem' }}>
-                  <div style={{ background: '#ecfdf5', border: '1px solid #a7f3d0', borderRadius: '5px', padding: '0.5rem', fontSize: '0.74rem', color: '#14532d' }}>
-                    <strong style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', color: '#15803d' }}>
+                <div className="ar-rule-grid">
+                  <div className="ar-rule is-do">
+                    <div className="ar-rule-head">
                       <CheckCircle2 size={13} /> DOs
-                    </strong>
-                    {currentStep.dos?.map((d, i) => <div key={i}>• {d}</div>)}
+                    </div>
+                    <div className="ar-rule-items">
+                      {currentStep.dos?.map((d, i) => (
+                        <div key={i}>• {d}</div>
+                      ))}
+                    </div>
                   </div>
-                  <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '5px', padding: '0.5rem', fontSize: '0.74rem', color: '#7f1d1d' }}>
-                    <strong style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', color: '#b91c1c' }}>
+                  <div className="ar-rule is-dont">
+                    <div className="ar-rule-head">
                       <XCircle size={13} /> DON&apos;Ts
-                    </strong>
-                    {currentStep.donts?.map((d, i) => <div key={i}>• {d}</div>)}
+                    </div>
+                    <div className="ar-rule-items">
+                      {currentStep.donts?.map((d, i) => (
+                        <div key={i}>• {d}</div>
+                      ))}
+                    </div>
                   </div>
                 </div>
               )}
 
               {currentStep.isSafetyCritical && !isStepDone && (
-                <label style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.78rem', fontWeight: 600, color: '#b91c1c', marginBottom: '0.55rem' }}>
-                  <input type="checkbox" checked={safetyChecked} onChange={(e) => setSafetyChecked(e.target.checked)} />
-                  <ShieldAlert size={14} /> Verify LOTO &amp; zero-energy safety gate
+                <label className="ar-safety-check">
+                  <input
+                    type="checkbox"
+                    checked={safetyChecked}
+                    onChange={(e) => setSafetyChecked(e.target.checked)}
+                  />
+                  <span>
+                    <ShieldAlert size={14} style={{ verticalAlign: '-2px', marginRight: '0.3rem' }} />
+                    Verify LOTO &amp; zero-energy safety gate
+                  </span>
                 </label>
               )}
 
-              <div style={{ display: 'flex', gap: '0.5rem' }}>
+              <div className="ar-drawer-actions">
                 <button
-                  className="btn btn-secondary"
+                  type="button"
+                  className="ar-btn"
                   disabled={stepIdx === 0}
                   onClick={() => {
                     setStepIdx((i) => i - 1);
@@ -487,8 +544,8 @@ export default function MobileARPage() {
                   <ChevronLeft size={14} /> Prev
                 </button>
                 <button
-                  className="btn btn-success"
-                  style={{ flex: 1 }}
+                  type="button"
+                  className="ar-btn ar-btn-success"
                   disabled={currentStep.isSafetyCritical && !safetyChecked && !isStepDone}
                   onClick={handleCompleteStep}
                 >
@@ -503,7 +560,7 @@ export default function MobileARPage() {
                   )}
                 </button>
               </div>
-            </div>
+            </>
           )}
         </div>
       )}

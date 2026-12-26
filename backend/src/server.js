@@ -17,7 +17,9 @@ import { startTelemetrySimulator } from './services/telemetryEngine.js';
 import User from './models/User.js';
 import Machine from './models/Machine.js';
 import MaintenanceProcedure from './models/MaintenanceProcedure.js';
+import TroubleshootGuide from './models/TroubleshootGuide.js';
 import { MACHINE_CATALOG, PROCEDURE_CATALOG } from './seed/machineCatalogData.js';
+import { TROUBLESHOOT_GUIDE_CATALOG } from './seed/troubleshootCatalogData.js';
 
 dotenv.config();
 
@@ -105,7 +107,16 @@ async function ensureSeedData() {
     });
   }
 
-  console.log('[Seed] Initialized MACHINE-001..003, procedures, and default users.');
+  for (const guide of TROUBLESHOOT_GUIDE_CATALOG) {
+    await TroubleshootGuide.findOneAndUpdate({ guideCode: guide.guideCode }, guide, {
+      upsert: true,
+      new: true
+    });
+  }
+
+  console.log(
+    `[Seed] Initialized ${MACHINE_CATALOG.length} machines, ${PROCEDURE_CATALOG.length} procedures, ${TROUBLESHOOT_GUIDE_CATALOG.length} troubleshoot guides, and default users.`
+  );
 }
 
 const PORT = process.env.PORT || 5000;

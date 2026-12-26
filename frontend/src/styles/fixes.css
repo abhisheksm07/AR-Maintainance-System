@@ -1,0 +1,351 @@
+/* ==========================================================================
+   IndusXR — Fixes & Assists Troubleshooting Catalog Styles
+   ========================================================================== */
+
+.fixes-machine-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1.1rem;
+}
+
+.fixes-machine-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.55rem 0.9rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text-2);
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+}
+
+.fixes-machine-tab:hover {
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+
+.fixes-machine-tab.is-active {
+  background: var(--ink-900);
+  border-color: var(--ink-900);
+  color: var(--text-inverse);
+}
+
+.fixes-machine-tab small {
+  font-size: 0.68rem;
+  opacity: 0.72;
+}
+
+.fixes-panel {
+  margin-top: 1.15rem;
+}
+
+.fixes-panel.is-compact {
+  margin-top: 0.95rem;
+}
+
+.fixes-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  margin-bottom: 0.9rem;
+}
+
+.fixes-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.7rem;
+  margin-bottom: 0.95rem;
+}
+
+.fixes-search {
+  position: relative;
+  flex: 1 1 260px;
+  max-width: 440px;
+  display: flex;
+  align-items: center;
+}
+
+.fixes-search svg:first-child {
+  position: absolute;
+  left: 0.72rem;
+  color: var(--text-3);
+  pointer-events: none;
+}
+
+.fixes-search .input {
+  padding-left: 2.2rem;
+  padding-right: 2rem;
+}
+
+.fixes-search-clear {
+  position: absolute;
+  right: 0.45rem;
+  border: none;
+  background: transparent;
+  color: var(--text-3);
+  cursor: pointer;
+  padding: 0.25rem;
+  border-radius: 6px;
+}
+
+.fixes-search-clear:hover {
+  color: var(--text);
+  background: var(--surface-3);
+}
+
+.fixes-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.fixes-chip {
+  padding: 0.34rem 0.72rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--text-2);
+  font: inherit;
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.fixes-chip.is-active {
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
+  color: var(--accent-strong);
+}
+
+.fixes-empty {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1.15rem;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  border: 1px dashed var(--line-strong);
+  color: var(--text-2);
+}
+
+.fixes-empty p {
+  font-size: 0.82rem;
+  margin-top: 0.1rem;
+}
+
+.fixes-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.fix-card {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  overflow: hidden;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.fix-card.is-open {
+  border-color: var(--line-strong);
+  box-shadow: var(--shadow-xs);
+}
+
+.fix-card.is-live {
+  border-color: var(--red-line);
+  background: linear-gradient(180deg, #fffafa 0%, var(--surface) 100%);
+}
+
+.fix-card-toggle {
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.95rem 1rem;
+  text-align: left;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+}
+
+.fix-card-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.fix-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 0.35rem;
+}
+
+.fix-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.74rem;
+  color: var(--text-3);
+  font-weight: 500;
+}
+
+.fix-title {
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: var(--text);
+  letter-spacing: -0.01em;
+}
+
+.fix-summary {
+  font-size: 0.82rem;
+  color: var(--text-2);
+  margin-top: 0.18rem;
+}
+
+.fix-chevron {
+  color: var(--text-3);
+  padding-top: 0.2rem;
+  flex-shrink: 0;
+}
+
+.fix-body {
+  padding: 0 1rem 1rem;
+  border-top: 1px solid var(--line-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.fix-safety {
+  margin-top: 0.85rem;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.65rem 0.8rem;
+  border-radius: var(--radius-xs);
+  background: var(--red-soft);
+  border: 1px solid var(--red-line);
+  color: var(--red);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.fix-safety svg {
+  flex-shrink: 0;
+  margin-top: 0.1rem;
+}
+
+.fix-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 0.75rem;
+}
+
+.fix-block {
+  padding: 0.75rem 0.85rem;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--line-soft);
+}
+
+.fix-block-accent {
+  background: var(--green-soft);
+  border-color: var(--green-line);
+}
+
+.fix-block h4 {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-2);
+  margin-bottom: 0.45rem;
+}
+
+.fix-block ul,
+.fix-block ol {
+  padding-left: 1.15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+  font-size: 0.81rem;
+  color: var(--text);
+}
+
+.fix-checklist {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.fix-check-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  font-size: 0.81rem;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.fix-check-item input {
+  margin-top: 0.18rem;
+  accent-color: var(--green);
+}
+
+.fix-check-item.is-checked span {
+  text-decoration: line-through;
+  color: var(--text-2);
+}
+
+.fix-meta-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.65rem;
+}
+
+.fix-meta-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-3);
+  margin-bottom: 0.3rem;
+}
+
+.fix-tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.32rem;
+}
+
+.fix-escalate {
+  font-size: 0.8rem;
+  color: var(--amber);
+  background: var(--amber-soft);
+  border: 1px solid var(--amber-line);
+  padding: 0.55rem 0.75rem;
+  border-radius: var(--radius-xs);
+}
+
+.fix-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
