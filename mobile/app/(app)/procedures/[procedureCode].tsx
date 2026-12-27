@@ -38,6 +38,7 @@ import {
 } from '../../../src/ui/base';
 import { ProcedureStepCard, SafetyGate } from '../../../src/ui/domain';
 import { MachineModelViewer, type ChoreoBeatInfo } from '../../../src/ui/viewer';
+import { buildArRouteParams } from '../../../src/viewer';
 
 const INTERNAL_COMPONENTS = new Set([
   'Stator',
@@ -150,6 +151,26 @@ export default function ProcedureScreen() {
             3D STEP {String(step.stepNumber).padStart(2, '0')} · {step.associatedComponentKey}
           </Text>
           {step.isSafetyCritical ? <Text style={styles.viewerLoto}>LOTO</Text> : null}
+          {flow.procedure?.procedureCode ? (
+            <Pressable
+              onPress={() =>
+                router.push(
+                  buildArRouteParams({
+                    machineId: machineIdForViewer,
+                    procedureCode: flow.procedure?.procedureCode,
+                    part: step.associatedComponentKey,
+                    step: step.stepNumber
+                  })
+                )
+              }
+              style={styles.viewerArBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Open step in fullscreen AR"
+              testID="procedure-open-ar"
+            >
+              <Text style={styles.viewerArBtnText}>Fullscreen AR</Text>
+            </Pressable>
+          ) : null}
         </View>
 
         {flow.offline ? (
@@ -900,6 +921,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: 7,
     paddingVertical: 2,
     borderRadius: radii.pill
+  },
+  viewerArBtn: {
+    backgroundColor: colors.accent,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: radii.pill
+  },
+  viewerArBtnText: {
+    fontFamily: fonts.monoBold,
+    fontSize: 10,
+    color: colors.white
   },
   viewerOfflineBox: {
     padding: spacing.md,

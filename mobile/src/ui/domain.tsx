@@ -49,11 +49,13 @@ export function SeverityPill({
 export function GuideCard({
   guide,
   showActiveFault = false,
-  onPress
+  onPress,
+  onOpenAR
 }: {
   guide: TroubleshootGuide;
   showActiveFault?: boolean;
   onPress?: () => void;
+  onOpenAR?: (guide: TroubleshootGuide) => void;
 }) {
   const active = showActiveFault && guide.isActiveFault === true;
   return (
@@ -73,6 +75,20 @@ export function GuideCard({
         <Text style={styles.guideMeta} numberOfLines={1}>
           {guide.category} · {guide.machineId}
         </Text>
+        {onOpenAR ? (
+          <Pressable
+            onPress={(event) => {
+              event?.stopPropagation?.();
+              onOpenAR(guide);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={`Open AR fix guide for ${guide.title}`}
+            style={styles.arLaunchPill}
+            testID={`guide-ar-${guide.guideCode}`}
+          >
+            <Text style={styles.arLaunchPillText}>AR</Text>
+          </Pressable>
+        ) : null}
       </View>
       <Text style={styles.guideTitle}>{guide.title}</Text>
       <Text style={styles.guideSummary} numberOfLines={3}>
@@ -116,13 +132,15 @@ export function GuideDetailSheet({
   visible,
   onClose,
   onOpenMachine,
-  onStartProcedure
+  onStartProcedure,
+  onOpenAR
 }: {
   guide: TroubleshootGuide | null;
   visible: boolean;
   onClose: () => void;
   onOpenMachine?: (machineId: string) => void;
   onStartProcedure?: (procedureCode: string) => void;
+  onOpenAR?: (guide: TroubleshootGuide) => void;
 }) {
   if (!guide) return null;
   const procedureCode = guide.recommendedProcedureCode;
@@ -194,12 +212,27 @@ export function GuideDetailSheet({
             ) : null}
 
             <View style={styles.sheetActions}>
-              {procedureCode && onStartProcedure ? (
+              {onOpenAR ? (
                 <PrimaryButton
-                  title="Start recommended procedure"
-                  onPress={() => onStartProcedure(procedureCode)}
-                  testID="guide-start-procedure"
+                  title="Open AR Fix Mode"
+                  onPress={() => onOpenAR(guide)}
+                  testID="guide-open-ar"
                 />
+              ) : null}
+              {procedureCode && onStartProcedure ? (
+                onOpenAR ? (
+                  <SecondaryButton
+                    title="Open step-by-step procedure"
+                    onPress={() => onStartProcedure(procedureCode)}
+                    testID="guide-start-procedure"
+                  />
+                ) : (
+                  <PrimaryButton
+                    title="Start recommended procedure"
+                    onPress={() => onStartProcedure(procedureCode)}
+                    testID="guide-start-procedure"
+                  />
+                )
               ) : null}
               {onOpenMachine ? (
                 <SecondaryButton
@@ -399,7 +432,20 @@ const styles = StyleSheet.create({
   guideMeta: {
     ...type.mono,
     color: colors.muted,
-    flexShrink: 1
+    flexShrink: 1,
+    flex: 1
+  },
+  arLaunchPill: {
+    backgroundColor: colors.accent,
+    borderRadius: radii.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 4
+  },
+  arLaunchPillText: {
+    fontFamily: fonts.monoBold,
+    fontSize: 10,
+    letterSpacing: 0.6,
+    color: colors.white
   },
   guideTitle: {
     ...type.section

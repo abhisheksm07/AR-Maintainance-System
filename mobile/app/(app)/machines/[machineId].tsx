@@ -38,6 +38,7 @@ import {
 } from '../../../src/ui/base';
 import { GuideCard, GuideDetailSheet, SeverityPill, Sparkline } from '../../../src/ui/domain';
 import { MachineModelViewer } from '../../../src/ui/viewer';
+import { buildArRouteParams } from '../../../src/viewer';
 
 interface CachedMachineBundle {
   detail: MachineDetailResponse;
@@ -586,6 +587,21 @@ export default function MachineDetailScreen() {
                   {procedure.faultType} · {procedure.steps?.length || 0} 3D steps ·{' '}
                   {procedure.estimatedMinutes || 0} min · No login/session required
                 </Text>
+                <View style={styles.procedureActionsRow}>
+                  <SecondaryButton
+                    title="Fullscreen AR Steps"
+                    onPress={() =>
+                      router.push(
+                        buildArRouteParams({
+                          machineId: machine.machineId,
+                          procedureCode: procedure.procedureCode,
+                          step: 1
+                        })
+                      )
+                    }
+                    testID={`procedure-ar-${procedure.procedureCode}`}
+                  />
+                </View>
               </Card>
             ))
           )}
@@ -608,6 +624,16 @@ export default function MachineDetailScreen() {
                 guide={guide}
                 showActiveFault
                 onPress={() => setSelectedGuide(guide)}
+                onOpenAR={(target) =>
+                  router.push(
+                    buildArRouteParams({
+                      machineId: target.machineId,
+                      guideCode: target.guideCode,
+                      procedureCode: target.recommendedProcedureCode,
+                      part: target.affectedComponentKey
+                    })
+                  )
+                }
               />
             ))
           )}
@@ -621,6 +647,17 @@ export default function MachineDetailScreen() {
               if (targetMachineId !== machine.machineId) {
                 router.push(`/(app)/machines/${targetMachineId}`);
               }
+            }}
+            onOpenAR={(target) => {
+              setSelectedGuide(null);
+              router.push(
+                buildArRouteParams({
+                  machineId: target.machineId,
+                  guideCode: target.guideCode,
+                  procedureCode: target.recommendedProcedureCode,
+                  part: target.affectedComponentKey
+                })
+              );
             }}
             onStartProcedure={(procedureCode) => {
               setSelectedGuide(null);
@@ -895,5 +932,8 @@ const styles = StyleSheet.create({
   },
   procedureMeta: {
     ...type.muted
+  },
+  procedureActionsRow: {
+    marginTop: spacing.xs
   }
 });

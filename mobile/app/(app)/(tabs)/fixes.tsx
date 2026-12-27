@@ -21,6 +21,7 @@ import {
   TextField
 } from '../../../src/ui/base';
 import { GuideCard, GuideDetailSheet } from '../../../src/ui/domain';
+import { buildArRouteParams } from '../../../src/viewer';
 
 const GUIDES_CACHE_KEY = 'guides.catalog';
 
@@ -202,6 +203,16 @@ export default function FixesScreen() {
             guide={guide}
             showActiveFault={false}
             onPress={() => setSelectedGuide(guide)}
+            onOpenAR={(target) =>
+              router.push(
+                buildArRouteParams({
+                  machineId: target.machineId,
+                  guideCode: target.guideCode,
+                  procedureCode: target.recommendedProcedureCode,
+                  part: target.affectedComponentKey
+                })
+              )
+            }
           />
         ))
       )}
@@ -213,6 +224,17 @@ export default function FixesScreen() {
         onOpenMachine={(targetMachineId) => {
           setSelectedGuide(null);
           router.push(`/(app)/machines/${targetMachineId}`);
+        }}
+        onOpenAR={(target) => {
+          setSelectedGuide(null);
+          router.push(
+            buildArRouteParams({
+              machineId: target.machineId,
+              guideCode: target.guideCode,
+              procedureCode: target.recommendedProcedureCode,
+              part: target.affectedComponentKey
+            })
+          );
         }}
         onStartProcedure={(procedureCode) => {
           setSelectedGuide(null);

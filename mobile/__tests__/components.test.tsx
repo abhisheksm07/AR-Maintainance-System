@@ -55,6 +55,7 @@ jest.mock('../src/state', () => ({
 
 const mockMachinesGet = jest.fn();
 const mockMachinesAssists = jest.fn();
+const mockMaintenanceProcedure = jest.fn();
 const mockResolveFault = jest.fn();
 
 jest.mock('../src/api', () => {
@@ -65,6 +66,10 @@ jest.mock('../src/api', () => {
       ...actual.machinesApi,
       get: (...args: unknown[]) => mockMachinesGet(...args),
       assists: (...args: unknown[]) => mockMachinesAssists(...args)
+    },
+    maintenanceApi: {
+      ...actual.maintenanceApi,
+      procedure: (...args: unknown[]) => mockMaintenanceProcedure(...args)
     },
     telemetryApi: {
       ...actual.telemetryApi,
@@ -314,6 +319,7 @@ beforeEach(() => {
   mockTelemetryRefresh.mockResolvedValue(undefined);
   mockMachinesGet.mockResolvedValue(detailResponse);
   mockMachinesAssists.mockResolvedValue({ machineId: 'MACHINE-001', count: 0, assists: [] });
+  mockMaintenanceProcedure.mockResolvedValue({ procedure, machine });
   mockResolveFault.mockResolvedValue({ fault: { ...openFault, resolved: true }, machine });
   mockUseMachineTelemetry.mockReturnValue(makeTelemetryState());
   mockUseProcedureFlow.mockReturnValue(makeProcedureFlow());
@@ -604,8 +610,58 @@ describe('Machine 3D viewer and AR overlay', () => {
     expect(screen.getByTestId('procedure-choreo-play')).toBeTruthy();
     expect(screen.getByTestId('procedure-choreo-replay')).toBeTruthy();
     expect(screen.getByTestId('procedure-choreo-speed')).toBeTruthy();
+    expect(screen.getByTestId('procedure-open-ar')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('procedure-3d-labels'));
     await fireEvent.press(screen.getByTestId('procedure-3d-bay'));
     expect(flow.start).not.toHaveBeenCalled();
+  });
+
+  it('shows a direct AR quick-launch button on GuideCard', async () => {
+    const onOpenAR = jest.fn();
+    await render(<GuideCard guide={guide} onOpenAR={onOpenAR} />);
+    await fireEvent.press(screen.getByTestId(`guide-ar-${guide.guideCode}`));
+    expect(onOpenAR).toHaveBeenCalledWith(guide);
+  });
+
+  it('renders floating Fix Steps and 3D Proc HUD inside MachineARScreen including camera-denied 3D fallback', async () => {
+    const nonMatchingGuide: TroubleshootGuide = {
+      ...guide,
+      guideCode: 'GUIDE-PMP-OVERLOAD',
+      machineId: 'MACHINE-001',
+      affectedComponentKey: 'PumpShaft',
+      quickChecks: ['Inspect shaft coupling runout'],
+      immediateFixes: ['Replace worn coupling elastomer']
+    };
+    mockParams = {
+      machineId: 'MACHINE-001',
+      guideCode: 'GUIDE-PMP-OVERLOAD',
+      procedureCode: 'PROC-001',
+      part: 'PumpShaft'
+    };
+    mockMachinesAssists.mockResolvedValue({
+      machineId: 'MACHINE-001',
+      count: 1,
+      assists: [nonMatchingGuide]
+    });
+    mockUseCameraPermissions.mockReturnValue([
+      { status: 'denied', granted: false, canAskAgain: false },
+      jest.fn().mockResolvedValue({ status: 'denied', granted: false, canAskAgain: false })
+    ]);
+
+    await render(<MachineARScreen />);
+    await fireEvent.press(await screen.findByTestId('ar-open-fallback-3d'));
+
+    expect(await screen.findByTestId('ar-instruction-hud')).toBeTruthy();
+    expect(await screen.findByText('Inspect shaft coupling runout')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('ar-step-next'));
+    expect(screen.getByText('Replace worn coupling elastomer')).toBeTruthy();
+
+    await fireEvent.press(screen.getByTestId('ar-hud-hide'));
+    expect(screen.getByTestId('ar-hud-show')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('ar-hud-show'));
+    expect(screen.getByTestId('ar-instruction-hud')).toBeTruthy();
+
+    await fireEvent.press(screen.getByTestId('ar-mode-proc'));
+    expect(screen.getByTestId('ar-choreo-play')).toBeTruthy();
   });
 });

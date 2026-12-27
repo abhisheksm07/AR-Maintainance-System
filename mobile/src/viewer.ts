@@ -43,3 +43,33 @@ export function getViewerUrl(
   const { apiUrl } = getConfig();
   return buildViewerUrl({ machineId, modelUrl, mode, apiUrl });
 }
+
+export interface ArRouteInput {
+  machineId: string;
+  guideCode?: string;
+  procedureCode?: string;
+  part?: string;
+  step?: number;
+}
+
+export function buildArRouteParams({
+  machineId,
+  guideCode,
+  procedureCode,
+  part,
+  step
+}: ArRouteInput): {
+  pathname: '/(app)/ar/[machineId]';
+  params: { machineId: string; [key: string]: string };
+} {
+  const params: { machineId: string; [key: string]: string } = {
+    machineId: String(machineId || '').trim().toUpperCase()
+  };
+  if (guideCode) params.guideCode = String(guideCode).trim();
+  if (procedureCode) params.procedureCode = String(procedureCode).trim();
+  if (part) params.part = String(part).trim();
+  if (typeof step === 'number' && Number.isFinite(step) && step > 0) {
+    params.step = String(Math.floor(step));
+  }
+  return { pathname: '/(app)/ar/[machineId]', params };
+}
