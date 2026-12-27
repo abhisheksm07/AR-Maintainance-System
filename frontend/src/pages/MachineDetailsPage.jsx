@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { io } from 'socket.io-client';
 import {
@@ -11,17 +11,20 @@ import {
   Download,
   ExternalLink,
   Eye,
+  Factory,
   Glasses,
   Info,
   Layers,
   MapPin,
   Move3d,
   Smartphone,
+  Tag,
   Wrench
 } from 'lucide-react';
 import api from '../services/api.js';
 import InductionMotor3DViewer from '../components/InductionMotor3DViewer.jsx';
 import TroubleshootGuidePanel from '../components/TroubleshootGuidePanel.jsx';
+import { getPreviewModesForMachine, resolveMachineAnimationState } from '../data/machineAnimations.js';
 
 const STATUS_META = {
   OPERATIONAL: { className: 'badge-ok', Icon: CheckCircle2 },
@@ -43,6 +46,10 @@ export default function MachineDetailsPage() {
   const [selectedCompKey, setSelectedCompKey] = useState('');
   const [xray, setXray] = useState(false);
   const [exploded, setExploded] = useState(false);
+  const [showPartLabels, setShowPartLabels] = useState(true);
+  const [showEnvironment, setShowEnvironment] = useState(true);
+  const [latestReading, setLatestReading] = useState(null);
+  const [previewMode, setPreviewMode] = useState('');
   const [unityLaunchInfo, setUnityLaunchInfo] = useState(null);
   const [unityStatus, setUnityStatus] = useState({ connected: false, heartbeat: null });
   const [launchError, setLaunchError] = useState('');
@@ -64,6 +71,12 @@ export default function MachineDetailsPage() {
     const socket = io('/', { path: '/socket.io' });
     socket.on('unity:heartbeat', (snap) => {
       if (active) setUnityStatus(snap);
+    });
+    socket.on('telemetry:update', (payload) => {
+      if (!active || !payload?.reading) return;
+      if (payload.machineId?.toUpperCase() === machineId?.toUpperCase()) {
+        setLatestReading(payload.reading);
+      }
     });
 
     const interval = window.setInterval(() => {
@@ -112,6 +125,16 @@ export default function MachineDetailsPage() {
         setLoadError(err.response?.data?.message || `Unable to load machine ${machineId}.`);
       });
 
+      api
+        .get('/telemetry/' + machineId)
+        .then((res) => {
+          const rows = res.data?.readings || [];
+          setLatestReading(rows.length ? rows[rows.length - 1] : null);
+        })
+        .catch(() => setLatestReading(null));
+
+    setPreviewMode('');
+
     api
       .get(`/machines/${machineId}/assists`)
       .then((res) => {
@@ -137,6 +160,20 @@ export default function MachineDetailsPage() {
       active = false;
     };
   }, [machineId, searchParams]);
+
+  const animationState = useMemo(
+    () =>
+      resolveMachineAnimationState({
+        machineId,
+        machine,
+        reading: latestReading,
+        openFaults,
+        previewMode
+      }),
+    [machineId, machine, latestReading, openFaults, previewMode]
+  );
+
+  const previewModes = useMemo(() => getPreviewModesForMachine(assists), [assists]);
 
   const handleLaunchUnity = async (mode) => {
     setLaunchError('');
@@ -287,6 +324,22 @@ export default function MachineDetailsPage() {
               >
                 <Layers size={14} /> {exploded ? 'Assemble' : 'Explode view'}
               </button>
+              <button
+                type="button"
+                className={`btn btn-secondary btn-sm${showPartLabels ? ' is-active' : ''}`}
+                aria-pressed={showPartLabels}
+                onClick={() => setShowPartLabels((value) => !value)}
+              >
+                <Tag size={14} /> Labels
+              </button>
+              <button
+                type="button"
+                className={`btn btn-secondary btn-sm${showEnvironment ? ' is-active' : ''}`}
+                aria-pressed={showEnvironment}
+                onClick={() => setShowEnvironment((value) => !value)}
+              >
+                <Factory size={14} /> Bay
+              </button>
             </div>
           </div>
 
@@ -301,8 +354,38 @@ export default function MachineDetailsPage() {
               highlightedComponent={selectedCompKey}
               xray={xray}
               exploded={exploded}
+              partLabels={machine.components || []}
+              showPartLabels={showPartLabels}
+              showEnvironment={showEnvironment}
+              animationState={animationState}
               onSelectComponent={(key) => setSelectedCompKey(key)}
             />
+          </div>
+
+          <div className="state-preview-bar" role="group" aria-label="Simulation state preview">
+            <span className="state-preview-label">Simulate:</span>
+            <button
+              type="button"
+              className={`state-pill${previewMode === '' ? ' is-active' : ''}`}
+              onClick={() => setPreviewMode('')}
+            >
+              Live ({animationState.label})
+            </button>
+            {previewModes.map((pm) => {
+              const isRun = pm.mode === 'RUNNING';
+              return (
+                <button
+                  key={pm.mode}
+                  type="button"
+                  className={`state-pill${previewMode === pm.mode ? ' is-active' : ''}${
+                    isRun ? ' is-running' : ' is-fault'
+                  }`}
+                  onClick={() => setPreviewMode(pm.mode)}
+                >
+                  {pm.label}
+                </button>
+              );
+            })}
           </div>
 
           <div className="twin-actions">

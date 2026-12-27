@@ -10,6 +10,7 @@ import {
   ChevronRight,
   Clock,
   Eye,
+  Factory,
   Gauge,
   HardHat,
   Layers,
@@ -22,9 +23,12 @@ import {
   PanelLeftOpen,
   PanelRightClose,
   PanelRightOpen,
+  Pause,
+  Play,
   RotateCcw,
   ShieldAlert,
   Sun,
+  Tag,
   Wrench,
   XCircle
 } from 'lucide-react';
@@ -32,6 +36,8 @@ import api from '../services/api.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import InductionMotor3DViewer from '../components/InductionMotor3DViewer.jsx';
 import { LIGHTING_PRESETS } from '../data/pbrMaterials.js';
+import { resolveMachineAnimationState } from '../data/machineAnimations.js';
+import { getStepChoreography } from '../data/stepChoreography.js';
 
 const PRESET_ORDER = ['studio', 'shopfloor', 'daylight', 'darkbay'];
 
@@ -81,6 +87,14 @@ export default function MaintenanceProcedurePage() {
   const [xray, setXray] = useState(false);
   const [exploded, setExploded] = useState(false);
   const [showAllPins, setShowAllPins] = useState(true);
+  const [showPartLabels, setShowPartLabels] = useState(false);
+  const [showEnvironment, setShowEnvironment] = useState(true);
+  const [latestReading, setLatestReading] = useState(null);
+  const [choreoPlaying, setChoreoPlaying] = useState(true);
+  const [choreoSpeed, setChoreoSpeed] = useState(1);
+  const [choreoReplayKey, setChoreoReplayKey] = useState(0);
+  const [choreoSeek, setChoreoSeek] = useState(null);
+  const [choreoStatus, setChoreoStatus] = useState({ index: 0, total: 1, caption: '', progress: 0, finished: false });
   const [lightingPreset, setLightingPreset] = useState('studio');
   const [resetSignal, setResetSignal] = useState(0);
   const [leftOpen, setLeftOpen] = useState(true);
@@ -129,6 +143,12 @@ export default function MaintenanceProcedurePage() {
           const sessionRes = await sessionPromiseRef.current.promise;
           if (active) setSession(sessionRes.data.session);
         } catch (sessionErr) {
+          // If the running backend enforces single-active-session lock (409), resume it seamlessly
+          const existingSession = sessionErr.response?.data?.session;
+          if (sessionErr.response?.status === 409 && existingSession) {
+            if (active) setSession(existingSession);
+            return;
+          }
           sessionPromiseRef.current = { key: '', promise: null };
           if (active) {
             setLoadError(
@@ -240,6 +260,57 @@ export default function MaintenanceProcedurePage() {
     }));
   }, [procedure, session, activeStepIdx]);
 
+  const targetMachineId = machine?.machineId || procedure?.machineId || '';
+
+  const animationState = useMemo(
+    () =>
+      resolveMachineAnimationState({
+        machineId: targetMachineId || 'MACHINE-001',
+        machine,
+        reading: latestReading,
+        openFaults: []
+      }),
+    [targetMachineId, machine, latestReading]
+  );
+
+  const stepChoreography = useMemo(
+    () => (targetMachineId && currentStep ? getStepChoreography(targetMachineId, currentStep.stepNumber) : null),
+    [targetMachineId, currentStep]
+  );
+
+  useEffect(() => {
+    setChoreoPlaying(true);
+    setChoreoSeek(null);
+    setChoreoStatus({ index: 0, total: stepChoreography?.beats?.length || 1, caption: stepChoreography?.beats?.[0]?.caption || '', progress: 0, finished: false });
+  }, [targetMachineId, currentStep?.stepNumber, stepChoreography]);
+
+  const handleChoreoBeat = useCallback((info) => {
+    setChoreoStatus((prev) =>
+      prev.index === info.index && prev.finished === info.finished && Math.abs(prev.progress - info.progress) < 0.015
+        ? prev
+        : info
+    );
+    if (info.finished) {
+      setChoreoPlaying(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!targetMachineId) return;
+    let cancelled = false;
+    api
+      .get(`/telemetry/${targetMachineId}`)
+      .then((res) => {
+        if (cancelled) return;
+        const rows = res.data?.readings || [];
+        setLatestReading(rows.length ? rows[rows.length - 1] : null);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [targetMachineId]);
+
   if (!user) {
     return (
       <main className="page-container page-container-narrow">
@@ -293,7 +364,6 @@ export default function MaintenanceProcedurePage() {
   const isStepCompleted = session.completedSteps.some(
     (c) => c.stepNumber === currentStep.stepNumber
   );
-  const targetMachineId = machine?.machineId || procedure.machineId;
   const completeDisabled = isStepCompleted || (currentStep.isSafetyCritical && !safetyChecked);
 
   const handleSelectStep = (idx) => {
@@ -301,6 +371,9 @@ export default function MaintenanceProcedurePage() {
     setSafetyChecked(false);
     setError('');
     setRightOpen(true);
+    setChoreoPlaying(true);
+    setChoreoSeek(null);
+    setChoreoReplayKey((k) => k + 1);
   };
 
   const handleSelectPin = (stepNumber) => {
@@ -470,6 +543,16 @@ export default function MaintenanceProcedurePage() {
               callout={activeCallout}
               stepPins={stepPins}
               showAllPins={showAllPins}
+              partLabels={machine?.components || []}
+              showPartLabels={showPartLabels}
+              showEnvironment={showEnvironment}
+              animationState={animationState}
+              choreography={stepChoreography}
+              choreoPlaying={choreoPlaying}
+              choreoSpeed={choreoSpeed}
+              choreoReplayKey={choreoReplayKey}
+              choreoSeek={choreoSeek}
+              onChoreoBeat={handleChoreoBeat}
               pinSafeInsets={
                 isFullscreen
                   ? {
@@ -501,6 +584,75 @@ export default function MaintenanceProcedurePage() {
             </div>
           )}
 
+          {/* Floating Action Playback Bar (when step has 3D choreography) */}
+          {stepChoreography && (
+            <div className="choreo-bar" role="region" aria-label="3D step animation playback">
+              <button
+                type="button"
+                className="choreo-btn"
+                title={choreoStatus.finished ? 'Replay step' : choreoPlaying ? 'Pause' : 'Play'}
+                onClick={() => {
+                  if (choreoStatus.finished) {
+                    setChoreoSeek(null);
+                    setChoreoStatus((prev) => ({ ...prev, progress: 0, finished: false }));
+                    setChoreoReplayKey((k) => k + 1);
+                    setChoreoPlaying(true);
+                  } else {
+                    setChoreoPlaying((p) => !p);
+                  }
+                }}
+              >
+                {choreoStatus.finished ? (
+                  <RotateCcw size={13} />
+                ) : choreoPlaying ? (
+                  <Pause size={13} />
+                ) : (
+                  <Play size={13} />
+                )}
+              </button>
+              <button
+                type="button"
+                className="choreo-btn"
+                title="Restart step from beginning"
+                onClick={() => {
+                  setChoreoSeek(null);
+                  setChoreoStatus((prev) => ({ ...prev, progress: 0, finished: false }));
+                  setChoreoReplayKey((k) => k + 1);
+                  setChoreoPlaying(true);
+                }}
+              >
+                <RotateCcw size={13} />
+              </button>
+              <button
+                type="button"
+                className="choreo-speed"
+                title="Cycle speed"
+                onClick={() => setChoreoSpeed((s) => (s === 0.5 ? 1 : s === 1 ? 2 : 0.5))}
+              >
+                {choreoSpeed}x
+              </button>
+              <input
+                type="range"
+                className="choreo-scrub"
+                min={0}
+                max={1}
+                step={0.01}
+                value={choreoStatus.progress}
+                aria-label="Scrub step animation"
+                onChange={(e) => {
+                  const val = Number(e.target.value);
+                  setChoreoPlaying(false);
+                  setChoreoSeek((prev) => ({ seq: (prev?.seq || 0) + 1, t: val }));
+                }}
+              />
+              <span className="choreo-caption">
+                {choreoStatus.finished ? 'Done · ' : ''}
+                {choreoStatus.total > 1 ? `Beat ${choreoStatus.index + 1}/${choreoStatus.total}: ` : ''}
+                {choreoStatus.caption}
+              </span>
+            </div>
+          )}
+
           {/* Floating Stage Toolbar */}
           <div className="cockpit-toolbar" role="toolbar" aria-label="3D and AR controls">
             <button
@@ -523,6 +675,21 @@ export default function MaintenanceProcedurePage() {
               onClick={() => setShowAllPins((v) => !v)}
             >
               <MapPin size={14} /> Pins
+            </button>
+            <button
+              type="button"
+              className={`cockpit-tool-btn${showPartLabels ? ' is-active' : ''}`}
+              onClick={() => setShowPartLabels((v) => !v)}
+            >
+              <Tag size={14} /> Labels
+            </button>
+            <button
+              type="button"
+              className={`cockpit-tool-btn${showEnvironment ? ' is-active' : ''}`}
+              aria-pressed={showEnvironment}
+              onClick={() => setShowEnvironment((v) => !v)}
+            >
+              <Factory size={14} /> Bay
             </button>
             <button
               type="button"

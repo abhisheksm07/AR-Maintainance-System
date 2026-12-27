@@ -15,6 +15,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { MACHINE_CATALOG } from '../backend/src/seed/machineCatalogData.js';
 import { MACHINE_3D_CONFIGS, isAnchorMesh } from '../frontend/src/data/machine3DConfig.js';
+import { STEP_CHOREOGRAPHY } from '../frontend/src/data/stepChoreography.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -163,9 +164,44 @@ function main() {
   };
 
   fs.writeFileSync(UNITY_MANIFEST_PATH, JSON.stringify(manifest, null, 2), 'utf8');
+
+  // Export shared declarative step choreography timelines for Unity StepChoreographyPlayer.cs
+  const choreoPath = path.join(UNITY_ASSETS_DIR, 'Resources', 'IndusXR', 'step_choreography.json');
+  const unityChoreo = {
+    generatedAt: new Date().toISOString(),
+    machines: Object.entries(STEP_CHOREOGRAPHY).map(([machineId, stepsObj]) => ({
+      machineId,
+      steps: Object.entries(stepsObj).map(([stepNum, plan]) => ({
+        stepNumber: Number(stepNum),
+        durationSec: plan.durationSec || 5,
+        beats: (plan.beats || []).map((b) => ({
+          caption: b.caption || '',
+          tStart: b.tStart,
+          tEnd: b.tEnd,
+          xray: Boolean(b.xray),
+          explode: Boolean(b.explode),
+          runTest: Boolean(b.runTest),
+          propType: b.prop?.type || '',
+          propAction: b.prop?.action || '',
+          propTarget: b.prop?.target || '',
+          arrowKind: b.arrow?.kind || '',
+          arrowTarget: b.arrow?.target || '',
+          meshMoves: (b.meshMoves || []).map((mv) => ({
+            match: mv.match || '',
+            ox: mv.offset?.[0] || 0,
+            oy: mv.offset?.[1] || 0,
+            oz: mv.offset?.[2] || 0,
+            spin: Boolean(mv.spin)
+          }))
+        }))
+      }))
+    }))
+  };
+  fs.writeFileSync(choreoPath, JSON.stringify(unityChoreo, null, 2), 'utf8');
+
   console.log(
-    `\nDone: copied ${totalCopied} GLB models (${(totalBytes / 1024 / 1024).toFixed(2)} MB total) ` +
-      `and wrote ${path.relative(ROOT, UNITY_MANIFEST_PATH)}`
+    `\nDone: copied ${totalCopied} GLB models (${(totalBytes / 1024 / 1024).toFixed(2)} MB total), ` +
+      `wrote ${path.relative(ROOT, UNITY_MANIFEST_PATH)} and ${path.relative(ROOT, choreoPath)}`
   );
 }
 

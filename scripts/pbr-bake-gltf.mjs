@@ -494,6 +494,17 @@ async function upgradeModel(fileName) {
     }
   }
 
+  // Fix Engine-X CAD overlap: offset MACHINE-003 Belt guard outward (-X) so flywheel fan pulley,
+  // motor pulley, and V-belt spin cleanly with ~14 mm clearance instead of clipping through the guard.
+  if (fileName === 'rotary_screw_compressor.glb') {
+    for (const node of doc.getRoot().listNodes()) {
+      if ((node.getName() || '').toLowerCase() === 'belt guard') {
+        const t = node.getTranslation();
+        node.setTranslation([t[0] - 52, t[1], t[2]]);
+      }
+    }
+  }
+
   for (const oldMat of doc.getRoot().listMaterials()) {
     if (!matCache.has(oldMat.getName().replace(/^PBR_/, ''))) oldMat.dispose();
   }

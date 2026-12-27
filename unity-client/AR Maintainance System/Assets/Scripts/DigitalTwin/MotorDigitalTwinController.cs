@@ -29,6 +29,7 @@ namespace IndusXR.DigitalTwin
         private string _activeTrigger = "";
         private bool _hasActiveFault = false;
         private bool _isLotoIsolated = false;
+        private string _visualFaultMode = "RUNNING";
         private Vector3 _baseRootPosition;
 
         private void Awake()
@@ -148,6 +149,31 @@ namespace IndusXR.DigitalTwin
             }
         }
 
+        /// <summary>
+        /// Mirrors the Web viewer's normalized machine fault/animation state enum.
+        /// </summary>
+        public void SetMachineVisualState(string faultMode, string targetComponentKey = "")
+        {
+            _visualFaultMode = string.IsNullOrEmpty(faultMode) ? "RUNNING" : faultMode.Trim().ToUpperInvariant();
+            if (_visualFaultMode == "FAILED" || _visualFaultMode == "START_FAILURE")
+            {
+                _targetRpmScale = 0f;
+            }
+            else if (_visualFaultMode == "OVERLOAD" || _visualFaultMode == "MECHANICAL_OVERLOAD" || _visualFaultMode == "LOW_PERFORMANCE")
+            {
+                _targetRpmScale = 0.5f;
+            }
+            else if (!_isLotoIsolated)
+            {
+                _targetRpmScale = 1f;
+            }
+
+            if (!string.IsNullOrEmpty(targetComponentKey))
+            {
+                SetFaultedComponents(_visualFaultMode == "RUNNING" ? new List<string>() : new List<string> { targetComponentKey });
+            }
+        }
+
         public void TriggerStepAnimation(string triggerName)
         {
             _activeTrigger = triggerName ?? "";
@@ -237,11 +263,12 @@ namespace IndusXR.DigitalTwin
                 }
             }
 
-            // Subtle fault vibration shake when critical fault is active
-            if (_hasActiveFault && !_isLotoIsolated)
+            // Fault vibration shake scaled by active fault mode when not LOTO-isolated
+            if (_hasActiveFault && !_isLotoIsolated && _visualFaultMode != "RUNNING")
             {
-                float shakeX = Mathf.Sin(Time.time * 48f) * 0.012f;
-                float shakeY = Mathf.Cos(Time.time * 55f) * 0.010f;
+                float amp = (_visualFaultMode == "EXCESSIVE_VIBRATION" || _visualFaultMode == "BEARING_WEAR") ? 0.024f : 0.012f;
+                float shakeX = Mathf.Sin(Time.time * 48f) * amp;
+                float shakeY = Mathf.Cos(Time.time * 55f) * (amp * 0.85f);
                 transform.position = _baseRootPosition + new Vector3(shakeX, shakeY, 0f);
             }
             else

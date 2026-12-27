@@ -1,0 +1,1910 @@
+{
+  "generatedAt": "2026-12-26T15:51:33.477Z",
+  "machines": [
+    {
+      "machineId": "MACHINE-001",
+      "steps": [
+        {
+          "stepNumber": 1,
+          "durationSec": 6,
+          "beats": [
+            {
+              "caption": "Switch 415V MCC isolator breaker OFF",
+              "tStart": 0,
+              "tEnd": 0.25,
+              "xray": false,
+              "explode": false,
+              "runTest": false,
+              "propType": "BreakerUnit",
+              "propAction": "FLIP_OFF",
+              "propTarget": "TerminalBox",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            },
+            {
+              "caption": "Swap blown phase fuse cartridge",
+              "tStart": 0.25,
+              "tEnd": 0.5,
+              "xray": false,
+              "explode": false,
+              "runTest": false,
+              "propType": "BreakerUnit",
+              "propAction": "SWAP_FUSE",
+              "propTarget": "TerminalBox",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            },
+            {
+              "caption": "Clamp personal LOTO padlock & danger tag",
+              "tStart": 0.5,
+              "tEnd": 0.72,
+              "xray": false,
+              "explode": false,
+              "runTest": false,
+              "propType": "LotoPadlock",
+              "propAction": "CLAMP",
+              "propTarget": "TerminalBox",
+              "arrowKind": "PULL_Y",
+              "arrowTarget": "TerminalBox",
+              "meshMoves": []
+            },
+            {
+              "caption": "Lift terminal box lid & verify 0.0 V AC",
+              "tStart": 0.72,
+              "tEnd": 1,
+              "xray": false,
+              "explode": false,
+              "runTest": false,
+              "propType": "Multimeter",
+              "propAction": "",
+              "propTarget": "TerminalBox",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": [
+                {
+                  "match": "terminal box lid",
+                  "ox": 0,
+                  "oy": 0.65,
+                  "oz": 0,
+                  "spin": false
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "stepNumber": 2,
+          "durationSec": 4.5,
+          "beats": [
+            {
+              "caption": "Scan motor frame cooling fins with IR gun",
+              "tStart": 0,
+              "tEnd": 0.55,
+              "xray": false,
+              "explode": false,
+              "runTest": false,
+              "propType": "IrThermometer",
+              "propAction": "",
+              "propTarget": "MotorCasing",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            },
+            {
+              "caption": "Inspect rear fan cowl intake grille",
+              "tStart": 0.55,
+              "tEnd": 1,
+              "xray": false,
+              "explode": false,
+              "runTest": false,
+              "propType": "AirNozzle",
+              "propAction": "",
+              "propTarget": "CoolingFan",
+              "arrowKind": "PULL_NEG_X",
+              "arrowTarget": "CoolingFan",
+              "meshMoves": []
+            }
+          ]
+        },
+        {
+          "stepNumber": 3,
+          "durationSec": 5.5,
+          "beats": [
+            {
+              "caption": "Unscrew rear end-shield bolts",
+              "tStart": 0,
+              "tEnd": 0.35,
+              "xray": false,
+              "explode": false,
+              "runTest": false,
+              "propType": "TorqueWrench",
+              "propAction": "LOOSEN",
+              "propTarget": "CoolingFan",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": [
+                {
+                  "match": "end shield bolt",
+                  "ox": -0.28,
+                  "oy": 0,
+                  "oz": 0,
+                  "spin": true
+                }
+              ]
+            },
+            {
+              "caption": "Slide fan cover backward",
+              "tStart": 0.35,
+              "tEnd": 0.65,
+              "xray": false,
+              "explode": false,
+              "runTest": false,
+              "propType": "",
+              "propAction": "",
+              "propTarget": "",
+              "arrowKind": "PULL_NEG_X",
+              "arrowTarget": "CoolingFan",
+              "meshMoves": [
+                {
+                  "match": "fan cover",
+                  "ox": -0.72,
+                  "oy": 0,
+                  "oz": 0,
+                  "spin": false
+                }
+              ]
+            },
+            {
+              "caption": "Pull cooling fan off shaft with 2-jaw puller",
+              "tStart": 0.65,
+              "tEnd": 1,
+              "xray": false,
+              "explode": false,
+              "runTest": false,
+              "propType": "BearingPuller",
+              "propAction": "",
+              "propTarget": "CoolingFan",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": [
+                {
+                  "match": "fan cover",
+                  "ox": -0.72,
+                  "oy": 0,
+                  "oz": 0,
+                  "spin": false
+                },
+                {
+                  "match": "cooling fan",
+                  "ox": -0.45,
+                  "oy": 0,
+                  "oz": 0,
+                  "spin": false
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "stepNumber": 4,
+          "durationSec": 5.5,
+          "beats": [
+            {
+              "caption": "Open motor housing into X-Ray cutaway",
+              "tStart": 0,
+              "tEnd": 0.45,
+              "xray": true,
+              "explode": true,
+              "runTest": false,
+              "propType": "",
+              "propAction": "",
+              "propTarget": "",
+              "arrowKind": "PULL_X",
+              "arrowTarget": "Stator",
+              "meshMoves": []
+            },
+            {
+              "caption": "Check stator winding & bearing play",
+              "tStart": 0.45,
+              "tEnd": 1,
+              "xray": true,
+              "explode": true,
+              "runTest": false,
+              "propType": "DialIndicator",
+              "propAction": "",
+              "propTarget": "Bearings",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            }
+          ]
+        },
+        {
+          "stepNumber": 5,
+          "durationSec": 5,
+          "beats": [
+            {
+              "caption": "Blow dust & lint off cooling fins (< 2 bar)",
+              "tStart": 0,
+              "tEnd": 0.55,
+              "xray": false,
+              "explode": false,
+              "runTest": false,
+              "propType": "AirNozzle",
+              "propAction": "",
+              "propTarget": "MotorCasing",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            },
+            {
+              "caption": "Install fresh replacement cooling fan",
+              "tStart": 0.55,
+              "tEnd": 1,
+              "xray": false,
+              "explode": true,
+              "runTest": false,
+              "propType": "SealSwapKit",
+              "propAction": "",
+              "propTarget": "CoolingFan",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            }
+          ]
+        },
+        {
+          "stepNumber": 6,
+          "durationSec": 5,
+          "beats": [
+            {
+              "caption": "Re-seat fan cowl & end shields",
+              "tStart": 0,
+              "tEnd": 0.45,
+              "xray": false,
+              "explode": false,
+              "runTest": false,
+              "propType": "",
+              "propAction": "",
+              "propTarget": "",
+              "arrowKind": "PULL_X",
+              "arrowTarget": "CoolingFan",
+              "meshMoves": [
+                {
+                  "match": "fan cover",
+                  "ox": 0,
+                  "oy": 0,
+                  "oz": 0,
+                  "spin": false
+                }
+              ]
+            },
+            {
+              "caption": "Star-pattern torque end-shield bolts (OK)",
+              "tStart": 0.45,
+              "tEnd": 1,
+              "xray": false,
+              "explode": false,
+              "runTest": false,
+              "propType": "TorqueWrench",
+              "propAction": "TORQUE",
+              "propTarget": "Shaft",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            }
+          ]
+        },
+        {
+          "stepNumber": 7,
+          "durationSec": 5,
+          "beats": [
+            {
+              "caption": "Remove LOTO padlock & danger tag",
+              "tStart": 0,
+              "tEnd": 0.35,
+              "xray": false,
+              "explode": false,
+              "runTest": false,
+              "propType": "LotoPadlock",
+              "propAction": "RELEASE",
+              "propTarget": "TerminalBox",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            },
+            {
+              "caption": "Switch isolator ON & run nominal test",
+              "tStart": 0.35,
+              "tEnd": 0.7,
+              "xray": false,
+              "explode": false,
+              "runTest": true,
+              "propType": "BreakerUnit",
+              "propAction": "FLIP_ON",
+              "propTarget": "TerminalBox",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            },
+            {
+              "caption": "Verify steady casing temperature",
+              "tStart": 0.7,
+              "tEnd": 1,
+              "xray": false,
+              "explode": false,
+              "runTest": true,
+              "propType": "IrThermometer",
+              "propAction": "",
+              "propTarget": "Bearings",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "machineId": "MACHINE-002",
+      "steps": [
+        {
+          "stepNumber": 1,
+          "durationSec": 5.5,
+          "beats": [
+            {
+              "caption": "Switch pump drive breaker OFF & lock out",
+              "tStart": 0,
+              "tEnd": 0.45,
+              "xray": false,
+              "explode": false,
+              "runTest": false,
+              "propType": "BreakerUnit",
+              "propAction": "FLIP_OFF",
+              "propTarget": "SuctionFlange",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            },
+            {
+              "caption": "Apply LOTO tag & bleed casing to 0.0 bar",
+              "tStart": 0.45,
+              "tEnd": 1,
+              "xray": false,
+              "explode": false,
+              "runTest": false,
+              "propType": "PressureGauge",
+              "propAction": "BLEED",
+              "propTarget": "VoluteCasing",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            }
+          ]
+        },
+        {
+          "stepNumber": 2,
+          "durationSec": 4.5,
+          "beats": [
+            {
+              "caption": "Slide suction flange to inspect strainer",
+              "tStart": 0,
+              "tEnd": 0.5,
+              "xray": false,
+              "explode": false,
+              "runTest": false,
+              "propType": "",
+              "propAction": "",
+              "propTarget": "",
+              "arrowKind": "PULL_X",
+              "arrowTarget": "SuctionFlange",
+              "meshMoves": [
+                {
+                  "match": "suction flange",
+                  "ox": 0.55,
+                  "oy": 0,
+                  "oz": 0,
+                  "spin": false
+                }
+              ]
+            },
+            {
+              "caption": "Clear cavitation debris from inlet",
+              "tStart": 0.5,
+              "tEnd": 1,
+              "xray": false,
+              "explode": false,
+              "runTest": false,
+              "propType": "AirNozzle",
+              "propAction": "",
+              "propTarget": "SuctionFlange",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": [
+                {
+                  "match": "suction flange",
+                  "ox": 0.55,
+                  "oy": 0,
+                  "oz": 0,
+                  "spin": false
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "stepNumber": 3,
+          "durationSec": 5,
+          "beats": [
+            {
+              "caption": "Unbolt coupling guard & motor mounts",
+              "tStart": 0,
+              "tEnd": 0.5,
+              "xray": false,
+              "explode": false,
+              "runTest": false,
+              "propType": "TorqueWrench",
+              "propAction": "LOOSEN",
+              "propTarget": "CouplingGuard",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": [
+                {
+                  "match": "motor mounting bolt",
+                  "ox": 0,
+                  "oy": 0.25,
+                  "oz": 0,
+                  "spin": true
+                }
+              ]
+            },
+            {
+              "caption": "Pull flexible coupling spacer apart",
+              "tStart": 0.5,
+              "tEnd": 1,
+              "xray": false,
+              "explode": false,
+              "runTest": false,
+              "propType": "",
+              "propAction": "",
+              "propTarget": "",
+              "arrowKind": "PULL_NEG_X",
+              "arrowTarget": "CouplingGuard",
+              "meshMoves": [
+                {
+                  "match": "flexible coupling",
+                  "ox": -0.45,
+                  "oy": 0,
+                  "oz": 0,
+                  "spin": false
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "stepNumber": 4,
+          "durationSec": 5,
+          "beats": [
+            {
+              "caption": "Open volute casing in X-Ray exploded view",
+              "tStart": 0,
+              "tEnd": 0.5,
+              "xray": true,
+              "explode": true,
+              "runTest": false,
+              "propType": "",
+              "propAction": "",
+              "propTarget": "",
+              "arrowKind": "PULL_X",
+              "arrowTarget": "Impeller",
+              "meshMoves": []
+            },
+            {
+              "caption": "Inspect impeller vanes & seal faces",
+              "tStart": 0.5,
+              "tEnd": 1,
+              "xray": true,
+              "explode": true,
+              "runTest": false,
+              "propType": "DialIndicator",
+              "propAction": "",
+              "propTarget": "Impeller",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            }
+          ]
+        },
+        {
+          "stepNumber": 5,
+          "durationSec": 5,
+          "beats": [
+            {
+              "caption": "Drain & refill bearing housing oil",
+              "tStart": 0,
+              "tEnd": 0.5,
+              "xray": true,
+              "explode": false,
+              "runTest": false,
+              "propType": "OilServiceKit",
+              "propAction": "FILL",
+              "propTarget": "BearingHousing",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            },
+            {
+              "caption": "Swap worn seal ring for new SiC cartridge",
+              "tStart": 0.5,
+              "tEnd": 1,
+              "xray": true,
+              "explode": true,
+              "runTest": false,
+              "propType": "SealSwapKit",
+              "propAction": "",
+              "propTarget": "MechanicalSeal",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            }
+          ]
+        },
+        {
+          "stepNumber": 6,
+          "durationSec": 5,
+          "beats": [
+            {
+              "caption": "Laser-align pump & motor shafts (±0.02 mm)",
+              "tStart": 0,
+              "tEnd": 0.6,
+              "xray": false,
+              "explode": false,
+              "runTest": false,
+              "propType": "DiagnosticProbe",
+              "propAction": "",
+              "propTarget": "BearingHousing",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            },
+            {
+              "caption": "Re-torque coupling guard bolts green",
+              "tStart": 0.6,
+              "tEnd": 1,
+              "xray": false,
+              "explode": false,
+              "runTest": false,
+              "propType": "TorqueWrench",
+              "propAction": "TORQUE",
+              "propTarget": "CouplingGuard",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            }
+          ]
+        },
+        {
+          "stepNumber": 7,
+          "durationSec": 5,
+          "beats": [
+            {
+              "caption": "Energize drive & prime volute casing",
+              "tStart": 0,
+              "tEnd": 0.5,
+              "xray": false,
+              "explode": false,
+              "runTest": true,
+              "propType": "BreakerUnit",
+              "propAction": "FLIP_ON",
+              "propTarget": "VoluteCasing",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            },
+            {
+              "caption": "Verify discharge pressure builds steady",
+              "tStart": 0.5,
+              "tEnd": 1,
+              "xray": false,
+              "explode": false,
+              "runTest": true,
+              "propType": "PressureGauge",
+              "propAction": "RISE",
+              "propTarget": "VoluteCasing",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "machineId": "MACHINE-003",
+      "steps": [
+        {
+          "stepNumber": 1,
+          "durationSec": 5.5,
+          "beats": [
+            {
+              "caption": "Lock out 415V compressor breaker",
+              "tStart": 0,
+              "tEnd": 0.45,
+              "xray": false,
+              "explode": false,
+              "runTest": false,
+              "propType": "BreakerUnit",
+              "propAction": "FLIP_OFF",
+              "propTarget": "ControlPanel",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            },
+            {
+              "caption": "Depressurize air receiver to 0.0 bar",
+              "tStart": 0.45,
+              "tEnd": 1,
+              "xray": false,
+              "explode": false,
+              "runTest": false,
+              "propType": "PressureGauge",
+              "propAction": "BLEED",
+              "propTarget": "OilSeparatorTank",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            }
+          ]
+        },
+        {
+          "stepNumber": 2,
+          "durationSec": 4.5,
+          "beats": [
+            {
+              "caption": "Lift clogged intake air filter",
+              "tStart": 0,
+              "tEnd": 0.5,
+              "xray": false,
+              "explode": false,
+              "runTest": false,
+              "propType": "",
+              "propAction": "",
+              "propTarget": "",
+              "arrowKind": "PULL_Y",
+              "arrowTarget": "IntakeFilter",
+              "meshMoves": [
+                {
+                  "match": "intake air filter",
+                  "ox": 0,
+                  "oy": 0.45,
+                  "oz": 0,
+                  "spin": false
+                }
+              ]
+            },
+            {
+              "caption": "Clear dust from filter housing",
+              "tStart": 0.5,
+              "tEnd": 1,
+              "xray": false,
+              "explode": false,
+              "runTest": false,
+              "propType": "AirNozzle",
+              "propAction": "",
+              "propTarget": "IntakeFilter",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            }
+          ]
+        },
+        {
+          "stepNumber": 3,
+          "durationSec": 4.5,
+          "beats": [
+            {
+              "caption": "Blow dust off intercooler / aftercooler core",
+              "tStart": 0,
+              "tEnd": 1,
+              "xray": false,
+              "explode": false,
+              "runTest": false,
+              "propType": "AirNozzle",
+              "propAction": "",
+              "propTarget": "Aftercooler",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            }
+          ]
+        },
+        {
+          "stepNumber": 4,
+          "durationSec": 5,
+          "beats": [
+            {
+              "caption": "Inspect separator tank in X-Ray cutaway",
+              "tStart": 0,
+              "tEnd": 0.5,
+              "xray": true,
+              "explode": true,
+              "runTest": false,
+              "propType": "",
+              "propAction": "",
+              "propTarget": "",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            },
+            {
+              "caption": "Swap worn oil separator element",
+              "tStart": 0.5,
+              "tEnd": 1,
+              "xray": true,
+              "explode": false,
+              "runTest": false,
+              "propType": "SealSwapKit",
+              "propAction": "",
+              "propTarget": "OilSeparatorTank",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            }
+          ]
+        },
+        {
+          "stepNumber": 5,
+          "durationSec": 5,
+          "beats": [
+            {
+              "caption": "Drain degraded compressor oil",
+              "tStart": 0,
+              "tEnd": 0.5,
+              "xray": false,
+              "explode": false,
+              "runTest": false,
+              "propType": "OilServiceKit",
+              "propAction": "DRAIN",
+              "propTarget": "AirendHousing",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            },
+            {
+              "caption": "Refill ISO VG 46 synthetic oil to sight line",
+              "tStart": 0.5,
+              "tEnd": 1,
+              "xray": false,
+              "explode": false,
+              "runTest": false,
+              "propType": "OilServiceKit",
+              "propAction": "FILL",
+              "propTarget": "AirendHousing",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            }
+          ]
+        },
+        {
+          "stepNumber": 6,
+          "durationSec": 4.5,
+          "beats": [
+            {
+              "caption": "Slide belt guard off & check tension",
+              "tStart": 0,
+              "tEnd": 0.5,
+              "xray": false,
+              "explode": false,
+              "runTest": false,
+              "propType": "",
+              "propAction": "",
+              "propTarget": "",
+              "arrowKind": "PULL_NEG_X",
+              "arrowTarget": "DriveMotor",
+              "meshMoves": [
+                {
+                  "match": "belt guard",
+                  "ox": -0.55,
+                  "oy": 0,
+                  "oz": 0,
+                  "spin": false
+                }
+              ]
+            },
+            {
+              "caption": "Torque drive pulley & flywheel fasteners",
+              "tStart": 0.5,
+              "tEnd": 1,
+              "xray": false,
+              "explode": false,
+              "runTest": false,
+              "propType": "TorqueWrench",
+              "propAction": "TORQUE",
+              "propTarget": "ScrewRotors",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            }
+          ]
+        },
+        {
+          "stepNumber": 7,
+          "durationSec": 5,
+          "beats": [
+            {
+              "caption": "Energize drive & monitor discharge temp",
+              "tStart": 0,
+              "tEnd": 0.5,
+              "xray": false,
+              "explode": false,
+              "runTest": true,
+              "propType": "BreakerUnit",
+              "propAction": "FLIP_ON",
+              "propTarget": "ControlPanel",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            },
+            {
+              "caption": "Scan cylinder head & tank temperature",
+              "tStart": 0.5,
+              "tEnd": 1,
+              "xray": false,
+              "explode": false,
+              "runTest": true,
+              "propType": "IrThermometer",
+              "propAction": "",
+              "propTarget": "AirendHousing",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "machineId": "MACHINE-004",
+      "steps": [
+        {
+          "stepNumber": 1,
+          "durationSec": 5,
+          "beats": [
+            {
+              "caption": "Switch conveyor drive breaker OFF",
+              "tStart": 0,
+              "tEnd": 0.5,
+              "xray": false,
+              "explode": false,
+              "runTest": false,
+              "propType": "BreakerUnit",
+              "propAction": "FLIP_OFF",
+              "propTarget": "GearboxHousing",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            },
+            {
+              "caption": "Clamp LOTO lock & mechanical brake tag",
+              "tStart": 0.5,
+              "tEnd": 1,
+              "xray": false,
+              "explode": false,
+              "runTest": false,
+              "propType": "LotoPadlock",
+              "propAction": "CLAMP",
+              "propTarget": "GearboxHousing",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            }
+          ]
+        },
+        {
+          "stepNumber": 2,
+          "durationSec": 4.5,
+          "beats": [
+            {
+              "caption": "Unscrew drain plug & sample EP oil",
+              "tStart": 0,
+              "tEnd": 0.55,
+              "xray": false,
+              "explode": false,
+              "runTest": false,
+              "propType": "OilServiceKit",
+              "propAction": "DRAIN",
+              "propTarget": "OilSumpBreather",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": [
+                {
+                  "match": "drain plug",
+                  "ox": 0,
+                  "oy": -0.25,
+                  "oz": 0,
+                  "spin": true
+                }
+              ]
+            },
+            {
+              "caption": "Lift & inspect breather vent cap",
+              "tStart": 0.55,
+              "tEnd": 1,
+              "xray": false,
+              "explode": false,
+              "runTest": false,
+              "propType": "",
+              "propAction": "",
+              "propTarget": "",
+              "arrowKind": "PULL_Y",
+              "arrowTarget": "OilSumpBreather",
+              "meshMoves": [
+                {
+                  "match": "breather",
+                  "ox": 0,
+                  "oy": 0.35,
+                  "oz": 0,
+                  "spin": false
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "stepNumber": 3,
+          "durationSec": 5,
+          "beats": [
+            {
+              "caption": "Unscrew inspection cover bolts 1..8",
+              "tStart": 0,
+              "tEnd": 0.45,
+              "xray": false,
+              "explode": false,
+              "runTest": false,
+              "propType": "TorqueWrench",
+              "propAction": "LOOSEN",
+              "propTarget": "GearboxHousing",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": [
+                {
+                  "match": "cover bolt",
+                  "ox": 0,
+                  "oy": 0.28,
+                  "oz": 0,
+                  "spin": true
+                }
+              ]
+            },
+            {
+              "caption": "Lift cover & insert borescope probe",
+              "tStart": 0.45,
+              "tEnd": 1,
+              "xray": false,
+              "explode": false,
+              "runTest": false,
+              "propType": "DiagnosticProbe",
+              "propAction": "",
+              "propTarget": "HelicalBullGear",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": [
+                {
+                  "match": "inspection cover",
+                  "ox": 0,
+                  "oy": 0.65,
+                  "oz": 0,
+                  "spin": false
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "stepNumber": 4,
+          "durationSec": 5,
+          "beats": [
+            {
+              "caption": "Expose bull gear & pinion in X-Ray explode",
+              "tStart": 0,
+              "tEnd": 0.45,
+              "xray": true,
+              "explode": true,
+              "runTest": false,
+              "propType": "",
+              "propAction": "",
+              "propTarget": "",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            },
+            {
+              "caption": "Measure tooth backlash with dial indicator",
+              "tStart": 0.45,
+              "tEnd": 1,
+              "xray": true,
+              "explode": true,
+              "runTest": false,
+              "propType": "DialIndicator",
+              "propAction": "",
+              "propTarget": "HelicalBullGear",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            }
+          ]
+        },
+        {
+          "stepNumber": 5,
+          "durationSec": 5,
+          "beats": [
+            {
+              "caption": "Pull worn tapered bearing assembly",
+              "tStart": 0,
+              "tEnd": 0.5,
+              "xray": true,
+              "explode": true,
+              "runTest": false,
+              "propType": "BearingPuller",
+              "propAction": "",
+              "propTarget": "TaperedBearings",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            },
+            {
+              "caption": "Install fresh double-lip oil seals",
+              "tStart": 0.5,
+              "tEnd": 1,
+              "xray": true,
+              "explode": true,
+              "runTest": false,
+              "propType": "SealSwapKit",
+              "propAction": "",
+              "propTarget": "OilSeals",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            }
+          ]
+        },
+        {
+          "stepNumber": 6,
+          "durationSec": 5,
+          "beats": [
+            {
+              "caption": "Refill ISO VG 220 synthetic EP oil",
+              "tStart": 0,
+              "tEnd": 0.5,
+              "xray": false,
+              "explode": false,
+              "runTest": false,
+              "propType": "OilServiceKit",
+              "propAction": "FILL",
+              "propTarget": "OilSumpBreather",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            },
+            {
+              "caption": "Re-torque cover bolts in star sequence",
+              "tStart": 0.5,
+              "tEnd": 1,
+              "xray": false,
+              "explode": false,
+              "runTest": false,
+              "propType": "TorqueWrench",
+              "propAction": "TORQUE",
+              "propTarget": "GearboxHousing",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            }
+          ]
+        },
+        {
+          "stepNumber": 7,
+          "durationSec": 5,
+          "beats": [
+            {
+              "caption": "Unlock & start controlled load run",
+              "tStart": 0,
+              "tEnd": 0.5,
+              "xray": false,
+              "explode": false,
+              "runTest": true,
+              "propType": "BreakerUnit",
+              "propAction": "FLIP_ON",
+              "propTarget": "InputPinion",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            },
+            {
+              "caption": "Verify bearing housing thermal stability",
+              "tStart": 0.5,
+              "tEnd": 1,
+              "xray": false,
+              "explode": false,
+              "runTest": true,
+              "propType": "IrThermometer",
+              "propAction": "",
+              "propTarget": "TaperedBearings",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "machineId": "MACHINE-005",
+      "steps": [
+        {
+          "stepNumber": 1,
+          "durationSec": 5,
+          "beats": [
+            {
+              "caption": "Tag out hot/cold loop port valves",
+              "tStart": 0,
+              "tEnd": 0.45,
+              "xray": false,
+              "explode": false,
+              "runTest": false,
+              "propType": "LotoPadlock",
+              "propAction": "CLAMP",
+              "propTarget": "PortConnections",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            },
+            {
+              "caption": "Bleed exchanger pressure to 0.0 bar",
+              "tStart": 0.45,
+              "tEnd": 1,
+              "xray": false,
+              "explode": false,
+              "runTest": false,
+              "propType": "PressureGauge",
+              "propAction": "BLEED",
+              "propTarget": "PortConnections",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            }
+          ]
+        },
+        {
+          "stepNumber": 2,
+          "durationSec": 4.5,
+          "beats": [
+            {
+              "caption": "Measure pack compression Dimension A",
+              "tStart": 0,
+              "tEnd": 0.5,
+              "xray": false,
+              "explode": false,
+              "runTest": false,
+              "propType": "DialIndicator",
+              "propAction": "",
+              "propTarget": "TieBolts",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            },
+            {
+              "caption": "Loosen M24 tie bolts evenly",
+              "tStart": 0.5,
+              "tEnd": 1,
+              "xray": false,
+              "explode": false,
+              "runTest": false,
+              "propType": "TorqueWrench",
+              "propAction": "LOOSEN",
+              "propTarget": "TieBolts",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            }
+          ]
+        },
+        {
+          "stepNumber": 3,
+          "durationSec": 5.5,
+          "beats": [
+            {
+              "caption": "Slide pressure plate open & fan 41 plates",
+              "tStart": 0,
+              "tEnd": 0.5,
+              "xray": false,
+              "explode": true,
+              "runTest": false,
+              "propType": "",
+              "propAction": "",
+              "propTarget": "",
+              "arrowKind": "PULL_X",
+              "arrowTarget": "PressurePlate",
+              "meshMoves": []
+            },
+            {
+              "caption": "Sweep fouling scale off corrugated plates",
+              "tStart": 0.5,
+              "tEnd": 1,
+              "xray": false,
+              "explode": true,
+              "runTest": false,
+              "propType": "AirNozzle",
+              "propAction": "",
+              "propTarget": "PlatePack",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            }
+          ]
+        },
+        {
+          "stepNumber": 4,
+          "durationSec": 5.5,
+          "beats": [
+            {
+              "caption": "Swap worn EPDM gaskets for new green seals",
+              "tStart": 0,
+              "tEnd": 0.5,
+              "xray": true,
+              "explode": true,
+              "runTest": false,
+              "propType": "SealSwapKit",
+              "propAction": "",
+              "propTarget": "PlateGaskets",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            },
+            {
+              "caption": "Compress & evenly torque tie bolts",
+              "tStart": 0.5,
+              "tEnd": 0.8,
+              "xray": false,
+              "explode": false,
+              "runTest": false,
+              "propType": "TorqueWrench",
+              "propAction": "TORQUE",
+              "propTarget": "TieBolts",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            },
+            {
+              "caption": "Verify zero leak under flow pressure",
+              "tStart": 0.8,
+              "tEnd": 1,
+              "xray": false,
+              "explode": false,
+              "runTest": true,
+              "propType": "PressureGauge",
+              "propAction": "RISE",
+              "propTarget": "PortConnections",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "machineId": "MACHINE-006",
+      "steps": [
+        {
+          "stepNumber": 1,
+          "durationSec": 5,
+          "beats": [
+            {
+              "caption": "Lock out hydraulic power unit",
+              "tStart": 0,
+              "tEnd": 0.45,
+              "xray": false,
+              "explode": false,
+              "runTest": false,
+              "propType": "BreakerUnit",
+              "propAction": "FLIP_OFF",
+              "propTarget": "DirectionalValve",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            },
+            {
+              "caption": "Bleed cylinder pressure 160 → 0 bar",
+              "tStart": 0.45,
+              "tEnd": 1,
+              "xray": false,
+              "explode": false,
+              "runTest": false,
+              "propType": "PressureGauge",
+              "propAction": "BLEED",
+              "propTarget": "DirectionalValve",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            }
+          ]
+        },
+        {
+          "stepNumber": 2,
+          "durationSec": 5,
+          "beats": [
+            {
+              "caption": "Extend hard-chrome rod & inspect scoring",
+              "tStart": 0,
+              "tEnd": 0.5,
+              "xray": false,
+              "explode": true,
+              "runTest": false,
+              "propType": "",
+              "propAction": "",
+              "propTarget": "",
+              "arrowKind": "PULL_X",
+              "arrowTarget": "PistonRod",
+              "meshMoves": []
+            },
+            {
+              "caption": "Check rod straightness with dial indicator",
+              "tStart": 0.5,
+              "tEnd": 1,
+              "xray": false,
+              "explode": true,
+              "runTest": false,
+              "propType": "DialIndicator",
+              "propAction": "",
+              "propTarget": "PistonRod",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            }
+          ]
+        },
+        {
+          "stepNumber": 3,
+          "durationSec": 5.5,
+          "beats": [
+            {
+              "caption": "Replace rod wiper & piston seal kit",
+              "tStart": 0,
+              "tEnd": 0.5,
+              "xray": true,
+              "explode": true,
+              "runTest": false,
+              "propType": "SealSwapKit",
+              "propAction": "",
+              "propTarget": "RodSeals",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            },
+            {
+              "caption": "Torque gland & bleed trapped air",
+              "tStart": 0.5,
+              "tEnd": 0.8,
+              "xray": false,
+              "explode": false,
+              "runTest": false,
+              "propType": "TorqueWrench",
+              "propAction": "TORQUE",
+              "propTarget": "RodSeals",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            },
+            {
+              "caption": "Cycle actuator smooth stroke test",
+              "tStart": 0.8,
+              "tEnd": 1,
+              "xray": false,
+              "explode": false,
+              "runTest": true,
+              "propType": "PressureGauge",
+              "propAction": "RISE",
+              "propTarget": "GearPump",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "machineId": "MACHINE-007",
+      "steps": [
+        {
+          "stepNumber": 1,
+          "durationSec": 4.5,
+          "beats": [
+            {
+              "caption": "Switch drive breaker OFF",
+              "tStart": 0,
+              "tEnd": 0.5,
+              "xray": false,
+              "explode": false,
+              "runTest": false,
+              "propType": "BreakerUnit",
+              "propAction": "FLIP_OFF",
+              "propTarget": "HousingCover",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            },
+            {
+              "caption": "Clamp LOTO lock on reducer input",
+              "tStart": 0.5,
+              "tEnd": 1,
+              "xray": false,
+              "explode": false,
+              "runTest": false,
+              "propType": "LotoPadlock",
+              "propAction": "CLAMP",
+              "propTarget": "HousingCover",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            }
+          ]
+        },
+        {
+          "stepNumber": 2,
+          "durationSec": 5.5,
+          "beats": [
+            {
+              "caption": "Unscrew housing bolts & open Z-axis cover",
+              "tStart": 0,
+              "tEnd": 0.4,
+              "xray": false,
+              "explode": false,
+              "runTest": false,
+              "propType": "TorqueWrench",
+              "propAction": "LOOSEN",
+              "propTarget": "HousingCover",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": [
+                {
+                  "match": "housing bolt",
+                  "ox": 0,
+                  "oy": 0,
+                  "oz": -0.3,
+                  "spin": true
+                }
+              ]
+            },
+            {
+              "caption": "Sample oil & inspect sun/planet teeth",
+              "tStart": 0.4,
+              "tEnd": 1,
+              "xray": true,
+              "explode": true,
+              "runTest": false,
+              "propType": "DialIndicator",
+              "propAction": "",
+              "propTarget": "PlanetGears",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            }
+          ]
+        },
+        {
+          "stepNumber": 3,
+          "durationSec": 5,
+          "beats": [
+            {
+              "caption": "Verify output oil seal & refill lube",
+              "tStart": 0,
+              "tEnd": 0.45,
+              "xray": false,
+              "explode": false,
+              "runTest": false,
+              "propType": "OilServiceKit",
+              "propAction": "FILL",
+              "propTarget": "SunGear",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            },
+            {
+              "caption": "Re-torque cover & run Z-axis load test",
+              "tStart": 0.45,
+              "tEnd": 1,
+              "xray": false,
+              "explode": false,
+              "runTest": true,
+              "propType": "TorqueWrench",
+              "propAction": "TORQUE",
+              "propTarget": "HousingCover",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "machineId": "MACHINE-008",
+      "steps": [
+        {
+          "stepNumber": 1,
+          "durationSec": 5,
+          "beats": [
+            {
+              "caption": "Clamp LOTO lock onto valve handwheel",
+              "tStart": 0,
+              "tEnd": 0.5,
+              "xray": false,
+              "explode": false,
+              "runTest": false,
+              "propType": "LotoPadlock",
+              "propAction": "CLAMP",
+              "propTarget": "Handwheel",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            },
+            {
+              "caption": "Verify header depressurized to 0.0 bar",
+              "tStart": 0.5,
+              "tEnd": 1,
+              "xray": false,
+              "explode": false,
+              "runTest": false,
+              "propType": "PressureGauge",
+              "propAction": "BLEED",
+              "propTarget": "ValveBody",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            }
+          ]
+        },
+        {
+          "stepNumber": 2,
+          "durationSec": 5.5,
+          "beats": [
+            {
+              "caption": "Loosen gland nuts & lift gland flange",
+              "tStart": 0,
+              "tEnd": 0.45,
+              "xray": false,
+              "explode": false,
+              "runTest": false,
+              "propType": "TorqueWrench",
+              "propAction": "LOOSEN",
+              "propTarget": "GlandFollower",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": [
+                {
+                  "match": "gland nut",
+                  "ox": 0,
+                  "oy": 0.25,
+                  "oz": 0,
+                  "spin": true
+                },
+                {
+                  "match": "gland flange",
+                  "ox": 0,
+                  "oy": 0.4,
+                  "oz": 0,
+                  "spin": false
+                },
+                {
+                  "match": "packing gland",
+                  "ox": 0,
+                  "oy": 0.35,
+                  "oz": 0,
+                  "spin": false
+                }
+              ]
+            },
+            {
+              "caption": "Extract worn graphite rings & pack fresh set",
+              "tStart": 0.45,
+              "tEnd": 1,
+              "xray": true,
+              "explode": true,
+              "runTest": false,
+              "propType": "SealSwapKit",
+              "propAction": "",
+              "propTarget": "StemPacking",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            }
+          ]
+        },
+        {
+          "stepNumber": 3,
+          "durationSec": 5,
+          "beats": [
+            {
+              "caption": "Tighten gland follower evenly",
+              "tStart": 0,
+              "tEnd": 0.45,
+              "xray": false,
+              "explode": false,
+              "runTest": false,
+              "propType": "TorqueWrench",
+              "propAction": "TORQUE",
+              "propTarget": "GlandFollower",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            },
+            {
+              "caption": "Repressurize & verify zero stuffing-box leak",
+              "tStart": 0.45,
+              "tEnd": 1,
+              "xray": false,
+              "explode": false,
+              "runTest": true,
+              "propType": "PressureGauge",
+              "propAction": "RISE",
+              "propTarget": "WedgeGate",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "machineId": "MACHINE-009",
+      "steps": [
+        {
+          "stepNumber": 1,
+          "durationSec": 5.5,
+          "beats": [
+            {
+              "caption": "Isolate auto-start controller breaker",
+              "tStart": 0,
+              "tEnd": 0.35,
+              "xray": false,
+              "explode": false,
+              "runTest": false,
+              "propType": "BreakerUnit",
+              "propAction": "FLIP_OFF",
+              "propTarget": "AlternatorHousing",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            },
+            {
+              "caption": "Check & swap AVR control fuse",
+              "tStart": 0.35,
+              "tEnd": 0.68,
+              "xray": false,
+              "explode": false,
+              "runTest": false,
+              "propType": "BreakerUnit",
+              "propAction": "SWAP_FUSE",
+              "propTarget": "AlternatorHousing",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            },
+            {
+              "caption": "Verify zero voltage across terminals",
+              "tStart": 0.68,
+              "tEnd": 1,
+              "xray": false,
+              "explode": false,
+              "runTest": false,
+              "propType": "Multimeter",
+              "propAction": "",
+              "propTarget": "VoltageRegulator",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            }
+          ]
+        },
+        {
+          "stepNumber": 2,
+          "durationSec": 5,
+          "beats": [
+            {
+              "caption": "Expose rectifier bridge & AVR in X-Ray",
+              "tStart": 0,
+              "tEnd": 0.45,
+              "xray": true,
+              "explode": true,
+              "runTest": false,
+              "propType": "",
+              "propAction": "",
+              "propTarget": "",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            },
+            {
+              "caption": "Probe rotating diodes & AVR leads (OK)",
+              "tStart": 0.45,
+              "tEnd": 1,
+              "xray": true,
+              "explode": false,
+              "runTest": false,
+              "propType": "Multimeter",
+              "propAction": "",
+              "propTarget": "RectifierBridge",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            }
+          ]
+        },
+        {
+          "stepNumber": 3,
+          "durationSec": 5,
+          "beats": [
+            {
+              "caption": "Secure terminal box & energize exciter",
+              "tStart": 0,
+              "tEnd": 0.45,
+              "xray": false,
+              "explode": false,
+              "runTest": true,
+              "propType": "BreakerUnit",
+              "propAction": "FLIP_ON",
+              "propTarget": "AlternatorHousing",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            },
+            {
+              "caption": "Confirm steady 415 V / 50 Hz build-up",
+              "tStart": 0.45,
+              "tEnd": 1,
+              "xray": false,
+              "explode": false,
+              "runTest": true,
+              "propType": "Multimeter",
+              "propAction": "",
+              "propTarget": "VoltageRegulator",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "machineId": "MACHINE-010",
+      "steps": [
+        {
+          "stepNumber": 1,
+          "durationSec": 5,
+          "beats": [
+            {
+              "caption": "Lock out engine & isolate oil supply",
+              "tStart": 0,
+              "tEnd": 0.45,
+              "xray": false,
+              "explode": false,
+              "runTest": false,
+              "propType": "BreakerUnit",
+              "propAction": "FLIP_OFF",
+              "propTarget": "TurbineHousing",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            },
+            {
+              "caption": "Verify turbine housing cooled < 50 °C",
+              "tStart": 0.45,
+              "tEnd": 1,
+              "xray": false,
+              "explode": false,
+              "runTest": false,
+              "propType": "IrThermometer",
+              "propAction": "",
+              "propTarget": "TurbineHousing",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            }
+          ]
+        },
+        {
+          "stepNumber": 2,
+          "durationSec": 5.5,
+          "beats": [
+            {
+              "caption": "Unbolt compressor housing & slide off",
+              "tStart": 0,
+              "tEnd": 0.45,
+              "xray": false,
+              "explode": false,
+              "runTest": false,
+              "propType": "TorqueWrench",
+              "propAction": "LOOSEN",
+              "propTarget": "CompressorHousing",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": [
+                {
+                  "match": "compressor housing",
+                  "ox": -0.65,
+                  "oy": 0,
+                  "oz": 0,
+                  "spin": false
+                }
+              ]
+            },
+            {
+              "caption": "Measure axial & radial shaft play",
+              "tStart": 0.45,
+              "tEnd": 1,
+              "xray": true,
+              "explode": true,
+              "runTest": false,
+              "propType": "DialIndicator",
+              "propAction": "",
+              "propTarget": "CompressorWheel",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": [
+                {
+                  "match": "compressor housing",
+                  "ox": -0.65,
+                  "oy": 0,
+                  "oz": 0,
+                  "spin": false
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "stepNumber": 3,
+          "durationSec": 5,
+          "beats": [
+            {
+              "caption": "Verify oil drain line flow",
+              "tStart": 0,
+              "tEnd": 0.45,
+              "xray": false,
+              "explode": false,
+              "runTest": false,
+              "propType": "OilServiceKit",
+              "propAction": "DRAIN",
+              "propTarget": "CenterHousing",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            },
+            {
+              "caption": "Test wastegate actuator stroke & boost",
+              "tStart": 0.45,
+              "tEnd": 1,
+              "xray": false,
+              "explode": false,
+              "runTest": true,
+              "propType": "PressureGauge",
+              "propAction": "RISE",
+              "propTarget": "WastegateActuator",
+              "arrowKind": "",
+              "arrowTarget": "",
+              "meshMoves": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
