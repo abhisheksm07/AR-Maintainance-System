@@ -506,9 +506,11 @@ export default function InductionMotor3DViewer({
             if (lower.includes('upper housing')) dirVec.set(0, 1.25, 0);
             else if (lower.includes('lower housing')) dirVec.set(0, -0.05, 0);
             else if (lower.includes('inspection cover')) dirVec.set(0, 1.62, 0);
-            else if (lower.includes('nde end shield') || lower.includes('fan cover')) dirVec.set(-1.18, 0, 0);
+            else if (lower.includes('nde end shield')) dirVec.set(-1.12, 0, 0);
+            else if (lower.includes('fan cover')) dirVec.set(-1.72, 0, 0);
             else if (lower.includes('de end shield')) dirVec.set(1.22, 0, 0);
-            else if (lower.includes('terminal box lid')) dirVec.set(0, 1.88, 0);
+            else if (lower.includes('gear oil')) dirVec.set(0, -0.05, 0);
+            else if (lower.includes('terminal box lid')) dirVec.set(0, 2.12, 0);
             else if (lower.includes('heat transfer plate') || lower.includes('water channel')) {
               const relX = (worldPos.x - fullCenter.x) * normScale;
               dirVec.set(relX * 1.65, 0, 0);
@@ -518,7 +520,7 @@ export default function InductionMotor3DViewer({
             } else if (compKey === 'Bearings' || compKey === 'TaperedBearings' || compKey === 'CarrierBearings') {
               const rel = worldPos.clone().sub(fullCenter).multiplyScalar(normScale);
               if (cfg.spinAxis === 'z') dirVec.set(0, 0.08, rel.z >= 0 ? 0.92 : -0.92);
-              else dirVec.set(rel.x >= 0 ? 0.88 : -0.88, 0.12, 0);
+              else dirVec.set(rel.x >= 0 ? 1.28 : -1.28, 0.12, 0);
             }
 
             explodeNodes.push({
@@ -581,6 +583,19 @@ export default function InductionMotor3DViewer({
         const framedBox = new THREE.Box3().setFromObject(assemblyGroup);
         const minY = framedBox.min.y;
         assemblyGroup.position.y += -0.94 - minY;
+        assemblyGroup.updateMatrixWorld(true);
+
+        // Pass real world-space bounds & spin-shaft anchors to the industrial bay rig
+        // so coupled equipment (drums, pulleys, shafts, engines, pipes) snap flush with zero gaps
+        if (envRig?.alignToModel) {
+          const overallBox = new THREE.Box3().setFromObject(assemblyGroup);
+          const spinBounds = {};
+          for (const item of spinPivots) {
+            const key = item.pivot.name.replace(/^pivot_/, '');
+            spinBounds[key] = new THREE.Box3().setFromObject(item.pivot);
+          }
+          envRig.alignToModel({ overallBox, spinBounds });
+        }
 
         // Ideal camera framing per machine
         const [cx, cy, cz] = cfg.cameraOffset || [2.6, 1.65, 2.9];

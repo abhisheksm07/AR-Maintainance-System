@@ -1,6 +1,6 @@
 # IndusXR Fleet Validation Report — All 10 Machines, Animations & Fixes
 
-**Generated:** 2026-12-26T15:51:33.761Z  
+**Generated:** 2026-12-27T07:16:47.082Z  
 **Validator:** `scripts/validate-all-machines.mjs`  
 **Overall Result:** **ALL 10 MACHINES PASSED** (0 errors, 0 warnings)
 
@@ -10,13 +10,13 @@
 
 | ID | Machine | GLB Size | UVs | Tex | Parts | Shells/Solid | Explode Gap | Anim Modes | Steps (Beats) | Fix Guides | Unity | Status |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| `MACHINE-001` | 3-Phase Electric Induction Motor (15 kW) | 4.15 MB | `40/40` | `21` | `7/7` | `12/27` | 0.68→2.38 m | `11/11` | `7/7` (18b) | `5/5` | YES | **PASS** |
+| `MACHINE-001` | 3-Phase Electric Induction Motor (15 kW) | 4.15 MB | `40/40` | `21` | `7/7` | `12/27` | 0.68→2.87 m | `11/11` | `7/7` (18b) | `5/5` | YES | **PASS** |
 | `MACHINE-002` | Centrifugal Process Pump (22 kW) | 2.98 MB | `31/31` | `15` | `7/7` | `6/24` | 0.71→2.05 m | `11/11` | `7/7` (14b) | `5/5` | YES | **PASS** |
 | `MACHINE-003` | Rotary Screw Air Compressor (75 kW) | 5.75 MB | `62/62` | `19` | `7/7` | `7/49` | 0.66→1.87 m | `11/11` | `7/7` (13b) | `5/5` | YES | **PASS** |
-| `MACHINE-004` | Industrial Helical Gearbox Assembly (37 kW) | 7.43 MB | `51/51` | `20` | `7/7` | `11/39` | 0.50→1.89 m | `11/11` | `7/7` (14b) | `5/5` | YES | **PASS** |
+| `MACHINE-004` | Industrial Helical Gearbox Assembly (37 kW) | 7.43 MB | `51/51` | `20` | `7/7` | `11/39` | 0.50→1.96 m | `11/11` | `7/7` (14b) | `5/5` | YES | **PASS** |
 | `MACHINE-005` | Gasketed Plate Heat Exchanger (PHE-41) | 11.81 MB | `201/201` | `21` | `7/7` | `3/197` | 0.73→2.13 m | `11/11` | `4/4` (9b) | `5/5` | YES | **PASS** |
 | `MACHINE-006` | Hydraulic Actuator Cylinder & Gear Pump Unit | 1.97 MB | `40/40` | `19` | `7/7` | `5/34` | 0.81→2.22 m | `11/11` | `3/3` (7b) | `5/5` | YES | **PASS** |
-| `MACHINE-007` | Planetary Gearbox Reducer (5:1 Ratio) | 4.77 MB | `55/55` | `17` | `7/7` | `15/40` | 0.33→1.66 m | `11/11` | `3/3` (6b) | `5/5` | YES | **PASS** |
+| `MACHINE-007` | Planetary Gearbox Reducer (5:1 Ratio) | 4.77 MB | `55/55` | `17` | `7/7` | `15/40` | 0.33→1.85 m | `11/11` | `3/3` (6b) | `5/5` | YES | **PASS** |
 | `MACHINE-008` | OS&Y Rising-Stem Gate Valve (NPS 4 / CL150) | 4.72 MB | `48/48` | `19` | `7/7` | `2/45` | 0.70→1.66 m | `11/11` | `3/3` (6b) | `5/5` | YES | **PASS** |
 | `MACHINE-009` | 3-Phase Brushless Synchronous Alternator | 5.03 MB | `57/57` | `24` | `7/7` | `5/51` | 1.06→3.19 m | `11/11` | `3/3` (7b) | `5/5` | YES | **PASS** |
 | `MACHINE-010` | Journal-Bearing Turbocharger (Ø60 mm) | 5.01 MB | `65/65` | `21` | `7/7` | `3/61` | 0.57→2.05 m | `11/11` | `3/3` (6b) | `5/5` | YES | **PASS** |
@@ -32,7 +32,7 @@
 
 ### MACHINE-001 — 3-Phase Electric Induction Motor (15 kW) (`PROC-MTR-OVERHEAT-01`)
 - **Status:** **PASS** | **Model:** `electric_induction_motor.glb` (4.15 MB) | **Axis:** `X` | **Meshes:** 40 (12 X-Ray shells, 27 solid, 1 anchor) | **Unity Sync:** Byte-exact
-- **Explode Avg Separation:** `0.68 m → 2.38 m` | **Live/Fault Modes:** `11/11 PASS` | **Dataset Scenarios:** `4/4`
+- **Explode Avg Separation:** `0.68 m → 2.87 m` | **Live/Fault Modes:** `11/11 PASS` | **Dataset Scenarios:** `4/4`
 
 **Guided Procedure Steps (7/7 PASS):**
 
@@ -116,7 +116,7 @@
 
 ### MACHINE-004 — Industrial Helical Gearbox Assembly (37 kW) (`PROC-GBX-WEAR-01`)
 - **Status:** **PASS** | **Model:** `gearbox_assy.glb` (7.43 MB) | **Axis:** `X` | **Meshes:** 51 (11 X-Ray shells, 39 solid, 1 anchor) | **Unity Sync:** Byte-exact
-- **Explode Avg Separation:** `0.50 m → 1.89 m` | **Live/Fault Modes:** `11/11 PASS` | **Dataset Scenarios:** `4/4`
+- **Explode Avg Separation:** `0.50 m → 1.96 m` | **Live/Fault Modes:** `11/11 PASS` | **Dataset Scenarios:** `4/4`
 
 **Guided Procedure Steps (7/7 PASS):**
 
@@ -168,7 +168,7 @@
 ---
 
 ### MACHINE-006 — Hydraulic Actuator Cylinder & Gear Pump Unit (`PROC-HYD-SEAL-01`)
-- **Status:** **PASS** | **Model:** `hydraulic_cylinder.glb` (1.97 MB) | **Axis:** `X` | **Meshes:** 40 (5 X-Ray shells, 34 solid, 1 anchor) | **Unity Sync:** Byte-exact
+- **Status:** **PASS** | **Model:** `hydraulic_cylinder.glb` (1.97 MB) | **Axis:** `Z` | **Meshes:** 40 (5 X-Ray shells, 34 solid, 1 anchor) | **Unity Sync:** Byte-exact
 - **Explode Avg Separation:** `0.81 m → 2.22 m` | **Live/Fault Modes:** `11/11 PASS` | **Dataset Scenarios:** `4/4`
 
 **Guided Procedure Steps (3/3 PASS):**
@@ -193,7 +193,7 @@
 
 ### MACHINE-007 — Planetary Gearbox Reducer (5:1 Ratio) (`PROC-PLG-OVERHAUL-01`)
 - **Status:** **PASS** | **Model:** `planetary_gearbox.glb` (4.77 MB) | **Axis:** `Z` | **Meshes:** 55 (15 X-Ray shells, 40 solid, 0 anchor) | **Unity Sync:** Byte-exact
-- **Explode Avg Separation:** `0.33 m → 1.66 m` | **Live/Fault Modes:** `11/11 PASS` | **Dataset Scenarios:** `4/4`
+- **Explode Avg Separation:** `0.33 m → 1.85 m` | **Live/Fault Modes:** `11/11 PASS` | **Dataset Scenarios:** `4/4`
 
 **Guided Procedure Steps (3/3 PASS):**
 

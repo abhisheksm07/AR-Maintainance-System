@@ -217,7 +217,7 @@ function buildPowerFeed(group, floorY, machineId) {
   return { ledMat, powerPulses };
 }
 
-function buildCoupledEquipment(group, floorY, machineId, texturesToDispose) {
+function buildCoupledEquipment(group, floorY, machineId, texturesToDispose, modelAnchors = null) {
   const pipeSteel = stdMat(0x64748b, 0.78, 0.32);
   const pipeBlue = stdMat(0x0284c7, 0.28, 0.38);
   const pipeRed = stdMat(0xdc2626, 0.28, 0.38);
@@ -227,19 +227,36 @@ function buildCoupledEquipment(group, floorY, machineId, texturesToDispose) {
   const animatedBelts = [];
   const rotatingProps = [];
 
+  const getShaftAnchor = (key) => {
+    const b = modelAnchors?.spinBounds?.[key];
+    if (!b || b.isEmpty()) return null;
+    const c = b.getCenter(new THREE.Vector3());
+    return { center: c, min: b.min.clone(), max: b.max.clone() };
+  };
+  const overall = modelAnchors?.overallBox && !modelAnchors.overallBox.isEmpty()
+    ? modelAnchors.overallBox
+    : null;
+
   if (machineId === 'MACHINE-001') {
-    // Coupled driven pulley stand & bearing pillow block on +X output shaft side
-    const stand = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.62, 0.52), stdMat(0x334155, 0.6, 0.48));
-    stand.position.set(1.75, floorY + 0.31, 0);
+    // Coupled driven pulley stand & bearing pillow block anchored flush to +X output shaft tip
+    const shaft = getShaftAnchor('main_rotor');
+    const tipX = shaft ? shaft.max.x : 1.14;
+    const shaftY = shaft ? shaft.center.y : floorY + 0.78;
+    const shaftZ = shaft ? shaft.center.z : 0;
+    const standH = Math.max(0.25, shaftY - floorY - 0.06);
+    const stand = new THREE.Mesh(new THREE.BoxGeometry(0.56, standH, 0.52), stdMat(0x334155, 0.6, 0.48));
+    stand.position.set(tipX + 0.38, floorY + standH / 2, shaftZ);
     stand.castShadow = true;
+    const pulleyPivot = new THREE.Group();
+    pulleyPivot.position.set(tipX + 0.22, shaftY, shaftZ);
     const pulley = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.18, 22), stdMat(0x94a3b8, 0.85, 0.28));
     pulley.rotation.z = Math.PI / 2;
-    pulley.position.set(1.62, floorY + 0.68, 0);
-    const loadShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.6, 16), stdMat(0xcbd5e1, 0.92, 0.2));
+    pulleyPivot.add(pulley);
+    const loadShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.62, 16), stdMat(0xcbd5e1, 0.92, 0.2));
     loadShaft.rotation.z = Math.PI / 2;
-    loadShaft.position.set(1.75, floorY + 0.68, 0);
-    group.add(stand, pulley, loadShaft);
-    rotatingProps.push(pulley);
+    loadShaft.position.set(tipX + 0.28, shaftY, shaftZ);
+    group.add(stand, pulleyPivot, loadShaft);
+    rotatingProps.push({ obj: pulleyPivot, axis: 'x', speed: 2.2 });
   } else if (machineId === 'MACHINE-002') {
     // Suction & discharge flanged water headers + vertical riser
     const suctionCurve = addCurvedPipe(group, [
@@ -318,15 +335,23 @@ function buildCoupledEquipment(group, floorY, machineId, texturesToDispose) {
     group.add(postL, postR, crown);
     pulses.push(...makeFlowPulses(group, hoseCurve, 0xfbbf24, 3, 0.04));
   } else if (machineId === 'MACHINE-007') {
-    // Heavy torque-reaction arm & coupled mixer/drum output hub (+Z axis)
+    // Heavy torque-reaction arm & coupled mixer/drum output hub anchored flush to +Z output shaft tip
+    const carrier = getShaftAnchor('plg_carrier');
+    const shaftX = carrier ? carrier.center.x : 0.05;
+    const shaftY = carrier ? carrier.center.y : floorY + 0.68;
+    const shaftTipZ = carrier ? carrier.max.z : 1.25;
+    const armX = overall ? overall.max.x + 0.1 : 0.64;
     const arm = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.72, 0.14), stdMat(0xeab308, 0.25, 0.4));
-    arm.position.set(0.75, floorY + 0.36, 0.35);
-    const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.55, 22), stdMat(0x475569, 0.72, 0.38));
+    arm.position.set(armX, floorY + 0.36, 0.35);
+    const drumLen = 0.55;
+    const drumPivot = new THREE.Group();
+    drumPivot.position.set(shaftX, shaftY, shaftTipZ + drumLen / 2 - 0.06);
+    const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, drumLen, 22), stdMat(0x475569, 0.72, 0.38));
     drum.rotation.x = Math.PI / 2;
-    drum.position.set(0, floorY + 0.72, 1.65);
     drum.castShadow = true;
-    group.add(arm, drum);
-    rotatingProps.push(drum);
+    drumPivot.add(drum);
+    group.add(arm, drumPivot);
+    rotatingProps.push({ obj: drumPivot, axis: 'z', speed: 1.1 });
   } else if (machineId === 'MACHINE-008') {
     // Full horizontal NPS 4 steel pipeline run entering & exiting both flanges + pipe saddles
     const pipeL = addCurvedPipe(group, [
@@ -345,12 +370,16 @@ function buildCoupledEquipment(group, floorY, machineId, texturesToDispose) {
     pulses.push(...makeFlowPulses(group, pipeL, 0x38bdf8, 3, 0.055));
     pulses.push(...makeFlowPulses(group, pipeR, 0x38bdf8, 3, 0.055));
   } else if (machineId === 'MACHINE-009') {
-    // Coupled diesel prime-mover housing block & exhaust stack
-    const engine = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.98, 0.88), stdMat(0x334155, 0.52, 0.52));
-    engine.position.set(1.78, floorY + 0.49, 0);
+    // Coupled diesel prime-mover housing block & exhaust stack anchored flush to +X rotor shaft
+    const rotor = getShaftAnchor('alt_rotor');
+    const shaftTipX = rotor ? rotor.max.x : 1.08;
+    const shaftZ = rotor ? rotor.center.z : 0;
+    const engineW = 1.25;
+    const engine = new THREE.Mesh(new THREE.BoxGeometry(engineW, 0.98, 0.88), stdMat(0x334155, 0.52, 0.52));
+    engine.position.set(shaftTipX + engineW / 2 - 0.04, floorY + 0.49, shaftZ);
     engine.castShadow = true;
     const stack = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 1.45, 14), pipeDark);
-    stack.position.set(2.1, floorY + 1.68, -0.25);
+    stack.position.set(engine.position.x + 0.32, floorY + 1.68, shaftZ - 0.25);
     const outCable = addCurvedPipe(group, [
       [-0.25, floorY + 1.45, -0.1],
       [-0.85, floorY + 2.25, -1.65],
@@ -383,22 +412,47 @@ function buildCoupledEquipment(group, floorY, machineId, texturesToDispose) {
 }
 
 export function createIndustrialEnvironment(machineId = 'MACHINE-001', floorY = -0.95) {
+  const normalizedId = String(machineId).toUpperCase();
   const group = new THREE.Group();
-  group.name = `env_${machineId}`;
+  group.name = `env_${normalizedId}`;
   const texturesToDispose = [];
 
   buildBayShell(group, floorY, texturesToDispose);
-  const power = POWERED_MACHINES.has(String(machineId).toUpperCase())
-    ? buildPowerFeed(group, floorY, String(machineId).toUpperCase())
+  const power = POWERED_MACHINES.has(normalizedId)
+    ? buildPowerFeed(group, floorY, normalizedId)
     : null;
-  const coupled = buildCoupledEquipment(group, floorY, String(machineId).toUpperCase(), texturesToDispose);
 
-  const allPulses = [...(coupled.pulses || [])];
+  const coupledGroup = new THREE.Group();
+  coupledGroup.name = `coupled_${normalizedId}`;
+  group.add(coupledGroup);
+
+  let coupled = buildCoupledEquipment(coupledGroup, floorY, normalizedId, texturesToDispose, null);
+  let allPulses = [...(coupled.pulses || [])];
   const powerPulses = power?.powerPulses || [];
   const tmpPt = new THREE.Vector3();
 
+  const clearCoupled = () => {
+    const geos = new Set();
+    const mats = new Set();
+    coupledGroup.traverse((o) => {
+      if (o.geometry) geos.add(o.geometry);
+      if (o.material) {
+        if (Array.isArray(o.material)) o.material.forEach((m) => mats.add(m));
+        else mats.add(o.material);
+      }
+    });
+    geos.forEach((g) => g.dispose());
+    mats.forEach((m) => m.dispose());
+    coupledGroup.clear();
+  };
+
   return {
     group,
+    alignToModel(modelAnchors) {
+      clearCoupled();
+      coupled = buildCoupledEquipment(coupledGroup, floorY, normalizedId, texturesToDispose, modelAnchors);
+      allPulses = [...(coupled.pulses || [])];
+    },
     update(elapsed, dt, { isPowered = true, flowSpeed = 1, exploded = false } = {}) {
       // Gently hide/clear bay clutter during Exploded View? Keep base pad visible, tuck overhead slightly subtle
       const fSpeed = exploded ? 0 : flowSpeed;
@@ -433,11 +487,12 @@ export function createIndustrialEnvironment(machineId = 'MACHINE-001', floorY = 
         if (isPowered && !exploded) bt.offset.x = (elapsed * 0.55) % 1;
       }
 
-      // Spin coupled pulley / drum props
+      // Spin coupled pulley / drum pivots around their explicit world-aligned shaft axis
       for (const rp of coupled.rotatingProps) {
         if (isPowered && !exploded) {
-          if (machineId === 'MACHINE-007') rp.rotation.z += dt * 1.1;
-          else rp.rotation.x += dt * 2.2;
+          const axis = rp.axis || 'x';
+          const spd = rp.speed ?? 2.2;
+          rp.obj.rotation[axis] += dt * spd;
         }
       }
     },

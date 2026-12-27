@@ -36,13 +36,13 @@ export const MACHINE_3D_CONFIGS = {
       return null;
     },
     explodeVectors: {
-      MotorCasing: [-0.13, 1.17, 0],
+      MotorCasing: [-0.13, 1.35, 0],
       Stator: [-0.01, -0.15, 0.47],
-      Rotor: [1.22, 0, -0.32],
-      Shaft: [1.73, -0.04, 0.32],
+      Rotor: [1.98, 0, -0.32],
+      Shaft: [2.75, -0.04, 0.32],
       Bearings: [-0.23, -0.08, -0.47],
-      CoolingFan: [-1.45, 0, 0],
-      TerminalBox: [0, 1.64, 0]
+      CoolingFan: [-1.55, 0, 0],
+      TerminalBox: [0, 1.88, 0]
     }
   },
 
@@ -193,7 +193,7 @@ export const MACHINE_3D_CONFIGS = {
       HelicalBullGear: [0.51, 0.62, 0],
       OutputShaft: [0.92, 0.15, 0.95],
       TaperedBearings: [0.06, -0.15, 0],
-      OilSumpBreather: [0.55, 1.75, 0.35],
+      OilSumpBreather: [0.55, 2.08, 0.35],
       OilSeals: [-0.89, 0.12, 0.55]
     }
   },
@@ -256,6 +256,7 @@ export const MACHINE_3D_CONFIGS = {
       }
       return null;
     },
+    spinAxis: 'z',
     explodeVectors: {
       CylinderBarrel: [-0.15, 0.65, 0.11],
       PistonRod: [1.5, 0.32, 0],
@@ -294,9 +295,9 @@ export const MACHINE_3D_CONFIGS = {
       RingGear: [0, 0.93, 0],
       SunGear: [0, -0.14, -1.25],
       PlanetGears: [0, 0.12, -0.43],
-      PlanetCarrier: [0, 0, 0.88],
+      PlanetCarrier: [0, 0, 1.28],
       CarrierBearings: [0, 0.17, 0.28],
-      OilSeals: [0, 0, 1.38],
+      OilSeals: [0, 0, 1.78],
       HousingCover: [0, 0.79, -1.17]
     }
   },
