@@ -41,3 +41,19 @@ jest.mock('react-native-svg', () => {
   const Polyline = (props) => React.createElement(View, props);
   return { __esModule: true, default: Svg, Svg, Polyline };
 });
+
+// The 3D viewer runs inside a native WebView; component tests only need the
+// host props (source URI, testID) and a no-op JS injection handle.
+jest.mock('react-native-webview', () => {
+  const React = require('react');
+  const { View } = require('react-native');
+  const WebView = React.forwardRef((props, ref) => {
+    React.useImperativeHandle(ref, () => ({
+      injectJavaScript: jest.fn(),
+      postMessage: jest.fn()
+    }));
+    return React.createElement(View, props);
+  });
+  WebView.displayName = 'MockWebView';
+  return { __esModule: true, WebView, default: WebView };
+});

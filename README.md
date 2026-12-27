@@ -4,7 +4,7 @@ Complete full-stack + Unity XR industrial maintenance system featuring:
 1. **Backend (`backend/`)**: Node.js, Express, MongoDB/Mongoose, JWT Auth + Role-Based Access Control, QR Code PNG generator, Socket.IO real-time telemetry simulator, rule-based fault detection, safety-gated step progression, and short-lived Unity Launch Token bridge.
 2. **Frontend (`frontend/`)**: React 18, Vite, Three.js interactive 3D Electric Induction Motor Digital Twin (all 7 components: `MotorCasing`, `Stator`, `Rotor`, `Shaft`, `Bearings`, `CoolingFan`, `TerminalBox`), `html5-qrcode` live camera QR scanner, real-time fault monitoring dashboard, and all 10 platform pages.
 3. **Unity XR Client (`unity-client/`)**: Unity 2022.3 LTS URP package manifest & modular C# scripts for deep-link bootstrapping (`IndusXRBootstrapper`), 3D Digital Twin kinematics (`MotorDigitalTwinController`), AR Foundation image tracking (`ARMachineAnchorController`), and XR Interaction Toolkit VR grab/reassembly training (`VRTrainingGrabValidator`).
-4. **IndusXR Field Mobile App (`mobile/`)**: Standalone Expo SDK 58 / React Native / TypeScript app for Android-first field technicians, with native QR scanning, live telemetry/faults, safety-gated procedures with resume/abandon, read-only offline caches, and admin machine registration/deletion. Native 3D/AR/Unity launch and offline writes are deferred beyond v1.
+4. **IndusXR Field Mobile App (`mobile/`)**: Standalone Expo SDK 58 / React Native / TypeScript app for Android-first field technicians, with native QR scanning, interactive 3D machine digital twin (Three.js served by the backend), camera-overlay AR preview, live telemetry/faults, safety-gated procedures with resume/abandon, read-only offline caches, and admin machine registration/deletion. True ARCore/ARKit tracking, Unity launch, and offline writes are deferred beyond v1.
 
 ---
 
@@ -53,9 +53,9 @@ Then start Expo:
 npm start
 ```
 
-Open the QR code with Expo Go on an Android phone (same Wi-Fi) or use `npm run android` / `npm run ios`. See [`mobile/README.md`](mobile/README.md) for commands, offline behavior, automated evidence, verification limits, and the nine-step physical Android acceptance checklist.
+Open the QR code with Expo Go on an Android phone (same Wi-Fi) or use `npm run android` / `npm run ios`. See [`mobile/README.md`](mobile/README.md) for commands, 3D/AR setup, offline behavior, automated evidence, verification limits, and the physical Android acceptance checklist. The backend serves the viewer from `/mobile-viewer` and model/HDRI files from `/assets`; regenerate the committed viewer bundle after frontend viewer changes with `cd frontend && npm run build:mobile-viewer`.
 
-> **Status:** The mobile app is bundle-verified only in this environment. Store signing/submission, production OTA, and native AR/3D are deferred, and iOS remains unverified. It must not be called shipped or field-ready until all nine physical-device checks pass on a named Android phone and internal/release builds target an HTTPS backend.
+> **Status:** A local debug-signed release test APK was built from this branch (`IndusXR-Field-test.apk`, Android package `io.indusxr.field`) and the backend serves the viewer from `/mobile-viewer` with models under `/assets`, but no physical-device acceptance run has been completed in this environment. Store signing/submission, production OTA, true trigger-persistent AR tracking, and Unity launch are deferred, and iOS remains unverified. It must not be called shipped or field-ready until all physical-device checks pass on a named Android phone and production builds target an HTTPS backend without the local insecure-HTTP opt-in.
 
 Mobile checks:
 
@@ -67,7 +67,7 @@ npx expo-doctor
 npm run export:check
 ```
 
-`export:check` exports Metro production bundles for Android and iOS; it does not create APK/IPA binaries.
+`export:check` exports Metro production bundles for Android and iOS; it does not create APK/IPA binaries. The local test APK was built separately with Gradle (`assembleRelease`) using a temporary JDK/SDK toolchain and debug signing key; for a phone on the LAN it uses `EXPO_PUBLIC_ALLOW_INSECURE_HTTP=true` in the untracked `mobile/.env`, which production builds must not set.
 
 ### Backend Auth and Mobile Safety Notes
 

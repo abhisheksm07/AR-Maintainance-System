@@ -43,7 +43,9 @@ export default function InductionMotor3DViewer({
   showAllPins = false,
   pinSafeInsets = null,
   onSelectPin,
-  onSelectComponent
+  onSelectComponent,
+  onReady,
+  onError
 }) {
   const mountRef = useRef(null);
   const calloutRef = useRef(null);
@@ -68,12 +70,19 @@ export default function InductionMotor3DViewer({
     pinSafeInsets
   });
   const onSelectRef = useRef(onSelectComponent);
+  const onReadyRef = useRef(onReady);
+  const onErrorRef = useRef(onError);
   const controlsRef = useRef(null);
   const cameraRef = useRef(null);
 
   useEffect(() => {
     onSelectRef.current = onSelectComponent;
   }, [onSelectComponent]);
+
+  useEffect(() => {
+    onReadyRef.current = onReady;
+    onErrorRef.current = onError;
+  }, [onReady, onError]);
 
   useEffect(() => {
     stateRef.current = {
@@ -460,16 +469,23 @@ export default function InductionMotor3DViewer({
         camera.position.copy(camOffset);
 
         setLoadState({ loading: false, error: '', partsCount: collectedMeshes.length });
+        onReadyRef.current?.({
+          machineId,
+          modelUrl: modelPath,
+          partsCount: collectedMeshes.length
+        });
       },
       undefined,
       (err) => {
         if (disposed) return;
         console.error(`Failed to load ${modelPath}:`, err);
+        const message = `3D model not found yet (${modelPath}). Run scripts/download-models.ps1 to download expanded Engine-X GLB assets.`;
         setLoadState({
           loading: false,
-          error: `3D model not found yet (${modelPath}). Run scripts/download-models.ps1 to download expanded Engine-X GLB assets.`,
+          error: message,
           partsCount: 0
         });
+        onErrorRef.current?.(message);
       }
     );
 

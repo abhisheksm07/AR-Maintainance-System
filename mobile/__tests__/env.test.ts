@@ -82,4 +82,50 @@ describe('resolveConfig', () => {
       )
     ).toThrow(/EXPO_PUBLIC_SOCKET_URL must use HTTPS when __DEV__ is false/);
   });
+
+  it('allows plain HTTP in a production build only for loopback/LAN hosts with the explicit opt-in', () => {
+    const config = resolveConfig(
+      {
+        EXPO_PUBLIC_API_URL: 'http://10.151.192.46:5000/api',
+        EXPO_PUBLIC_ALLOW_INSECURE_HTTP: 'true'
+      },
+      false
+    );
+    expect(config.apiUrl).toBe('http://10.151.192.46:5000/api');
+    expect(config.socketUrl).toBe('http://10.151.192.46:5000');
+    expect(config.isProduction).toBe(true);
+
+    const lan = resolveConfig(
+      {
+        EXPO_PUBLIC_API_URL: 'http://192.168.1.25:5000/api',
+        EXPO_PUBLIC_SOCKET_URL: 'http://172.16.0.10:5000',
+        EXPO_PUBLIC_ALLOW_INSECURE_HTTP: 'true'
+      },
+      false
+    );
+    expect(lan.apiUrl).toBe('http://192.168.1.25:5000/api');
+    expect(lan.socketUrl).toBe('http://172.16.0.10:5000');
+  });
+
+  it('still rejects plain HTTP to public hosts even when EXPO_PUBLIC_ALLOW_INSECURE_HTTP is true', () => {
+    expect(() =>
+      resolveConfig(
+        {
+          EXPO_PUBLIC_API_URL: 'http://api.example.com/api',
+          EXPO_PUBLIC_ALLOW_INSECURE_HTTP: 'true'
+        },
+        false
+      )
+    ).toThrow(/loopback or private LAN hosts/);
+    expect(() =>
+      resolveConfig(
+        {
+          EXPO_PUBLIC_API_URL: 'http://192.168.1.25:5000/api',
+          EXPO_PUBLIC_SOCKET_URL: 'http://socket.example.com',
+          EXPO_PUBLIC_ALLOW_INSECURE_HTTP: 'true'
+        },
+        false
+      )
+    ).toThrow(/loopback or private LAN hosts/);
+  });
 });

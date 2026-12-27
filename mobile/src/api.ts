@@ -55,6 +55,10 @@ export interface Machine {
   };
   components?: ComponentDefinition[];
   qrIdentifier?: string;
+  assets?: {
+    modelUrl?: string;
+    arMarkerUrl?: string;
+  };
   activeSessionId?: string | null;
   sensorConfig?: {
     mode?: string;

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { Activity, ShieldAlert, TriangleAlert } from 'lucide-react-native';
+import { Activity, Layers, ShieldAlert, TriangleAlert } from 'lucide-react-native';
 import {
   getApiErrorMessage,
   machinesApi,
@@ -37,6 +37,7 @@ import {
   StatusBadge
 } from '../../../src/ui/base';
 import { GuideCard, GuideDetailSheet, SeverityPill, Sparkline } from '../../../src/ui/domain';
+import { MachineModelViewer } from '../../../src/ui/viewer';
 
 interface CachedMachineBundle {
   detail: MachineDetailResponse;
@@ -60,6 +61,9 @@ export default function MachineDetailScreen() {
   const [error, setError] = useState<string | null>(null);
   const [offline, setOffline] = useState(false);
   const [savedAt, setSavedAt] = useState<string | null>(null);
+  const [xray, setXray] = useState(false);
+  const [exploded, setExploded] = useState(false);
+  const [selectedComponentKey, setSelectedComponentKey] = useState('');
   const [confirmFaultId, setConfirmFaultId] = useState<string | null>(null);
   const [resolvingFaultId, setResolvingFaultId] = useState<string | null>(null);
   const [resolveError, setResolveError] = useState<string | null>(null);
@@ -151,6 +155,9 @@ export default function MachineDetailScreen() {
   );
 
   const thresholds = machine?.sensorConfig?.thresholds;
+  const selectedComponent = machine?.components?.find(
+    (component) => component.componentKey === selectedComponentKey
+  );
 
   const fallbackReadings = useMemo<TelemetryReading[]>(
     () => detailReadings.map((reading) => toTelemetryReading(reading)),
@@ -312,6 +319,61 @@ export default function MachineDetailScreen() {
               {machine.specifications?.frequencyHz
                 ? ` · ${formatNumber(machine.specifications.frequencyHz)} Hz`
                 : ''}
+            </Text>
+          </Card>
+
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>3D digital twin</Text>
+            <Text style={styles.sectionMeta}>Drag to orbit · Pinch to zoom</Text>
+          </View>
+
+          <Card style={styles.viewerCard} testID="machine-3d-card">
+            <MachineModelViewer
+              machineId={machine.machineId}
+              modelUrl={machine.assets?.modelUrl}
+              mode="3d"
+              xray={xray}
+              exploded={exploded}
+              highlightedComponent={selectedComponentKey}
+              height={300}
+              onSelectComponent={setSelectedComponentKey}
+              testID="machine-model-viewer"
+            />
+            <View style={styles.viewerControls}>
+              <SecondaryButton
+                title={xray ? 'X-ray on' : 'X-ray'}
+                onPress={() => setXray((value) => !value)}
+                testID="machine-3d-xray"
+                style={styles.viewerButton}
+              />
+              <SecondaryButton
+                title={exploded ? 'Exploded on' : 'Exploded'}
+                onPress={() => setExploded((value) => !value)}
+                testID="machine-3d-exploded"
+                style={styles.viewerButton}
+              />
+            </View>
+            {selectedComponent ? (
+              <View style={styles.selectedComponentRow} testID="machine-3d-selected-component">
+                <Layers size={14} color={colors.accentInk} />
+                <Text style={styles.selectedComponentText}>
+                  {selectedComponent.name} · {selectedComponent.partNumber}
+                </Text>
+              </View>
+            ) : null}
+            <PrimaryButton
+              title="Open AR camera overlay"
+              onPress={() =>
+                router.push({
+                  pathname: '/(app)/ar/[machineId]',
+                  params: { machineId: machine.machineId }
+                })
+              }
+              testID="machine-open-ar"
+            />
+            <Text style={styles.viewerHint}>
+              Interactive PBR model from the backend asset library. AR places the same model over
+              the rear camera as an alignment preview, not depth-tracked ARCore.
             </Text>
           </Card>
 
@@ -635,6 +697,35 @@ const styles = StyleSheet.create({
   nameplate: {
     ...type.mono,
     color: colors.inkSoft
+  },
+  viewerCard: {
+    marginBottom: spacing.xs,
+    gap: spacing.sm
+  },
+  viewerControls: {
+    flexDirection: 'row',
+    gap: spacing.sm
+  },
+  viewerButton: {
+    flex: 1
+  },
+  selectedComponentRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    borderRadius: radii.md,
+    backgroundColor: colors.accentSoft
+  },
+  selectedComponentText: {
+    ...type.mono,
+    color: colors.accentInk,
+    flex: 1
+  },
+  viewerHint: {
+    ...type.muted,
+    fontSize: 11
   },
   sectionHeader: {
     flexDirection: 'row',

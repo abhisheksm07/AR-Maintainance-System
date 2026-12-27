@@ -14,6 +14,7 @@ export default function AppLayout() {
     >
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="machines/[machineId]" />
+      <Stack.Screen name="ar/[machineId]" options={{ presentation: 'fullScreenModal' }} />
       <Stack.Screen name="procedures/[procedureCode]" />
       <Stack.Screen name="history" />
       <Stack.Screen name="admin" />

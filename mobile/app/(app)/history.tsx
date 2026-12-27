@@ -183,7 +183,7 @@ export default function HistoryScreen() {
 
   const goBack = () => {
     if (router.canGoBack()) router.back();
-    else router.replace('/(app)/(tabs)/index');
+    else router.replace('/(app)/(tabs)');
   };
 
   return (

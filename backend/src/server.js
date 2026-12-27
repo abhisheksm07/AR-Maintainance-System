@@ -1,4 +1,6 @@
 import http from 'http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
@@ -30,11 +32,21 @@ getUnityLaunchSecret();
 
 const app = express();
 const server = http.createServer(app);
+const serverDir = path.dirname(fileURLToPath(import.meta.url));
+const frontendPublicDir = path.resolve(serverDir, '../../frontend/public');
 
 const allowedOrigin = process.env.CLIENT_ORIGIN || 'http://localhost:5173';
 
 app.use(cors({ origin: allowedOrigin, credentials: true }));
 app.use(express.json());
+
+// Public 3D assets and the lightweight viewer embedded by IndusXR Field mobile.
+// Only these static directories are exposed; env/config files are never served.
+app.use('/assets', express.static(path.join(frontendPublicDir, 'assets'), { maxAge: '1h' }));
+app.use(
+  '/mobile-viewer',
+  express.static(path.join(frontendPublicDir, 'mobile-viewer'), { maxAge: '1h' })
+);
 
 const io = new SocketIOServer(server, {
   cors: { origin: allowedOrigin, methods: ['GET', 'POST', 'PATCH', 'DELETE'] }

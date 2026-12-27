@@ -15,6 +15,7 @@ import { StatusBadge } from '../src/ui/base';
 import { GuideCard, SafetyGate } from '../src/ui/domain';
 import ScanScreen from '../app/(app)/(tabs)/scan';
 import MachineDetailScreen from '../app/(app)/machines/[machineId]';
+import MachineARScreen from '../app/(app)/ar/[machineId]';
 import ProcedureScreen from '../app/(app)/procedures/[procedureCode]';
 import AdminLayout from '../app/(app)/admin/_layout';
 
@@ -125,6 +126,10 @@ const machine: Machine = {
   location: 'Bay 3',
   status: 'CRITICAL',
   specifications: { ratedPowerKw: 7.5, voltageV: 415, ratedRpm: 2900 },
+  assets: {
+    modelUrl: '/assets/models/electric_induction_motor.glb',
+    arMarkerUrl: '/assets/markers/machine_001_marker.png'
+  },
   sensorConfig: {
     thresholds: {
       temperatureMaxC: 75,
@@ -280,6 +285,17 @@ function makeProcedureFlow(overrides: Partial<ProcedureFlow> = {}): ProcedureFlo
     ...overrides
   };
 }
+
+const originalApiUrl = process.env.EXPO_PUBLIC_API_URL;
+
+beforeAll(() => {
+  process.env.EXPO_PUBLIC_API_URL = 'http://localhost:5000/api';
+});
+
+afterAll(() => {
+  if (originalApiUrl === undefined) delete process.env.EXPO_PUBLIC_API_URL;
+  else process.env.EXPO_PUBLIC_API_URL = originalApiUrl;
+});
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -500,5 +516,79 @@ describe('MachineDetailScreen fault resolution', () => {
     await fireEvent.press(resolveButton);
     expect(screen.queryByTestId('confirm-resolve-fault')).toBeNull();
     expect(mockResolveFault).not.toHaveBeenCalled();
+  });
+});
+
+describe('Machine 3D viewer and AR overlay', () => {
+  it('renders the 3D viewer from the backend asset route and opens the AR modal', async () => {
+    await render(<MachineDetailScreen />);
+    await screen.findByTestId('fault-card-fault-1');
+
+    expect(screen.getByTestId('machine-3d-card')).toBeTruthy();
+    const viewer = screen.getByTestId('machine-model-viewer-webview');
+    const viewerUri = new URL(String(viewer.props.source?.uri));
+    expect(viewerUri.origin).toBe('http://localhost:5000');
+    expect(viewerUri.pathname).toBe('/mobile-viewer/');
+    expect(viewerUri.searchParams.get('machineId')).toBe('MACHINE-001');
+    expect(viewerUri.searchParams.get('mode')).toBe('3d');
+    expect(viewerUri.searchParams.get('modelUrl')).toBe(
+      '/assets/models/electric_induction_motor.glb'
+    );
+
+    await fireEvent.press(screen.getByTestId('machine-3d-xray'));
+    expect(screen.getByText('X-ray on')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('machine-3d-exploded'));
+    expect(screen.getByText('Exploded on')).toBeTruthy();
+
+    await fireEvent.press(screen.getByTestId('machine-open-ar'));
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/(app)/ar/[machineId]',
+      params: { machineId: 'MACHINE-001' }
+    });
+  });
+
+  it('shows camera permission recovery and never opens the camera when blocked', async () => {
+    mockUseCameraPermissions.mockReturnValue([
+      { status: 'denied', granted: false, canAskAgain: false },
+      jest.fn().mockResolvedValue({ status: 'denied', granted: false, canAskAgain: false })
+    ]);
+
+    await render(<MachineARScreen />);
+    await screen.findByTestId('ar-permission-screen');
+
+    expect(screen.getByText(/Camera access is blocked/)).toBeTruthy();
+    expect(screen.getByTestId('ar-open-settings')).toBeTruthy();
+    expect(screen.queryByTestId('ar-camera-view')).toBeNull();
+    expect(screen.queryByTestId('ar-model-viewer-webview')).toBeNull();
+  });
+
+  it('shows the AR camera with the transparent 3D model overlay and working controls', async () => {
+    mockUseCameraPermissions.mockReturnValue([
+      { status: 'granted', granted: true, canAskAgain: true },
+      jest.fn().mockResolvedValue({ status: 'granted', granted: true, canAskAgain: true })
+    ]);
+
+    await render(<MachineARScreen />);
+
+    expect(await screen.findByTestId('ar-camera-view')).toBeTruthy();
+    const viewer = await screen.findByTestId('ar-model-viewer-webview');
+    const viewerUri = new URL(String(viewer.props.source?.uri));
+    expect(viewerUri.origin).toBe('http://localhost:5000');
+    expect(viewerUri.pathname).toBe('/mobile-viewer/');
+    expect(viewerUri.searchParams.get('machineId')).toBe('MACHINE-001');
+    expect(viewerUri.searchParams.get('mode')).toBe('ar');
+    expect(viewerUri.searchParams.get('modelUrl')).toBe(
+      '/assets/models/electric_induction_motor.glb'
+    );
+
+    await fireEvent.press(screen.getByTestId('ar-toggle-xray'));
+    expect(screen.getByText('X-ray on')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('ar-toggle-exploded'));
+    expect(screen.getByText('Exploded on')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('ar-scale-up'));
+    await fireEvent.press(screen.getByTestId('ar-scale-down'));
+    await fireEvent.press(screen.getByTestId('ar-reset-view'));
+    expect(screen.getByText('X-ray')).toBeTruthy();
+    expect(screen.getByText('Exploded')).toBeTruthy();
   });
 });

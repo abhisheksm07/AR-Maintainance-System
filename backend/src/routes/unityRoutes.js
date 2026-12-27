@@ -361,7 +361,7 @@ router.get('/latest-dev-session', blockInProduction, async (req, res) => {
     );
 
     lastLaunchSeq += 1;
-    latestLaunchSession = {
+    const devLaunchSession = {
       launchSeq: lastLaunchSeq,
       launchToken,
       sessionId: session._id,
@@ -371,7 +371,9 @@ router.get('/latest-dev-session', blockInProduction, async (req, res) => {
       issuedAt: new Date().toISOString()
     };
 
-    res.json(latestLaunchSession);
+    // Do not cache this development response as a web-portal launch; otherwise
+    // later active sessions would keep resolving to the startup dev session.
+    res.json(devLaunchSession);
   } catch (err) {
     res.status(500).json({ message: 'Failed to fetch dev session', error: err.message });
   }
