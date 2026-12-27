@@ -1,6 +1,6 @@
 # IndusXR Fleet Validation Report — All 10 Machines, Animations & Fixes
 
-**Generated:** 2026-12-27T07:16:47.082Z  
+**Generated:** 2026-12-27T07:50:22.891Z  
 **Validator:** `scripts/validate-all-machines.mjs`  
 **Overall Result:** **ALL 10 MACHINES PASSED** (0 errors, 0 warnings)
 

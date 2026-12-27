@@ -585,8 +585,8 @@ export default function InductionMotor3DViewer({
         assemblyGroup.position.y += -0.94 - minY;
         assemblyGroup.updateMatrixWorld(true);
 
-        // Pass real world-space bounds & spin-shaft anchors to the industrial bay rig
-        // so coupled equipment (drums, pulleys, shafts, engines, pipes) snap flush with zero gaps
+        // Pass real world-space bounds, spin-shaft anchors & mesh lookup to the industrial bay rig
+        // so every pipe, flange, conduit, drum, pulley, conveyor & engine snaps flush with zero gaps
         if (envRig?.alignToModel) {
           const overallBox = new THREE.Box3().setFromObject(assemblyGroup);
           const spinBounds = {};
@@ -594,7 +594,23 @@ export default function InductionMotor3DViewer({
             const key = item.pivot.name.replace(/^pivot_/, '');
             spinBounds[key] = new THREE.Box3().setFromObject(item.pivot);
           }
-          envRig.alignToModel({ overallBox, spinBounds });
+          const namedBoxes = [];
+          assemblyGroup.traverse((child) => {
+            if (child.isMesh && child.userData?.partName) {
+              const b = new THREE.Box3().setFromObject(child);
+              if (!b.isEmpty()) {
+                namedBoxes.push({ name: child.userData.partName.toLowerCase(), box: b });
+              }
+            }
+          });
+          const findBox = (regex) => {
+            const union = new THREE.Box3();
+            for (const entry of namedBoxes) {
+              if (regex.test(entry.name)) union.union(entry.box);
+            }
+            return union.isEmpty() ? null : union;
+          };
+          envRig.alignToModel({ overallBox, spinBounds, findBox });
         }
 
         // Ideal camera framing per machine

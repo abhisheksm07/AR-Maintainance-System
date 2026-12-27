@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-26T15:51:33.472Z",
+  "generatedAt": "2026-12-27T07:52:51.869Z",
   "machineCount": 10,
   "machines": [
     {
@@ -20,7 +20,7 @@
         {
           "componentKey": "MotorCasing",
           "x": -0.13,
-          "y": 1.17,
+          "y": 1.35,
           "z": 0
         },
         {
@@ -31,13 +31,13 @@
         },
         {
           "componentKey": "Rotor",
-          "x": 1.22,
+          "x": 1.98,
           "y": 0,
           "z": -0.32
         },
         {
           "componentKey": "Shaft",
-          "x": 1.73,
+          "x": 2.75,
           "y": -0.04,
           "z": 0.32
         },
@@ -49,14 +49,14 @@
         },
         {
           "componentKey": "CoolingFan",
-          "x": -1.45,
+          "x": -1.55,
           "y": 0,
           "z": 0
         },
         {
           "componentKey": "TerminalBox",
           "x": 0,
-          "y": 1.64,
+          "y": 1.88,
           "z": 0
         }
       ],
@@ -1495,7 +1495,7 @@
         {
           "componentKey": "OilSumpBreather",
           "x": 0.55,
-          "y": 1.75,
+          "y": 2.08,
           "z": 0.35
         },
         {
@@ -3727,7 +3727,7 @@
       "modelFileName": "hydraulic_cylinder.glb",
       "modelAssetPath": "Assets/Models/hydraulic_cylinder.glb",
       "ratedRpm": 1450,
-      "spinAxis": "x",
+      "spinAxis": "z",
       "outerShellKeys": [
         "GearPump",
         "CylinderBarrel"
@@ -4201,7 +4201,7 @@
           "componentKey": "PlanetCarrier",
           "x": 0,
           "y": 0,
-          "z": 0.88
+          "z": 1.28
         },
         {
           "componentKey": "CarrierBearings",
@@ -4213,7 +4213,7 @@
           "componentKey": "OilSeals",
           "x": 0,
           "y": 0,
-          "z": 1.38
+          "z": 1.78
         },
         {
           "componentKey": "HousingCover",
