@@ -2,12 +2,14 @@ export interface AppConfig {
   apiUrl: string;
   socketUrl: string;
   isProduction: boolean;
+  skipAuth?: boolean;
 }
 
 export interface ConfigEnv {
   EXPO_PUBLIC_API_URL?: string;
   EXPO_PUBLIC_SOCKET_URL?: string;
   EXPO_PUBLIC_ALLOW_INSECURE_HTTP?: string;
+  EXPO_PUBLIC_SKIP_AUTH?: string;
 }
 
 function stripTrailingSlashes(value: string): string {
@@ -97,10 +99,14 @@ export function resolveConfig(env: ConfigEnv, isDev: boolean): AppConfig {
     socketUrl = apiUrl;
   }
 
+  const skipAuthRequested = String(env.EXPO_PUBLIC_SKIP_AUTH || '').trim() === 'true';
+  const skipAuth = skipAuthRequested && (isDev || allowInsecureHttp);
+
   return {
     apiUrl,
     socketUrl,
-    isProduction: !isDev
+    isProduction: !isDev,
+    skipAuth
   };
 }
 
@@ -114,7 +120,8 @@ export function getConfig(): AppConfig {
     {
       EXPO_PUBLIC_API_URL: process.env.EXPO_PUBLIC_API_URL,
       EXPO_PUBLIC_SOCKET_URL: process.env.EXPO_PUBLIC_SOCKET_URL,
-      EXPO_PUBLIC_ALLOW_INSECURE_HTTP: process.env.EXPO_PUBLIC_ALLOW_INSECURE_HTTP
+      EXPO_PUBLIC_ALLOW_INSECURE_HTTP: process.env.EXPO_PUBLIC_ALLOW_INSECURE_HTTP,
+      EXPO_PUBLIC_SKIP_AUTH: process.env.EXPO_PUBLIC_SKIP_AUTH
     },
     isDev
   );

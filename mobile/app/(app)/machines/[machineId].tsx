@@ -583,8 +583,8 @@ export default function MachineDetailScreen() {
                 <Text style={styles.procedureCode}>{procedure.procedureCode}</Text>
                 <Text style={styles.procedureTitle}>{procedure.title}</Text>
                 <Text style={styles.procedureMeta}>
-                  {procedure.faultType} · {procedure.steps?.length || 0} steps ·{' '}
-                  {procedure.estimatedMinutes || 0} min
+                  {procedure.faultType} · {procedure.steps?.length || 0} 3D steps ·{' '}
+                  {procedure.estimatedMinutes || 0} min · No login/session required
                 </Text>
               </Card>
             ))

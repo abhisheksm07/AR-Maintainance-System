@@ -128,4 +128,28 @@ describe('resolveConfig', () => {
       )
     ).toThrow(/loopback or private LAN hosts/);
   });
+
+  it('enables skipAuth only in dev or explicit LAN test mode, never in strict HTTPS production', () => {
+    const dev = resolveConfig(
+      { EXPO_PUBLIC_API_URL: 'http://localhost:5000/api', EXPO_PUBLIC_SKIP_AUTH: 'true' },
+      true
+    );
+    expect(dev.skipAuth).toBe(true);
+
+    const lan = resolveConfig(
+      {
+        EXPO_PUBLIC_API_URL: 'http://192.168.1.25:5000/api',
+        EXPO_PUBLIC_ALLOW_INSECURE_HTTP: 'true',
+        EXPO_PUBLIC_SKIP_AUTH: 'true'
+      },
+      false
+    );
+    expect(lan.skipAuth).toBe(true);
+
+    const prod = resolveConfig(
+      { EXPO_PUBLIC_API_URL: 'https://api.example.com/api', EXPO_PUBLIC_SKIP_AUTH: 'true' },
+      false
+    );
+    expect(prod.skipAuth).toBe(false);
+  });
 });

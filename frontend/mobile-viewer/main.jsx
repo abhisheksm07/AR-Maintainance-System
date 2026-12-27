@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import InductionMotor3DViewer from '../src/components/InductionMotor3DViewer.jsx';
+import { getStepChoreography } from '../src/data/stepChoreography.js';
 
 const MACHINE_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 
@@ -47,6 +48,14 @@ const INITIAL_STATE = {
   highlightedComponent: '',
   xray: false,
   exploded: false,
+  showPartLabels: false,
+  showEnvironment: !IS_AR,
+  partLabels: [],
+  stepNumber: 0,
+  choreoPlaying: true,
+  choreoSpeed: 1,
+  choreoReplayKey: 0,
+  choreoSeek: null,
   autoRotate: IS_AR,
   modelScale: 1,
   modelOffset: { x: 0, y: 0 },
@@ -71,6 +80,36 @@ function ViewerApp() {
         }
         if (typeof patch.xray === 'boolean') next.xray = patch.xray;
         if (typeof patch.exploded === 'boolean') next.exploded = patch.exploded;
+        if (typeof patch.showPartLabels === 'boolean') next.showPartLabels = patch.showPartLabels;
+        if (typeof patch.showEnvironment === 'boolean') next.showEnvironment = patch.showEnvironment;
+        if (Array.isArray(patch.partLabels)) {
+          next.partLabels = patch.partLabels
+            .filter((item) => item && typeof item.componentKey === 'string')
+            .map((item) => ({
+              componentKey: item.componentKey,
+              name: typeof item.name === 'string' ? item.name : item.componentKey,
+              partNumber: typeof item.partNumber === 'string' ? item.partNumber : ''
+            }));
+        }
+        if (typeof patch.stepNumber === 'number' && Number.isFinite(patch.stepNumber)) {
+          next.stepNumber = Math.max(0, Math.floor(patch.stepNumber));
+        }
+        if (typeof patch.choreoPlaying === 'boolean') next.choreoPlaying = patch.choreoPlaying;
+        if (typeof patch.choreoSpeed === 'number' && Number.isFinite(patch.choreoSpeed)) {
+          next.choreoSpeed = clamp(patch.choreoSpeed, 0.25, 4);
+        }
+        if (typeof patch.choreoReplayKey === 'number' && Number.isFinite(patch.choreoReplayKey)) {
+          next.choreoReplayKey = patch.choreoReplayKey;
+        }
+        if (patch.choreoSeek === null) {
+          next.choreoSeek = null;
+        } else if (patch.choreoSeek && typeof patch.choreoSeek === 'object') {
+          const tVal = Number(patch.choreoSeek.t);
+          const seqVal = Number(patch.choreoSeek.seq);
+          if (Number.isFinite(tVal) && Number.isFinite(seqVal)) {
+            next.choreoSeek = { seq: seqVal, t: clamp(tVal, 0, 1) };
+          }
+        }
         if (typeof patch.autoRotate === 'boolean') next.autoRotate = patch.autoRotate;
         if (typeof patch.modelScale === 'number' && Number.isFinite(patch.modelScale)) {
           next.modelScale = clamp(patch.modelScale, 0.4, 2.5);
@@ -126,6 +165,25 @@ function ViewerApp() {
     []
   );
 
+  const choreography = useMemo(
+    () => (state.stepNumber > 0 ? getStepChoreography(PARAMS.machineId, state.stepNumber) : null),
+    [state.stepNumber]
+  );
+
+  const handleChoreoBeat = useMemo(
+    () => (info) => {
+      if (!info) return;
+      postNative('choreoBeat', {
+        index: info.index ?? 0,
+        total: info.total ?? 1,
+        caption: typeof info.caption === 'string' ? info.caption : '',
+        progress: typeof info.progress === 'number' ? info.progress : 0,
+        finished: Boolean(info.finished)
+      });
+    },
+    []
+  );
+
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'transparent' }}>
       <InductionMotor3DViewer
@@ -134,6 +192,15 @@ function ViewerApp() {
         highlightedComponent={state.highlightedComponent}
         xray={state.xray}
         exploded={state.exploded}
+        partLabels={state.partLabels}
+        showPartLabels={state.showPartLabels}
+        showEnvironment={IS_AR ? false : state.showEnvironment}
+        choreography={choreography}
+        choreoPlaying={state.choreoPlaying}
+        choreoSpeed={state.choreoSpeed}
+        choreoReplayKey={state.choreoReplayKey}
+        choreoSeek={state.choreoSeek}
+        onChoreoBeat={handleChoreoBeat}
         transparentBackground={IS_AR}
         lightingPreset={state.lightingPreset}
         fillHeight

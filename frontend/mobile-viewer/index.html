@@ -38,6 +38,44 @@
           transform: rotate(360deg);
         }
       }
+      .viewer-part-label {
+        position: absolute;
+        top: 0;
+        left: 0;
+        z-index: 5;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        max-width: 148px;
+        padding: 3px 7px;
+        border: 1px solid rgba(255, 255, 255, 0.35);
+        border-radius: 999px;
+        background: rgba(15, 23, 42, 0.84);
+        color: #f8fafc;
+        font-size: 10px;
+        font-weight: 600;
+        white-space: nowrap;
+        overflow: hidden;
+        transform: translate(-50%, -50%);
+      }
+      .viewer-part-label.is-selected {
+        background: #ff5a1f;
+        border-color: #fff;
+      }
+      .viewer-part-dot {
+        width: 5px;
+        height: 5px;
+        border-radius: 999px;
+        background: #4ade80;
+        flex-shrink: 0;
+      }
+      .viewer-part-label.is-selected .viewer-part-dot {
+        background: #fff;
+      }
+      .viewer-part-name {
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
     </style>
   </head>
   <body>

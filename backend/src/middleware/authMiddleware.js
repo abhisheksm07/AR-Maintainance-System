@@ -3,12 +3,30 @@ import jwt from 'jsonwebtoken';
 const DEVELOPMENT_JWT_SECRET = 'indusxr_super_secret_jwt_key_2026';
 const DEVELOPMENT_UNITY_SECRET = 'indusxr_unity_bridge_secret_2026';
 const VALID_UNITY_MODES = new Set(['DIGITAL_TWIN', 'AR', 'VR']);
+const DEV_BYPASS_USER = {
+  id: 'dev-admin',
+  name: 'Plant Administrator (Dev)',
+  email: 'admin@indusxr.io',
+  role: 'ADMIN',
+  badgeId: 'ADM-001'
+};
 
 let warnedJwtFallback = false;
 let warnedUnityFallback = false;
+let warnedAuthBypass = false;
 
 function isProduction() {
   return process.env.NODE_ENV === 'production';
+}
+
+export function isAuthBypassed() {
+  if (isProduction()) return false;
+  const enabled = String(process.env.DEV_SKIP_AUTH || '').trim() === 'true';
+  if (enabled && !warnedAuthBypass) {
+    warnedAuthBypass = true;
+    console.warn('[Auth] DEV_SKIP_AUTH=true — authentication and authorization bypassed (local dev only).');
+  }
+  return enabled;
 }
 
 export function getJwtSecret() {
@@ -43,6 +61,11 @@ function getBearerToken(req) {
 }
 
 export function requireAuth(req, res, next) {
+  if (isAuthBypassed()) {
+    req.user = DEV_BYPASS_USER;
+    req.authKind = 'user';
+    return next();
+  }
   const token = getBearerToken(req);
   if (!token) {
     return res.status(401).json({ message: 'Authentication required' });
@@ -61,6 +84,10 @@ export function requireAuth(req, res, next) {
 }
 
 export function requireAdmin(req, res, next) {
+  if (isAuthBypassed()) {
+    req.user = req.user || DEV_BYPASS_USER;
+    return next();
+  }
   if (!req.user || req.user.role !== 'ADMIN') {
     return res.status(403).json({ message: 'Administrator privileges required' });
   }
@@ -90,6 +117,11 @@ export function verifyUnityLaunchToken(req, res, next) {
  * the website/mobile app and the Unity digital twin.
  */
 export function requireAuthOrUnityLaunchToken(req, res, next) {
+  if (isAuthBypassed()) {
+    req.user = DEV_BYPASS_USER;
+    req.authKind = 'user';
+    return next();
+  }
   const token = getBearerToken(req);
   if (!token) {
     return res.status(401).json({ message: 'Authentication required' });
@@ -125,6 +157,7 @@ export function requireAuthOrUnityLaunchToken(req, res, next) {
 }
 
 export function isSessionOwnerOrAdmin(req, session) {
+  if (isAuthBypassed()) return true;
   if (!req.user || !session) return false;
   if (req.user.role === 'ADMIN') return true;
   return Boolean(req.user.badgeId && req.user.badgeId === session.technicianBadgeId);

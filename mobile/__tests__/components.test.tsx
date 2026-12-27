@@ -591,4 +591,21 @@ describe('Machine 3D viewer and AR overlay', () => {
     expect(screen.getByText('X-ray')).toBeTruthy();
     expect(screen.getByText('Exploded')).toBeTruthy();
   });
+
+  it('opens the 3D step walkthrough on ProcedureScreen without requiring an active session', async () => {
+    const flow = makeProcedureFlow({ session: null, activeSession: null, relation: 'none' });
+    mockUseProcedureFlow.mockReturnValue(flow);
+
+    await render(<ProcedureScreen />);
+
+    expect(screen.getByTestId('procedure-3d-card')).toBeTruthy();
+    expect(screen.getByTestId('procedure-3d-viewer-webview')).toBeTruthy();
+    expect(screen.getByTestId('procedure-step-pill-1')).toBeTruthy();
+    expect(screen.getByTestId('procedure-choreo-play')).toBeTruthy();
+    expect(screen.getByTestId('procedure-choreo-replay')).toBeTruthy();
+    expect(screen.getByTestId('procedure-choreo-speed')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('procedure-3d-labels'));
+    await fireEvent.press(screen.getByTestId('procedure-3d-bay'));
+    expect(flow.start).not.toHaveBeenCalled();
+  });
 });

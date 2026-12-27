@@ -17,10 +17,26 @@ import {
   type AuthResponse,
   type User
 } from './api';
+import { getConfig } from './config';
 
 const TOKEN_STORAGE_KEY = 'indusxr.auth.token';
 const USER_STORAGE_KEY = 'indusxr.auth.user';
 export const CACHE_PREFIX = 'indusxr.cache.';
+export const DEV_BYPASS_USER: User = {
+  id: 'dev-admin',
+  name: 'Plant Administrator (Dev)',
+  email: 'admin@indusxr.io',
+  role: 'ADMIN',
+  badgeId: 'ADM-001'
+};
+
+function isSkipAuthEnabled(): boolean {
+  try {
+    return Boolean(getConfig().skipAuth);
+  } catch {
+    return false;
+  }
+}
 
 export interface CachedEntry<T> {
   data: T;
@@ -128,9 +144,10 @@ export interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
-  const [token, setToken] = useState<string | null>(null);
-  const [isRestoring, setIsRestoring] = useState(true);
+  const skipAuth = isSkipAuthEnabled();
+  const [user, setUser] = useState<User | null>(skipAuth ? DEV_BYPASS_USER : null);
+  const [token, setToken] = useState<string | null>(skipAuth ? 'dev-bypass' : null);
+  const [isRestoring, setIsRestoring] = useState(!skipAuth);
   const mountedRef = useRef(true);
 
   useEffect(() => {
@@ -156,11 +173,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
+    if (skipAuth) return undefined;
     const unregister = registerUnauthorizedHandler(() => {
       void logout();
     });
     return unregister;
-  }, [logout]);
+  }, [logout, skipAuth]);
 
   const persistSession = useCallback(async (session: AuthResponse) => {
     setAuthToken(session.token);
@@ -177,6 +195,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
+    if (skipAuth) {
+      setIsRestoring(false);
+      return undefined;
+    }
     let active = true;
     (async () => {
       try {
@@ -235,7 +257,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => {
       active = false;
     };
-  }, [logout]);
+  }, [logout, skipAuth]);
 
   const login = useCallback(async (email: string, password: string) => {
     const session = await authApi.login(email, password);

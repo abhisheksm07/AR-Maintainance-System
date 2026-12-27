@@ -1,7 +1,16 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { CheckCircle2, Lock, ShieldCheck } from 'lucide-react-native';
+import {
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Lock,
+  Pause,
+  Play,
+  RotateCcw,
+  ShieldCheck
+} from 'lucide-react-native';
 import {
   completedStepCount,
   formatDateTime,
@@ -28,6 +37,34 @@ import {
   StatusBadge
 } from '../../../src/ui/base';
 import { ProcedureStepCard, SafetyGate } from '../../../src/ui/domain';
+import { MachineModelViewer, type ChoreoBeatInfo } from '../../../src/ui/viewer';
+
+const INTERNAL_COMPONENTS = new Set([
+  'Stator',
+  'Rotor',
+  'Bearings',
+  'Impeller',
+  'MechanicalSeal',
+  'ScrewRotors',
+  'OilSeparatorTank',
+  'HelicalBullGear',
+  'InputPinion',
+  'TaperedBearings',
+  'PlatePack',
+  'PistonAssembly',
+  'RodSeals',
+  'SunGear',
+  'PlanetGears',
+  'CarrierBearings',
+  'WedgeGate',
+  'StemPacking',
+  'ClawRotor',
+  'RectifierBridge',
+  'JournalBearings',
+  'CenterHousing'
+]);
+
+const SPEED_OPTIONS = [0.5, 1, 2];
 
 export default function ProcedureScreen() {
   const router = useRouter();
@@ -37,6 +74,22 @@ export default function ProcedureScreen() {
 
   const [safetyChecked, setSafetyChecked] = useState(false);
   const [confirmAbandon, setConfirmAbandon] = useState(false);
+  const [walkIdx, setWalkIdx] = useState(0);
+  const [localDone, setLocalDone] = useState<Record<number, boolean>>({});
+  const [xray, setXray] = useState(false);
+  const [exploded, setExploded] = useState(false);
+  const [showPartLabels, setShowPartLabels] = useState(false);
+  const [showEnvironment, setShowEnvironment] = useState(true);
+  const [choreoPlaying, setChoreoPlaying] = useState(true);
+  const [choreoSpeed, setChoreoSpeed] = useState(1);
+  const [choreoReplayKey, setChoreoReplayKey] = useState(0);
+  const [choreoStatus, setChoreoStatus] = useState<ChoreoBeatInfo>({
+    index: 0,
+    total: 1,
+    caption: '',
+    progress: 0,
+    finished: false
+  });
 
   const sortedSteps = useMemo(() => getSortedSteps(flow.procedure), [flow.procedure]);
   const completedNumbers = useMemo(
@@ -46,10 +99,196 @@ export default function ProcedureScreen() {
   const stepPosition = flow.currentStep
     ? sortedSteps.findIndex((step) => step.stepNumber === flow.currentStep?.stepNumber) + 1
     : 0;
+  const activeWalkStep = flow.session ? flow.currentStep : sortedSteps[walkIdx] || null;
+  const machineIdForViewer = flow.machine?.machineId || flow.procedure?.machineId || '';
+  const partLabels = useMemo(
+    () =>
+      (flow.machine?.components || []).map((c) => ({
+        componentKey: c.componentKey,
+        name: c.name,
+        partNumber: c.partNumber
+      })),
+    [flow.machine?.components]
+  );
 
   useEffect(() => {
     setSafetyChecked(false);
   }, [flow.currentStep?.stepNumber, flow.session?._id]);
+
+  useEffect(() => {
+    setWalkIdx(0);
+    setLocalDone({});
+  }, [flow.procedure?.procedureCode]);
+
+  useEffect(() => {
+    if (!activeWalkStep) return;
+    setXray(INTERNAL_COMPONENTS.has(activeWalkStep.associatedComponentKey));
+    setExploded(activeWalkStep.animationTrigger === 'EXPLODE_INTERNAL_CORE');
+    setChoreoPlaying(true);
+    setChoreoReplayKey((k) => k + 1);
+    setChoreoStatus({ index: 0, total: 1, caption: '', progress: 0, finished: false });
+  }, [activeWalkStep?.stepNumber, activeWalkStep?.associatedComponentKey, activeWalkStep?.animationTrigger]);
+
+  const handleChoreoBeat = useCallback((info: ChoreoBeatInfo) => {
+    setChoreoStatus((prev) =>
+      prev.index === info.index &&
+      prev.finished === info.finished &&
+      prev.caption === info.caption &&
+      Math.abs(prev.progress - info.progress) < 0.02
+        ? prev
+        : info
+    );
+    if (info.finished) setChoreoPlaying(false);
+  }, []);
+
+  const render3DStage = (step: typeof activeWalkStep) => {
+    if (!machineIdForViewer || !step) return null;
+    return (
+      <Card style={styles.viewerCard} testID="procedure-3d-card">
+        <View style={styles.viewerHeader}>
+          <Text style={styles.viewerTarget} numberOfLines={1}>
+            3D STEP {String(step.stepNumber).padStart(2, '0')} · {step.associatedComponentKey}
+          </Text>
+          {step.isSafetyCritical ? <Text style={styles.viewerLoto}>LOTO</Text> : null}
+        </View>
+
+        {flow.offline ? (
+          <View style={styles.viewerOfflineBox} testID="procedure-3d-offline">
+            <Text style={styles.viewerOfflineText}>
+              Offline — 3D step animations need a connection to the backend asset server. Text steps
+              and checklists below still work offline.
+            </Text>
+          </View>
+        ) : (
+          <>
+            <MachineModelViewer
+              machineId={machineIdForViewer}
+              modelUrl={flow.machine?.assets?.modelUrl}
+              mode="3d"
+              xray={xray}
+              exploded={exploded}
+              showPartLabels={showPartLabels}
+              showEnvironment={showEnvironment}
+              partLabels={partLabels}
+              stepNumber={step.stepNumber}
+              choreoPlaying={choreoPlaying}
+              choreoSpeed={choreoSpeed}
+              choreoReplayKey={choreoReplayKey}
+              highlightedComponent={step.associatedComponentKey}
+              height={265}
+              onChoreoBeat={handleChoreoBeat}
+              testID="procedure-3d-viewer"
+            />
+
+            <View style={styles.choreoRow}>
+              <Pressable
+                onPress={() => {
+                  if (choreoStatus.finished) {
+                    setChoreoReplayKey((k) => k + 1);
+                    setChoreoStatus((prev) => ({ ...prev, progress: 0, finished: false }));
+                    setChoreoPlaying(true);
+                  } else {
+                    setChoreoPlaying((p) => !p);
+                  }
+                }}
+                style={styles.choreoBtn}
+                accessibilityRole="button"
+                accessibilityLabel={choreoPlaying ? 'Pause 3D step' : 'Play 3D step'}
+                testID="procedure-choreo-play"
+              >
+                {choreoStatus.finished ? (
+                  <RotateCcw size={14} color={colors.white} />
+                ) : choreoPlaying ? (
+                  <Pause size={14} color={colors.white} />
+                ) : (
+                  <Play size={14} color={colors.white} />
+                )}
+              </Pressable>
+              <Pressable
+                onPress={() => {
+                  setChoreoReplayKey((k) => k + 1);
+                  setChoreoStatus((prev) => ({ ...prev, progress: 0, finished: false }));
+                  setChoreoPlaying(true);
+                }}
+                style={styles.choreoBtnMuted}
+                accessibilityRole="button"
+                accessibilityLabel="Replay 3D step"
+                testID="procedure-choreo-replay"
+              >
+                <RotateCcw size={13} color={colors.ink} />
+              </Pressable>
+              <Pressable
+                onPress={() =>
+                  setChoreoSpeed((cur) => SPEED_OPTIONS[(SPEED_OPTIONS.indexOf(cur) + 1) % SPEED_OPTIONS.length])
+                }
+                style={styles.speedPill}
+                accessibilityRole="button"
+                accessibilityLabel="Cycle playback speed"
+                testID="procedure-choreo-speed"
+              >
+                <Text style={styles.speedText}>{choreoSpeed}x</Text>
+              </Pressable>
+              <View style={styles.choreoProgressTrack}>
+                <View
+                  style={[
+                    styles.choreoProgressFill,
+                    { width: `${Math.round(Math.max(0, Math.min(1, choreoStatus.progress)) * 100)}%` }
+                  ]}
+                />
+              </View>
+            </View>
+
+            {choreoStatus.caption ? (
+              <Text style={styles.choreoCaption} testID="procedure-choreo-caption">
+                {choreoStatus.finished ? 'Done · ' : ''}
+                {choreoStatus.total > 1 ? `Beat ${choreoStatus.index + 1}/${choreoStatus.total}: ` : ''}
+                {choreoStatus.caption}
+              </Text>
+            ) : null}
+
+            <View style={styles.viewerChipRow}>
+              <Pressable
+                onPress={() => setXray((v) => !v)}
+                style={[styles.viewerChip, xray ? styles.viewerChipActive : null]}
+                testID="procedure-3d-xray"
+              >
+                <Text style={[styles.viewerChipText, xray ? styles.viewerChipTextActive : null]}>
+                  {xray ? 'Solid' : 'X-Ray'}
+                </Text>
+              </Pressable>
+              <Pressable
+                onPress={() => setExploded((v) => !v)}
+                style={[styles.viewerChip, exploded ? styles.viewerChipActive : null]}
+                testID="procedure-3d-explode"
+              >
+                <Text style={[styles.viewerChipText, exploded ? styles.viewerChipTextActive : null]}>
+                  {exploded ? 'Assemble' : 'Explode'}
+                </Text>
+              </Pressable>
+              <Pressable
+                onPress={() => setShowPartLabels((v) => !v)}
+                style={[styles.viewerChip, showPartLabels ? styles.viewerChipActive : null]}
+                testID="procedure-3d-labels"
+              >
+                <Text style={[styles.viewerChipText, showPartLabels ? styles.viewerChipTextActive : null]}>
+                  Labels
+                </Text>
+              </Pressable>
+              <Pressable
+                onPress={() => setShowEnvironment((v) => !v)}
+                style={[styles.viewerChip, showEnvironment ? styles.viewerChipActive : null]}
+                testID="procedure-3d-bay"
+              >
+                <Text style={[styles.viewerChipText, showEnvironment ? styles.viewerChipTextActive : null]}>
+                  Bay
+                </Text>
+              </Pressable>
+            </View>
+          </>
+        )}
+      </Card>
+    );
+  };
 
   useEffect(() => {
     setConfirmAbandon(false);
@@ -130,153 +369,136 @@ export default function ProcedureScreen() {
     </>
   );
 
-  const renderOverview = () => (
-    <>
-      <Card style={styles.overviewCard}>
-        <View style={styles.overviewHeader}>
-          <View style={styles.overviewCopy}>
-            <Text style={styles.overviewCode}>{flow.procedure?.procedureCode}</Text>
-            <Text style={styles.overviewMachine}>
-              {flow.machine?.name || flow.procedure?.machineId}
-            </Text>
-          </View>
-          {flow.machine?.status ? <StatusBadge status={flow.machine.status} /> : null}
-        </View>
-        <Text style={styles.overviewMeta}>
-          {flow.machine?.machineId || flow.procedure?.machineId} ·{' '}
-          {flow.machine?.location || 'Location not set'} · {sortedSteps.length} steps ·{' '}
-          {flow.procedure?.estimatedMinutes || 0} min
-        </Text>
-        {flow.procedure?.requiredTools && flow.procedure.requiredTools.length > 0 ? (
-          <View style={styles.toolsBlock}>
-            <Text style={styles.toolsLabel}>REQUIRED TOOLS</Text>
-            {flow.procedure.requiredTools.map((tool) => (
-              <Text key={tool} style={styles.toolItem}>
-                • {tool}
-              </Text>
-            ))}
-          </View>
+  const renderOverview = () => {
+    const step = sortedSteps[walkIdx] || null;
+    const isStepDone = step ? Boolean(localDone[step.stepNumber]) : false;
+    return (
+      <>
+        {sortedSteps.length > 0 ? (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.stepStrip}
+          >
+            {sortedSteps.map((s, idx) => {
+              const active = idx === walkIdx;
+              const done = Boolean(localDone[s.stepNumber]);
+              return (
+                <Pressable
+                  key={s.stepNumber}
+                  onPress={() => setWalkIdx(idx)}
+                  style={[
+                    styles.stepStripPill,
+                    active ? styles.stepStripPillActive : null,
+                    done && !active ? styles.stepStripPillDone : null
+                  ]}
+                  testID={`procedure-step-pill-${s.stepNumber}`}
+                >
+                  <Text
+                    style={[
+                      styles.stepStripText,
+                      active ? styles.stepStripTextActive : null
+                    ]}
+                  >
+                    {String(s.stepNumber).padStart(2, '0')}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
         ) : null}
-        <SecondaryButton
-          title={`Open machine ${flow.procedure?.machineId}`}
-          onPress={() =>
-            router.push(`/(app)/machines/${flow.procedure?.machineId || ''}`)
-          }
-          testID="procedure-open-machine"
-        />
-      </Card>
 
-      {flow.offline ? (
-        <>
-          <Card style={styles.offlineCard}>
-            <View style={styles.stateHeader}>
-              <ShieldCheck size={18} color={colors.amber} />
-              <Text style={styles.stateTitle}>Offline - read only</Text>
+        {step ? (
+          <>
+            {render3DStage(step)}
+
+            <View style={styles.walkNavRow}>
+              <SecondaryButton
+                title="Prev"
+                onPress={() => setWalkIdx((i) => Math.max(0, i - 1))}
+                disabled={walkIdx <= 0}
+                testID="procedure-walk-prev"
+                style={styles.walkNavBtn}
+              />
+              <PrimaryButton
+                title={isStepDone ? 'Done ✓' : `Mark step ${step.stepNumber}`}
+                onPress={() =>
+                  setLocalDone((prev) => ({
+                    ...prev,
+                    [step.stepNumber]: !prev[step.stepNumber]
+                  }))
+                }
+                testID="procedure-walk-mark"
+                style={styles.walkNavBtnWide}
+              />
+              <SecondaryButton
+                title="Next"
+                onPress={() => setWalkIdx((i) => Math.min(sortedSteps.length - 1, i + 1))}
+                disabled={walkIdx >= sortedSteps.length - 1}
+                testID="procedure-walk-next"
+                style={styles.walkNavBtn}
+              />
             </View>
-            <Text style={styles.stateText}>
-              Cached procedure saved at {formatSavedAt(flow.savedAt)}. Steps can be read, but
-              Start, Resume, Complete, and Abandon stay disabled until the backend is reachable.
-            </Text>
-            <PrimaryButton
-              title="Start guided procedure"
-              onPress={handleStart}
-              disabled
-              testID="procedure-start"
-            />
-            <Text style={styles.offlineHint}>
-              Reconnect to start, resume, complete, or abandon a procedure.
-            </Text>
+
+            <View style={styles.stepWrap}>
+              <ProcedureStepCard step={step} completed={isStepDone} />
+            </View>
+          </>
+        ) : (
+          <Card style={styles.emptyCard}>
+            <Text style={styles.emptyText}>This procedure has no steps defined.</Text>
           </Card>
-          {renderReadOnlySteps()}
-        </>
-      ) : flow.relation === 'resume' && flow.activeSession ? (
-        <Card style={styles.stateCard} testID="procedure-resume-card">
-          <View style={styles.stateHeader}>
-            <ShieldCheck size={18} color={colors.green} />
-            <Text style={styles.stateTitle}>Resume in-progress session</Text>
+        )}
+
+        <Card style={styles.overviewCard}>
+          <View style={styles.overviewHeader}>
+            <View style={styles.overviewCopy}>
+              <Text style={styles.overviewCode}>{flow.procedure?.procedureCode}</Text>
+              <Text style={styles.overviewMachine}>
+                {flow.machine?.name || flow.procedure?.machineId}
+              </Text>
+            </View>
+            {flow.machine?.status ? <StatusBadge status={flow.machine.status} /> : null}
           </View>
-          <Text style={styles.stateText}>
-            You already have an active session for {flow.procedure?.procedureCode} on{' '}
-            {flow.activeSession.machineId}. {completedStepCount(flow.activeSession)} of{' '}
-            {flow.totalSteps} steps completed.
+          <Text style={styles.overviewMeta}>
+            No session lock required — browse all 3D steps directly · {sortedSteps.length} steps ·{' '}
+            {flow.procedure?.estimatedMinutes || 0} min
           </Text>
-          <ProgressBar
-            value={completedStepCount(flow.activeSession)}
-            max={Math.max(flow.totalSteps, 1)}
-            color={colors.green}
-          />
-          <Text style={styles.stateHint}>
-            Resume where you left off. Resuming does not create a duplicate session.
-          </Text>
-          <PrimaryButton
-            title="Resume procedure"
-            onPress={handleResume}
-            testID="procedure-resume"
-            style={styles.primaryAction}
-          />
+          {flow.procedure?.requiredTools && flow.procedure.requiredTools.length > 0 ? (
+            <View style={styles.toolsBlock}>
+              <Text style={styles.toolsLabel}>REQUIRED TOOLS</Text>
+              {flow.procedure.requiredTools.map((tool) => (
+                <Text key={tool} style={styles.toolItem}>
+                  • {tool}
+                </Text>
+              ))}
+            </View>
+          ) : null}
           <SecondaryButton
-            title="Abandon session"
-            onPress={() => setConfirmAbandon(true)}
-            disabled={flow.offline || flow.aborting}
-            testID="procedure-abandon"
+            title={`Open machine ${flow.procedure?.machineId}`}
+            onPress={() =>
+              router.push(`/(app)/machines/${flow.procedure?.machineId || ''}`)
+            }
+            testID="procedure-open-machine"
           />
-          {renderAbandonPanel()}
-        </Card>
-      ) : flow.relation === 'blocked' ? (
-        <Card style={styles.stateCard} testID="procedure-blocked-card">
-          <View style={styles.stateHeader}>
-            <Lock size={18} color={colors.amber} />
-            <Text style={styles.stateTitle}>Machine lock is held</Text>
-          </View>
-          <Text style={styles.stateText}>
-            {flow.holderMessage ||
-              'An active maintenance session already exists for this machine. Starting a duplicate is blocked.'}
-          </Text>
-          <Text style={styles.stateHint}>
-            Only one maintenance session can be in progress on a machine. The holder must resume or
-            abandon it before another procedure can start.
-          </Text>
-          <SecondaryButton
-            title="Check again"
-            onPress={() => void flow.checkActive()}
-            testID="procedure-check-active"
-            style={styles.primaryAction}
-          />
-          {flow.activeSession &&
-          user &&
-          flow.activeSession.technicianBadgeId === user.badgeId &&
-          flow.activeSession.procedureCode !== flow.procedure?.procedureCode ? (
+          {!flow.offline && flow.relation === 'resume' && flow.activeSession ? (
             <SecondaryButton
-              title={`Open active ${flow.activeSession.procedureCode}`}
-              onPress={() =>
-                router.push(`/(app)/procedures/${flow.activeSession?.procedureCode || ''}`)
-              }
-              testID="procedure-open-active"
+              title="Resume tracked session"
+              onPress={handleResume}
+              testID="procedure-resume"
+            />
+          ) : !flow.offline && flow.relation !== 'blocked' ? (
+            <SecondaryButton
+              title="Optional: start tracked session"
+              onPress={handleStart}
+              loading={flow.starting}
+              testID="procedure-start"
             />
           ) : null}
         </Card>
-      ) : (
-        <Card style={styles.stateCard}>
-          <View style={styles.stateHeader}>
-            <ShieldCheck size={18} color={colors.accentInk} />
-            <Text style={styles.stateTitle}>Ready to start</Text>
-          </View>
-          <Text style={styles.stateText}>
-            Starting opens one server-tracked MOBILE maintenance session for your badge. Every
-            safety-critical step requires the LOTO confirmation before it can be completed.
-          </Text>
-          <PrimaryButton
-            title="Start guided procedure"
-            onPress={handleStart}
-            loading={flow.starting}
-            disabled={flow.offline}
-            testID="procedure-start"
-            style={styles.primaryAction}
-          />
-        </Card>
-      )}
-    </>
-  );
+      </>
+    );
+  };
 
   const renderSession = () => {
     const session = flow.session;
@@ -352,6 +574,8 @@ export default function ProcedureScreen() {
 
         {flow.currentStep ? (
           <>
+            {render3DStage(flow.currentStep)}
+
             <View style={styles.stepWrap}>
               <ProcedureStepCard step={flow.currentStep} />
             </View>
@@ -652,5 +876,146 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     ...type.muted
+  },
+  viewerCard: {
+    marginBottom: spacing.sm,
+    gap: spacing.xs + 2
+  },
+  viewerHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm
+  },
+  viewerTarget: {
+    ...type.label,
+    color: colors.accentInk,
+    flex: 1
+  },
+  viewerLoto: {
+    fontFamily: fonts.monoBold,
+    fontSize: 10,
+    color: colors.white,
+    backgroundColor: colors.red,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: radii.pill
+  },
+  viewerOfflineBox: {
+    padding: spacing.md,
+    borderRadius: radii.md,
+    backgroundColor: colors.amberSoft
+  },
+  viewerOfflineText: {
+    ...type.bodySoft,
+    fontSize: 12,
+    color: colors.ink
+  },
+  choreoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs + 2,
+    marginTop: 2
+  },
+  choreoBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: colors.accent,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  choreoBtnMuted: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: colors.surfaceMuted,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  speedPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: radii.pill,
+    backgroundColor: colors.surfaceMuted
+  },
+  speedText: {
+    fontFamily: fonts.monoBold,
+    fontSize: 11,
+    color: colors.ink
+  },
+  choreoProgressTrack: {
+    flex: 1,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: colors.surfaceMuted,
+    overflow: 'hidden'
+  },
+  choreoProgressFill: {
+    height: '100%',
+    backgroundColor: colors.accent
+  },
+  choreoCaption: {
+    ...type.muted,
+    fontSize: 12,
+    color: colors.inkSoft
+  },
+  viewerChipRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.xs + 2
+  },
+  viewerChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: radii.pill,
+    backgroundColor: colors.surfaceMuted
+  },
+  viewerChipActive: {
+    backgroundColor: colors.ink
+  },
+  viewerChipText: {
+    fontFamily: fonts.medium,
+    fontSize: 11,
+    color: colors.ink
+  },
+  viewerChipTextActive: {
+    color: colors.white
+  },
+  stepStrip: {
+    flexDirection: 'row',
+    gap: spacing.xs + 2,
+    paddingBottom: spacing.sm
+  },
+  stepStripPill: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: radii.pill,
+    backgroundColor: colors.surfaceMuted
+  },
+  stepStripPillActive: {
+    backgroundColor: colors.accent
+  },
+  stepStripPillDone: {
+    backgroundColor: colors.greenSoft
+  },
+  stepStripText: {
+    fontFamily: fonts.monoBold,
+    fontSize: 12,
+    color: colors.ink
+  },
+  stepStripTextActive: {
+    color: colors.white
+  },
+  walkNavRow: {
+    flexDirection: 'row',
+    gap: spacing.xs + 2,
+    marginBottom: spacing.md
+  },
+  walkNavBtn: {
+    flex: 1
+  },
+  walkNavBtnWide: {
+    flex: 1.5
   }
 });

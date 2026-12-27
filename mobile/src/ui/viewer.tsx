@@ -28,12 +28,33 @@ type ViewerWebViewProps = WebViewProps & React.RefAttributes<WebViewHandle>;
 // unchanged; cast only the declared props/ref contract.
 const ViewerWebView = WebView as unknown as React.ComponentType<ViewerWebViewProps>;
 
+export interface ViewerPartLabel {
+  componentKey: string;
+  name: string;
+  partNumber?: string;
+}
+
+export interface ChoreoBeatInfo {
+  index: number;
+  total: number;
+  caption: string;
+  progress: number;
+  finished: boolean;
+}
+
 export interface MachineModelViewerProps {
   machineId: string;
   modelUrl?: string;
   mode?: ViewerMode;
   xray?: boolean;
   exploded?: boolean;
+  showPartLabels?: boolean;
+  showEnvironment?: boolean;
+  partLabels?: ViewerPartLabel[];
+  stepNumber?: number;
+  choreoPlaying?: boolean;
+  choreoSpeed?: number;
+  choreoReplayKey?: number;
   highlightedComponent?: string;
   autoRotate?: boolean;
   modelScale?: number;
@@ -45,6 +66,7 @@ export interface MachineModelViewerProps {
   resetSignal?: number;
   style?: StyleProp<ViewStyle>;
   onSelectComponent?: (componentKey: string) => void;
+  onChoreoBeat?: (info: ChoreoBeatInfo) => void;
   onReadyChange?: (ready: boolean) => void;
   testID?: string;
 }
@@ -53,6 +75,11 @@ interface ViewerMessage {
   type?: string;
   message?: string;
   componentKey?: string;
+  index?: number;
+  total?: number;
+  caption?: string;
+  progress?: number;
+  finished?: boolean;
 }
 
 export function MachineModelViewer({
@@ -61,6 +88,13 @@ export function MachineModelViewer({
   mode = '3d',
   xray = false,
   exploded = false,
+  showPartLabels = false,
+  showEnvironment = true,
+  partLabels,
+  stepNumber = 0,
+  choreoPlaying = true,
+  choreoSpeed = 1,
+  choreoReplayKey = 0,
   highlightedComponent = '',
   autoRotate = false,
   modelScale = 1,
@@ -72,6 +106,7 @@ export function MachineModelViewer({
   resetSignal = 0,
   style,
   onSelectComponent,
+  onChoreoBeat,
   onReadyChange,
   testID
 }: MachineModelViewerProps) {
@@ -104,11 +139,13 @@ export function MachineModelViewer({
 
   const prevViewerUrlRef = useRef(viewerUrl);
   const onSelectRef = useRef(onSelectComponent);
+  const onChoreoBeatRef = useRef(onChoreoBeat);
   const onReadyChangeRef = useRef(onReadyChange);
   useEffect(() => {
     onSelectRef.current = onSelectComponent;
+    onChoreoBeatRef.current = onChoreoBeat;
     onReadyChangeRef.current = onReadyChange;
-  }, [onSelectComponent, onReadyChange]);
+  }, [onSelectComponent, onChoreoBeat, onReadyChange]);
 
   useEffect(() => {
     if (prevViewerUrlRef.current === viewerUrl) return;
@@ -140,6 +177,14 @@ export function MachineModelViewer({
         setError(payload.message || 'Unable to load the 3D model.');
       } else if (payload.type === 'select' && typeof payload.componentKey === 'string') {
         onSelectRef.current?.(payload.componentKey);
+      } else if (payload.type === 'choreoBeat') {
+        onChoreoBeatRef.current?.({
+          index: typeof payload.index === 'number' ? payload.index : 0,
+          total: typeof payload.total === 'number' ? payload.total : 1,
+          caption: typeof payload.caption === 'string' ? payload.caption : '',
+          progress: typeof payload.progress === 'number' ? payload.progress : 0,
+          finished: Boolean(payload.finished)
+        });
       }
     },
     [updateReady]
@@ -181,13 +226,35 @@ export function MachineModelViewer({
     () => ({
       xray: Boolean(xray),
       exploded: Boolean(exploded),
+      showPartLabels: Boolean(showPartLabels),
+      showEnvironment: Boolean(showEnvironment),
+      ...(partLabels ? { partLabels } : {}),
+      stepNumber: Number.isFinite(stepNumber) ? stepNumber : 0,
+      choreoPlaying: Boolean(choreoPlaying),
+      choreoSpeed,
+      choreoReplayKey,
       highlightedComponent: highlightedComponent || '',
       autoRotate: Boolean(autoRotate),
       modelScale,
       modelOffset: modelOffset || { x: 0, y: 0 },
       ...(lightingPreset ? { lightingPreset } : {})
     }),
-    [xray, exploded, highlightedComponent, autoRotate, modelScale, modelOffset, lightingPreset]
+    [
+      xray,
+      exploded,
+      showPartLabels,
+      showEnvironment,
+      partLabels,
+      stepNumber,
+      choreoPlaying,
+      choreoSpeed,
+      choreoReplayKey,
+      highlightedComponent,
+      autoRotate,
+      modelScale,
+      modelOffset,
+      lightingPreset
+    ]
   );
 
   useEffect(() => {
