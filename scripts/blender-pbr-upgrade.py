@@ -1,159 +1,261 @@
 """
-Blender headless PBR upgrade pipeline for IndusXR Engine-X GLB models.
+Blender headless photorealistic PBR upgrade & Cycles baking pipeline for IndusXR CAD .glb models.
 
-Key improvements over raw Engine-X GLBs (which have UV=0 and TEX=0):
-  1. Preserves EVERY exact object/node name (keeps 7/7 component mapping in web & Unity).
-  2. Generates clean Cube-Projected UVs (TEXCOORD_0) at consistent physical scale.
-  3. Bakes real tinted BaseColor maps directly as image files (NO ShaderNodeMix nodes
-     that Blender's glTF 2.0 exporter silently drops!), using the downloaded CC0
-     ambientCG 1K PBR sets in assets-pipeline/textures/.
-  4. Wires glTF-compliant Principled BSDF channels:
-       - Base Color (sRGB, tinted photo texture -> baseColorTexture)
-       - Roughness (Non-Color -> metallicRoughnessTexture G)
-       - Metalness (Non-Color -> metallicRoughnessTexture B)
-       - NormalGL  (Non-Color -> ShaderNodeNormalMap -> normalTexture)
-       - Occlusion (when AmbientOcclusion map exists, via glTF Material Output node)
-  5. Uses authentic per-machine OEM industrial enamel colors instead of one flat blue.
+Upgrades raw CAD GLB assemblies for identical real-time rendering in Three.js (^0.160.0)
+and Unity URP / glTFast (6.22.0):
+  1. Preserves EVERY exact object/node name (keeps 7/7 component mapping in Web, Mobile & Unity).
+  2. Adds subtle non-destructive edge geometry modifiers per mesh (applied on glTF export):
+       - BEVEL (width=0.004 default, segments=2, limit_method='ANGLE', angle_limit=radians(30),
+                use_clamp_overlap=True; optional auto-scale for mm-scale CAD assemblies)
+       - WEIGHTED_NORMAL (mode='FACE_AREA', keep_sharp=True)
+  3. Builds clean procedural industrial shaders with ZERO banned PaintedMetal015/"SECTOR 4B" maps
+     and mixes subtle bare-metal edge wear (ShaderNodeBevel normal delta or Geometry>Pointiness)
+     plus micro-noise breakup onto exposed edges of painted castings.
+  4. Packs non-overlapping Smart-UV islands per material slot and bakes all 5 standard PBR maps
+     with Cycles at 1024x1024 (standard) / 2048x2048 (hero painted castings):
+       - AO         (Cycles AO pass -> glTF Material Output Occlusion)
+       - Base Color (Cycles DIFFUSE color-only pass -> sRGB)
+       - Roughness  (Cycles ROUGHNESS pass -> Non-Color)
+       - Metallic   (Cycles EMIT proxy pass -> Non-Color; Cycles has no native METALLIC pass)
+       - Normal     (Cycles TANGENT OpenGL normal pass -> Non-Color -> NormalMap)
+  5. Strips all procedural nodes after baking, rewires flat ShaderNodeTexImage nodes into a
+     clean glTF-compliant Principled BSDF, and exports .glb with export_apply=True.
 
 Usage:
   blender --background --python scripts/blender-pbr-upgrade.py
   blender --background --python scripts/blender-pbr-upgrade.py -- --model electric_induction_motor.glb
+  blender --background --python scripts/blender-pbr-upgrade.py -- --size 1024 --hero-size 2048 --ao-samples 32
+  blender --background --python scripts/blender-pbr-upgrade.py -- --edge-mode pointiness --no-auto-scale-bevel
 """
 
+import glob
+import math
 import os
 import sys
-import glob
-import bpy  # type: ignore
+
+try:
+    import bpy  # type: ignore
+except ImportError:
+    bpy = None
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 ROOT_DIR = os.path.abspath(os.path.join(SCRIPT_DIR, ".."))
+ORIG_DIR = os.path.join(ROOT_DIR, "assets-pipeline", "originals")
 MODELS_DIR = os.path.join(ROOT_DIR, "frontend", "public", "assets", "models")
 OUT_DIR = os.path.join(ROOT_DIR, "assets-pipeline", "textured")
-TEX_DIR = os.path.join(ROOT_DIR, "assets-pipeline", "textures")
-TINTED_DIR = os.path.join(TEX_DIR, "_tinted")
-
-argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-ONLY_MODEL = None
-if "--model" in argv:
-    idx = argv.index("--model")
-    if idx + 1 < len(argv):
-        ONLY_MODEL = argv[idx + 1]
-
-os.makedirs(OUT_DIR, exist_ok=True)
-os.makedirs(TINTED_DIR, exist_ok=True)
+BAKE_DIR = os.path.join(ROOT_DIR, "assets-pipeline", "baked_blender")
 
 # Authentic OEM industrial enamel body colors per machine file
-MACHINE_ENAMEL_COLORS = {
-    "electric_induction_motor.glb": (0.12, 0.34, 0.62, 1.0),  # ABB Industrial Blue
-    "centrifugal_process_pump.glb": (0.09, 0.36, 0.44, 1.0),  # KSB Deep Process Teal
-    "rotary_screw_compressor.glb":  (0.24, 0.31, 0.38, 1.0),  # Atlas Industrial Slate
-    "gearbox_assy.glb":             (0.18, 0.27, 0.39, 1.0),  # SEW Charcoal-Blue
-    "plate_heat_exchanger.glb":     (0.11, 0.32, 0.56, 1.0),  # Alfa Laval Frame Blue
-    "hydraulic_cylinder.glb":       (0.76, 0.52, 0.08, 1.0),  # Industrial Hydraulic Ochre
-    "planetary_gearbox.glb":        (0.22, 0.26, 0.31, 1.0),  # Hardened Gunmetal Grey
-    "gate_valve.glb":               (0.20, 0.24, 0.28, 1.0),  # Ductile Cast Iron Grey
-    "synchronous_alternator.glb":   (0.16, 0.22, 0.30, 1.0),  # Stamford Deep Navy-Grey
-    "turbocharger.glb":             (0.58, 0.61, 0.65, 1.0),  # Cast Aluminum Housing
+MACHINE_PALETTES = {
+    "electric_induction_motor.glb": {
+        "body": (0.09, 0.34, 0.68, 1.0),    # ABB Industrial Blue
+        "accent": (0.16, 0.21, 0.28, 1.0),  # Dark slate end-shields & terminal box
+        "fan": (0.13, 0.15, 0.18, 1.0),
+    },
+    "centrifugal_process_pump.glb": {
+        "body": (0.04, 0.42, 0.48, 1.0),    # KSB Process Teal
+        "accent": (0.18, 0.25, 0.34, 1.0),
+        "fan": (0.13, 0.15, 0.18, 1.0),
+    },
+    "rotary_screw_compressor.glb": {
+        "body": (0.23, 0.30, 0.38, 1.0),    # Atlas Slate crankcase
+        "accent": (0.10, 0.38, 0.66, 1.0),  # Receiver tank blue
+        "fan": (0.15, 0.17, 0.20, 1.0),
+    },
+    "gearbox_assy.glb": {
+        "body": (0.16, 0.28, 0.44, 1.0),    # SEW Steel-Blue
+        "accent": (0.12, 0.18, 0.26, 1.0),
+        "fan": (0.13, 0.15, 0.18, 1.0),
+    },
+    "plate_heat_exchanger.glb": {
+        "body": (0.08, 0.30, 0.62, 1.0),    # Alfa Laval Frame Blue
+        "accent": (0.05, 0.22, 0.48, 1.0),
+        "fan": (0.13, 0.15, 0.18, 1.0),
+    },
+    "hydraulic_cylinder.glb": {
+        "body": (0.82, 0.54, 0.06, 1.0),    # Industrial Yellow-Ochre
+        "accent": (0.14, 0.28, 0.46, 1.0),
+        "fan": (0.13, 0.15, 0.18, 1.0),
+    },
+    "planetary_gearbox.glb": {
+        "body": (0.26, 0.30, 0.36, 1.0),    # Gunmetal powder coat
+        "accent": (0.16, 0.19, 0.24, 1.0),
+        "fan": (0.13, 0.15, 0.18, 1.0),
+    },
+    "gate_valve.glb": {
+        "body": (0.24, 0.27, 0.32, 1.0),    # Ductile cast iron
+        "accent": (0.18, 0.21, 0.25, 1.0),
+        "fan": (0.13, 0.15, 0.18, 1.0),
+    },
+    "synchronous_alternator.glb": {
+        "body": (0.15, 0.22, 0.31, 1.0),    # Stamford Deep Navy-Grey
+        "accent": (0.26, 0.31, 0.38, 1.0),
+        "fan": (0.17, 0.19, 0.23, 1.0),
+    },
+    "turbocharger.glb": {
+        "body": (0.68, 0.71, 0.76, 1.0),    # Cast Aluminum
+        "accent": (0.28, 0.22, 0.19, 1.0),  # Heat-oxidized center/turbine
+        "fan": (0.13, 0.15, 0.18, 1.0),
+    },
 }
 
 
-def find_tex(folder, suffixes):
-    base = os.path.join(TEX_DIR, folder)
-    if not os.path.isdir(base):
-        return None
-    for f in os.listdir(base):
-        fl = f.lower()
-        if any(s in fl for s in suffixes) and fl.endswith((".jpg", ".jpeg", ".png")):
-            return os.path.join(base, f)
-    return None
+def parse_args():
+    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+
+    def get_val(flag, default=None):
+        if flag in argv:
+            idx = argv.index(flag)
+            if idx + 1 < len(argv):
+                return argv[idx + 1]
+        return default
+
+    default_in = ORIG_DIR if os.path.isdir(ORIG_DIR) else MODELS_DIR
+    return {
+        "only_model": get_val("--model"),
+        "std_size": int(get_val("--size", "1024")),
+        "hero_size": int(get_val("--hero-size", "2048")),
+        "bevel_width": float(get_val("--bevel-width", "0.004")),
+        "auto_scale_bevel": "--no-auto-scale-bevel" not in argv,
+        "edge_mode": get_val("--edge-mode", "bevel").lower(),
+        "enable_edge_wear": "--no-edge-wear" not in argv,
+        "ao_samples": int(get_val("--ao-samples", "32")),
+        "input_dir": os.path.abspath(get_val("--input-dir", default_in)),
+        "out_dir": os.path.abspath(get_val("--out-dir", OUT_DIR)),
+        "bake_margin": int(get_val("--margin", "4")),
+    }
 
 
-def load_img(path, non_color=False):
-    if not path:
-        return None
-    img = bpy.data.images.load(path, check_existing=True)
-    img.colorspace_settings.name = "Non-Color" if non_color else "sRGB"
-    return img
-
-
-def make_tinted_color_map(src_path, tint_rgba, cache_key, strength=0.65):
-    """Creates a glTF-safe tinted sRGB JPG/PNG baked on disk (no ShaderNodeMix lost on export)."""
-    if not src_path:
-        return None
-    out_path = os.path.join(TINTED_DIR, f"{cache_key}.png")
-    if os.path.exists(out_path):
-        return out_path
-
-    src = bpy.data.images.load(src_path, check_existing=False)
-    w, h = src.size
-    # Read flat RGBA float pixels and tint RGB toward OEM enamel color while preserving grain/scratches
-    try:
-        import numpy as np  # bundled inside Blender
-        px = np.array(src.pixels[:], dtype=np.float32).reshape((h, w, 4))
-        rgb = px[:, :, :3]
-        # Normalize luminance slightly so dark metals still take colored paint realistically
-        lum = np.clip(rgb.mean(axis=2, keepdims=True) * 1.35 + 0.25, 0.15, 1.25)
-        tint = np.array(tint_rgba[:3], dtype=np.float32).reshape((1, 1, 3))
-        tinted = np.clip(rgb * (1.0 - strength) + (tint * lum) * strength, 0.0, 1.0)
-        px[:, :, :3] = tinted
-        px[:, :, 3] = 1.0
-
-        dst = bpy.data.images.new(name=f"tinted_{cache_key}", width=w, height=h, alpha=False)
-        dst.colorspace_settings.name = "sRGB"
-        dst.pixels.foreach_set(px.ravel())
-        dst.filepath_raw = out_path
-        dst.file_format = "PNG"
-        dst.save()
-        bpy.data.images.remove(dst)
-    finally:
-        bpy.data.images.remove(src)
-
-    return out_path
-
-
-def classify_part(name, model_filename):
-    n = name.lower()
-    enamel = MACHINE_ENAMEL_COLORS.get(model_filename, (0.17, 0.31, 0.46, 1.0))
-
-    if "hot water channel" in n:
-        return ("fluid_hot", (0.90, 0.29, 0.18, 0.62), 0.05, 0.16, None, 0.0)
-    if "cold water channel" in n:
-        return ("fluid_cold", (0.06, 0.65, 0.91, 0.62), 0.05, 0.16, None, 0.0)
-    if any(k in n for k in ["hydraulic oil", "gear oil", "crankcase oil"]):
-        return ("fluid_oil", (0.85, 0.60, 0.14, 0.72), 0.08, 0.12, None, 0.0)
-    if any(k in n for k in ["sight glass", "gauge"]):
-        return ("glass", (0.86, 0.93, 1.0, 0.42), 0.05, 0.06, None, 0.0)
-    if any(k in n for k in ["coil", "winding", "damper", "armature"]):
-        return ("copper", (0.80, 0.44, 0.20, 1.0), 0.94, 0.26, "copper", 0.55)
-    if any(k in n for k in ["turbine housing", "turbine inlet", "turbine outlet"]):
-        return ("inconel_cast", (0.38, 0.26, 0.20, 1.0), 0.72, 0.58, "cast_iron", 0.62)
-    if any(k in n for k in ["turbine wheel", "turbine blade", "heat shield"]):
-        return ("inconel", (0.48, 0.42, 0.36, 1.0), 0.90, 0.32, "brushed_steel", 0.55)
-    if any(k in n for k in ["journal bearing", "thrust bearing", "thrust washer", "yoke nut", "backseat bushing", "banjo", "grease fitting"]):
-        return ("bronze", (0.79, 0.58, 0.25, 1.0), 0.92, 0.26, "brushed_steel", 0.72)
-    if any(k in n for k in ["gasket", "seal", "packing", "hose", "belt", "spider", "wiper", "cable gland", "lining"]):
-        return ("rubber", (0.12, 0.13, 0.15, 1.0), 0.03, 0.84, "rubber", 0.35)
-    if "handwheel" in n:
-        return ("handwheel", (0.72, 0.13, 0.12, 1.0), 0.18, 0.36, "painted_metal", 0.78)
-    if any(k in n for k in ["belt guard", "coupling guard", "tightening bolt cover"]):
-        return ("safety_yellow", (0.90, 0.64, 0.04, 1.0), 0.15, 0.34, "painted_metal", 0.80)
-    if any(k in n for k in ["hot water inlet", "hot water outlet"]):
-        return ("hot_port", (0.78, 0.24, 0.17, 1.0), 0.25, 0.42, "cast_iron", 0.78)
-    if any(k in n for k in ["cold water inlet", "cold water outlet"]):
-        return ("cold_port", (0.10, 0.44, 0.68, 1.0), 0.25, 0.42, "cast_iron", 0.78)
-    if "piston rod" in n:
-        return ("chrome", (0.93, 0.95, 0.97, 1.0), 0.98, 0.08, "brushed_steel", 0.40)
-    if any(k in n for k in ["shaft", "stem", "gear", "pinion", "bearing", "bolt", "nut", "stud", "key", "tie rod", "actuator rod", "clamp", "piston", "connecting rod", "valve spool", "heat transfer plate", "start plate", "end plate", "carrying bar", "guiding bar", "compressor wheel", "compressor blade", "splitter blade", "impeller"]):
-        return ("steel", (0.82, 0.85, 0.89, 1.0), 0.92, 0.24, "brushed_steel", 0.35)
-    if any(k in n for k in ["compressor housing", "compressor inlet", "compressor backplate", "intercooler", "aftercooler"]):
-        return ("aluminum", (0.76, 0.79, 0.83, 1.0), 0.88, 0.32, "cast_iron", 0.40)
-    if any(k in n for k in ["display stand", "baseplate", "base frame", "base plate", "saddle plate", "foot"]):
-        return ("stand", (0.14, 0.16, 0.19, 1.0), 0.30, 0.65, "cast_iron", 0.55)
-    if any(k in n for k in ["air receiver", "oil tank", "separator"]):
-        return ("tank", (0.14, 0.34, 0.54, 1.0), 0.28, 0.34, "painted_metal", 0.78)
-
+def classify_part(raw_name, model_filename):
+    """Returns material preset dictionary (zero PaintedMetal015/"SECTOR 4B" references)."""
+    n = (raw_name or "").lower()
     slug = os.path.splitext(model_filename)[0]
-    return (f"enamel_{slug}", enamel, 0.36, 0.40, "painted_metal", 0.78)
+    pal = MACHINE_PALETTES.get(
+        model_filename,
+        {
+            "body": (0.17, 0.31, 0.46, 1.0),
+            "accent": (0.22, 0.25, 0.30, 1.0),
+            "fan": (0.13, 0.15, 0.18, 1.0),
+        },
+    )
+
+    # Translucent process fluids & sight glasses (skip opaque Cycles baking)
+    if "hot water channel" in n:
+        return {"key": "fluid_hot", "color": (0.92, 0.27, 0.16, 0.62), "metallic": 0.0, "rough": 0.12, "bake": False}
+    if "cold water channel" in n:
+        return {"key": "fluid_cold", "color": (0.05, 0.66, 0.94, 0.62), "metallic": 0.0, "rough": 0.12, "bake": False}
+    if any(k in n for k in ["hydraulic oil", "gear oil", "crankcase oil"]):
+        return {"key": "fluid_oil", "color": (0.88, 0.60, 0.10, 0.72), "metallic": 0.0, "rough": 0.10, "bake": False}
+    if any(k in n for k in ["sight glass", "gauge"]):
+        return {"key": "glass", "color": (0.86, 0.94, 1.0, 0.34), "metallic": 0.0, "rough": 0.05, "bake": False}
+
+    # Solid industrial materials
+    if any(k in n for k in ["coil", "winding", "damper", "armature"]):
+        return {
+            "key": "copper_winding", "color": (0.86, 0.42, 0.16, 1.0), "metallic": 0.96, "rough": 0.28,
+            "rough_var": 0.08, "noise_scale": 60.0, "bump_str": 0.24, "edge_wear": 0.0, "hero": False, "bake": True,
+        }
+    if any(k in n for k in ["turbine housing", "turbine inlet", "turbine outlet"]):
+        return {
+            "key": "inconel_cast", "color": (0.34, 0.22, 0.17, 1.0), "metallic": 0.72, "rough": 0.72,
+            "rough_var": 0.12, "noise_scale": 45.0, "bump_str": 0.36, "edge_wear": 0.35, "hero": True, "bake": True,
+        }
+    if any(k in n for k in ["turbine wheel", "turbine blade", "heat shield"]):
+        return {
+            "key": "inconel_machined", "color": (0.54, 0.46, 0.38, 1.0), "metallic": 0.95, "rough": 0.36,
+            "rough_var": 0.09, "noise_scale": 80.0, "bump_str": 0.14, "edge_wear": 0.0, "hero": False, "bake": True,
+        }
+    if any(k in n for k in [
+        "journal bearing", "thrust bearing", "thrust washer", "yoke nut",
+        "backseat bushing", "banjo", "grease fitting", "safety valve", "check valve", "drain valve", "breather",
+    ]):
+        return {
+            "key": "bronze_brass", "color": (0.82, 0.62, 0.24, 1.0), "metallic": 1.0, "rough": 0.28,
+            "rough_var": 0.08, "noise_scale": 75.0, "bump_str": 0.14, "edge_wear": 0.0, "hero": False, "bake": True,
+        }
+    if any(k in n for k in ["gasket", "seal", "packing", "hose", "belt", "spider", "wiper", "cable gland", "lining", "intake air filter"]):
+        return {
+            "key": "rubber_matte", "color": (0.10, 0.11, 0.13, 1.0), "metallic": 0.0, "rough": 0.90,
+            "rough_var": 0.05, "noise_scale": 110.0, "bump_str": 0.26, "edge_wear": 0.0, "hero": False, "bake": True,
+        }
+    if "handwheel" in n:
+        return {
+            "key": "paint_red", "color": (0.72, 0.12, 0.11, 1.0), "metallic": 0.0, "rough": 0.48,
+            "rough_var": 0.08, "noise_scale": 65.0, "bump_str": 0.15, "edge_wear": 0.42, "hero": False, "bake": True,
+        }
+    if any(k in n for k in ["belt guard", "coupling guard", "tightening bolt cover"]):
+        return {
+            "key": "paint_safety_yellow", "color": (0.89, 0.64, 0.05, 1.0), "metallic": 0.0, "rough": 0.50,
+            "rough_var": 0.09, "noise_scale": 65.0, "bump_str": 0.14, "edge_wear": 0.40, "hero": False, "bake": True,
+        }
+    if "hot water inlet" in n or "hot water outlet" in n:
+        return {
+            "key": "paint_hot_port", "color": (0.76, 0.21, 0.14, 1.0), "metallic": 0.0, "rough": 0.56,
+            "rough_var": 0.09, "noise_scale": 55.0, "bump_str": 0.18, "edge_wear": 0.36, "hero": False, "bake": True,
+        }
+    if "cold water inlet" in n or "cold water outlet" in n:
+        return {
+            "key": "paint_cold_port", "color": (0.07, 0.42, 0.70, 1.0), "metallic": 0.0, "rough": 0.56,
+            "rough_var": 0.09, "noise_scale": 55.0, "bump_str": 0.18, "edge_wear": 0.36, "hero": False, "bake": True,
+        }
+    if any(k in n for k in ["piston rod", "coupling hub"]):
+        return {
+            "key": "chrome_mirror", "color": (0.90, 0.92, 0.95, 1.0), "metallic": 1.0, "rough": 0.12,
+            "rough_var": 0.04, "noise_scale": 90.0, "bump_str": 0.06, "edge_wear": 0.0, "hero": False, "bake": True,
+        }
+    if any(k in n for k in ["bolt", "nut", "stud", "clamp", "screw"]):
+        return {
+            "key": "fastener_dark_steel", "color": (0.34, 0.37, 0.42, 1.0), "metallic": 0.92, "rough": 0.42,
+            "rough_var": 0.08, "noise_scale": 80.0, "bump_str": 0.15, "edge_wear": 0.0, "hero": False, "bake": True,
+        }
+    # Base frames & stands MUST precede gear/shaft/motor matches
+    if any(k in n for k in ["display stand", "baseplate", "base frame", "base plate", "saddle plate", "foot"]):
+        return {
+            "key": "stand_cast_iron", "color": (0.16, 0.18, 0.21, 1.0), "metallic": 0.18, "rough": 0.74,
+            "rough_var": 0.10, "noise_scale": 42.0, "bump_str": 0.34, "edge_wear": 0.38, "hero": False, "bake": True,
+        }
+    if any(k in n for k in [
+        "shaft", "stem", "gear", "pinion", "bearing", "key", "tie rod", "actuator rod",
+        "piston", "connecting rod", "valve spool", "heat transfer plate", "start plate",
+        "end plate", "carrying bar", "guiding bar", "compressor wheel", "compressor blade",
+        "splitter blade", "impeller", "rotor",
+    ]):
+        return {
+            "key": "stainless_machined", "color": (0.79, 0.82, 0.86, 1.0), "metallic": 1.0, "rough": 0.36,
+            "rough_var": 0.08, "noise_scale": 95.0, "bump_str": 0.16, "edge_wear": 0.0, "hero": False, "bake": True,
+        }
+    if any(k in n for k in ["compressor housing", "compressor inlet", "compressor backplate", "intercooler", "aftercooler", "manifold", "terminal box lid"]):
+        return {
+            "key": "aluminum_cast", "color": (0.72, 0.75, 0.79, 1.0), "metallic": 0.92, "rough": 0.44,
+            "rough_var": 0.08, "noise_scale": 70.0, "bump_str": 0.20, "edge_wear": 0.0, "hero": False, "bake": True,
+        }
+    if any(k in n for k in ["cooling fan", "fan blade"]):
+        return {
+            "key": f"polymer_fan_{slug}", "color": pal["fan"], "metallic": 0.0, "rough": 0.70,
+            "rough_var": 0.08, "noise_scale": 80.0, "bump_str": 0.16, "edge_wear": 0.0, "hero": False, "bake": True,
+        }
+    if any(k in n for k in [
+        "air receiver", "oil tank", "separator", "end shield", "terminal box", "fan cover",
+        "inspection cover", "bonnet", "yoke", "pressure plate", "bearing housing",
+    ]) or ("motor" in n and "casing" not in n and "housing" not in n):
+        return {
+            "key": f"accent_{slug}", "color": pal["accent"], "metallic": 0.0, "rough": 0.56,
+            "rough_var": 0.09, "noise_scale": 55.0, "bump_str": 0.20, "edge_wear": 0.32, "hero": False, "bake": True,
+        }
+
+    # Hero painted cast-iron body casing (2048px bake tier!)
+    return {
+        "key": f"body_{slug}", "color": pal["body"], "metallic": 0.0, "rough": 0.64,
+        "rough_var": 0.10, "noise_scale": 52.0, "bump_str": 0.28, "edge_wear": 0.38, "hero": True, "bake": True,
+    }
+
+
+def mix_socket_pair(mix_node, data_type):
+    """Blender 3.x / 4.x / 5.x safe socket lookup for ShaderNodeMix."""
+    mix_node.data_type = data_type
+    if data_type == "RGBA":
+        return mix_node.inputs[6], mix_node.inputs[7], mix_node.outputs[2]
+    return mix_node.inputs[2], mix_node.inputs[3], mix_node.outputs[0]
 
 
 def get_or_create_ao_group():
@@ -161,13 +263,53 @@ def get_or_create_ao_group():
     if name in bpy.data.node_groups:
         return bpy.data.node_groups[name]
     ng = bpy.data.node_groups.new(name, "ShaderNodeTree")
-    ng.interface.new_socket(name="Occlusion", in_out="INPUT", socket_type="NodeSocketFloat")
+    if hasattr(ng, "interface"):
+        ng.interface.new_socket(name="Occlusion", in_out="INPUT", socket_type="NodeSocketFloat")
+    else:
+        ng.inputs.new("NodeSocketFloat", "Occlusion")
     return ng
 
 
-def build_material(name, model_filename):
-    preset_key, color, metallic, roughness, tex_folder, tint_strength = classify_part(name, model_filename)
-    mat_name = f"PBR_{preset_key}"
+def compute_bevel_width(obj, base_width, auto_scale):
+    """Uses literal width=0.004 on meter-scale meshes; scales cleanly if CAD is in millimeters."""
+    max_dim = max(obj.dimensions.x, obj.dimensions.y, obj.dimensions.z, 0.001)
+    if auto_scale and max_dim > 20.0:
+        # Engine-X CAD models are authored in millimeters (~200..2500 mm)
+        return max(0.25, min(base_width * 1000.0 * 0.5, max_dim * 0.008))
+    return min(base_width, max_dim * 0.08)
+
+
+def apply_bevel_and_weighted_normal(obj, args):
+    """Adds non-destructive BEVEL + WEIGHTED_NORMAL so 90-degree CAD edges catch specular light."""
+    bpy.ops.object.select_all(action="DESELECT")
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
+
+    # Apply smooth shading compatible with Blender 3.x / 4.x / 5.x
+    try:
+        bpy.ops.object.shade_smooth()
+    except Exception:
+        pass
+    if hasattr(obj.data, "use_auto_smooth"):
+        obj.data.use_auto_smooth = True
+        obj.data.auto_smooth_angle = math.radians(35)
+
+    bevel = obj.modifiers.new(name="CadEdgeBevel", type="BEVEL")
+    bevel.width = compute_bevel_width(obj, args["bevel_width"], args["auto_scale_bevel"])
+    bevel.segments = 2
+    bevel.limit_method = "ANGLE"
+    bevel.angle_limit = math.radians(30)
+    bevel.use_clamp_overlap = True
+
+    wn = obj.modifiers.new(name="WeightedNormal", type="WEIGHTED_NORMAL")
+    wn.mode = "FACE_AREA"
+    wn.keep_sharp = True
+    return bevel.width
+
+
+def build_procedural_material(preset, args, bevel_radius):
+    """Builds the rich Cycles shader (noise breakup + bump + exposed bare-metal edge wear)."""
+    mat_name = f"PBR_{preset['key']}"
     if mat_name in bpy.data.materials:
         return bpy.data.materials[mat_name]
 
@@ -180,101 +322,317 @@ def build_material(name, model_filename):
     bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
     nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
 
-    bsdf.inputs["Base Color"].default_value = color
-    bsdf.inputs["Metallic"].default_value = metallic
-    bsdf.inputs["Roughness"].default_value = roughness
+    if not preset["bake"]:
+        bsdf.inputs["Base Color"].default_value = preset["color"]
+        bsdf.inputs["Metallic"].default_value = preset["metallic"]
+        bsdf.inputs["Roughness"].default_value = preset["rough"]
+        if preset["color"][3] < 1.0:
+            bsdf.inputs["Alpha"].default_value = preset["color"][3]
+            if hasattr(mat, "blend_method"):
+                mat.blend_method = "BLEND"
+        return mat
 
-    if color[3] < 1.0:
-        bsdf.inputs["Alpha"].default_value = color[3]
-        if hasattr(mat, "blend_method"):
-            mat.blend_method = "BLEND"
+    tex_coord = nt.nodes.new("ShaderNodeTexCoord")
+    noise = nt.nodes.new("ShaderNodeTexNoise")
+    noise.inputs["Scale"].default_value = preset["noise_scale"]
+    noise.inputs["Detail"].default_value = 8.0
+    noise.inputs["Roughness"].default_value = 0.62
+    nt.links.new(tex_coord.outputs["Object"], noise.inputs["Vector"])
 
-    if preset_key.startswith("enamel_") or preset_key in ("tank", "handwheel", "safety_yellow", "fluid_hot", "fluid_cold", "fluid_oil", "glass"):
-        if "Coat Weight" in bsdf.inputs:
-            bsdf.inputs["Coat Weight"].default_value = 0.55
-            bsdf.inputs["Coat Roughness"].default_value = 0.22
+    # Macro grime / tonal breakup noise
+    grime = nt.nodes.new("ShaderNodeTexNoise")
+    grime.inputs["Scale"].default_value = max(6.0, preset["noise_scale"] * 0.14)
+    grime.inputs["Detail"].default_value = 5.0
+    nt.links.new(tex_coord.outputs["Object"], grime.inputs["Vector"])
 
-    # Attach real CC0 photographed PBR image maps directly (100% glTF 2.0 exporter compatible!)
-    if tex_folder:
-        c_path = find_tex(tex_folder, ["color", "albedo", "diff"])
-        r_path = find_tex(tex_folder, ["roughness", "rough"])
-        n_path = find_tex(tex_folder, ["normalgl"]) or find_tex(tex_folder, ["normal"])
-        m_path = find_tex(tex_folder, ["metalness", "metallic"])
-        ao_path = find_tex(tex_folder, ["ambientocclusion", "ao"])
+    # Base color with subtle tonal breakup
+    r, g, b, _ = preset["color"]
+    dark_col = (r * 0.78, g * 0.78, b * 0.78, 1.0)
+    light_col = (min(1.0, r * 1.12), min(1.0, g * 1.12), min(1.0, b * 1.12), 1.0)
+    col_mix = nt.nodes.new("ShaderNodeMix")
+    c_a, c_b, c_out = mix_socket_pair(col_mix, "RGBA")
+    c_a.default_value = dark_col
+    c_b.default_value = light_col
+    nt.links.new(grime.outputs["Fac"], col_mix.inputs["Factor"])
 
-        if c_path:
-            final_c_path = make_tinted_color_map(c_path, color, preset_key, tint_strength) if tint_strength > 0 else c_path
-            tex_c = nt.nodes.new("ShaderNodeTexImage")
-            tex_c.image = load_img(final_c_path, non_color=False)
-            nt.links.new(tex_c.outputs["Color"], bsdf.inputs["Base Color"])
+    # Roughness variation around target physics range
+    r_min = max(0.04, preset["rough"] - preset["rough_var"])
+    r_max = min(0.98, preset["rough"] + preset["rough_var"])
+    r_map = nt.nodes.new("ShaderNodeMapRange")
+    r_map.inputs["From Min"].default_value = 0.25
+    r_map.inputs["From Max"].default_value = 0.75
+    r_map.inputs["To Min"].default_value = r_min
+    r_map.inputs["To Max"].default_value = r_max
+    nt.links.new(noise.outputs["Fac"], r_map.inputs["Value"])
 
-        if r_path:
-            tex_r = nt.nodes.new("ShaderNodeTexImage")
-            tex_r.image = load_img(r_path, non_color=True)
-            nt.links.new(tex_r.outputs["Color"], bsdf.inputs["Roughness"])
+    # Micro-detail bump -> Normal
+    bump = nt.nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = preset["bump_str"]
+    bump.inputs["Distance"].default_value = max(0.0005, bevel_radius * 0.25)
+    nt.links.new(noise.outputs["Fac"], bump.inputs["Height"])
+    nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
 
-        if m_path and preset_key not in ("rubber", "handwheel", "safety_yellow") and not preset_key.startswith("enamel_"):
-            tex_m = nt.nodes.new("ShaderNodeTexImage")
-            tex_m.image = load_img(m_path, non_color=True)
-            nt.links.new(tex_m.outputs["Color"], bsdf.inputs["Metallic"])
+    # Procedural bare-metal edge wear on painted castings
+    wear_strength = preset.get("edge_wear", 0.0) if args["enable_edge_wear"] else 0.0
+    if wear_strength > 0.0:
+        geom = nt.nodes.new("ShaderNodeNewGeometry")
+        ramp = nt.nodes.new("ShaderNodeValToRGB")
 
-        if n_path:
-            tex_n = nt.nodes.new("ShaderNodeTexImage")
-            tex_n.image = load_img(n_path, non_color=True)
-            nmap = nt.nodes.new("ShaderNodeNormalMap")
-            nmap.inputs["Strength"].default_value = 0.75
-            nt.links.new(tex_n.outputs["Color"], nmap.inputs["Color"])
-            nt.links.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
+        if args["edge_mode"] == "pointiness":
+            ramp.color_ramp.elements[0].position = 0.505
+            ramp.color_ramp.elements[0].color = (0.0, 0.0, 0.0, 1.0)
+            ramp.color_ramp.elements[1].position = 0.555
+            ramp.color_ramp.elements[1].color = (1.0, 1.0, 1.0, 1.0)
+            nt.links.new(geom.outputs["Pointiness"], ramp.inputs["Fac"])
+        else:
+            # Default: ShaderNodeBevel normal delta catches crisp 90-degree flat CAD edges reliably!
+            bev = nt.nodes.new("ShaderNodeBevel")
+            bev.samples = 8
+            bev.inputs["Radius"].default_value = max(bevel_radius * 2.5, 0.006)
+            dot = nt.nodes.new("ShaderNodeVectorMath")
+            dot.operation = "DOT_PRODUCT"
+            nt.links.new(bev.outputs["Normal"], dot.inputs[0])
+            nt.links.new(geom.outputs["Normal"], dot.inputs[1])
 
-        if ao_path:
-            tex_ao = nt.nodes.new("ShaderNodeTexImage")
-            tex_ao.image = load_img(ao_path, non_color=True)
-            gltf_out = nt.nodes.new("ShaderNodeGroup")
-            gltf_out.node_tree = get_or_create_ao_group()
-            nt.links.new(tex_ao.outputs["Color"], gltf_out.inputs["Occlusion"])
+            inv = nt.nodes.new("ShaderNodeMath")
+            inv.operation = "SUBTRACT"
+            inv.inputs[0].default_value = 1.0
+            nt.links.new(dot.outputs["Value"], inv.inputs[1])
+
+            ramp.color_ramp.elements[0].position = 0.04
+            ramp.color_ramp.elements[0].color = (0.0, 0.0, 0.0, 1.0)
+            ramp.color_ramp.elements[1].position = 0.24
+            ramp.color_ramp.elements[1].color = (1.0, 1.0, 1.0, 1.0)
+            nt.links.new(inv.outputs["Value"], ramp.inputs["Fac"])
+
+        # Break up uniform rim wear with noise so chipping looks organic
+        wear_mul = nt.nodes.new("ShaderNodeMath")
+        wear_mul.operation = "MULTIPLY"
+        nt.links.new(ramp.outputs["Color"], wear_mul.inputs[0])
+        nt.links.new(grime.outputs["Fac"], wear_mul.inputs[1])
+
+        wear_scale = nt.nodes.new("ShaderNodeMath")
+        wear_scale.operation = "MULTIPLY"
+        wear_scale.use_clamp = True
+        wear_scale.inputs[1].default_value = wear_strength * 2.2
+        nt.links.new(wear_mul.outputs["Value"], wear_scale.inputs[0])
+
+        # Blend Base Color -> exposed bare steel
+        worn_col = nt.nodes.new("ShaderNodeMix")
+        wc_a, wc_b, wc_out = mix_socket_pair(worn_col, "RGBA")
+        wc_b.default_value = (0.74, 0.77, 0.81, 1.0)
+        nt.links.new(wear_scale.outputs["Value"], worn_col.inputs["Factor"])
+        nt.links.new(c_out, wc_a)
+        nt.links.new(wc_out, bsdf.inputs["Base Color"])
+
+        # Blend Metallic -> 0.95 bare steel
+        worn_met = nt.nodes.new("ShaderNodeMix")
+        wm_a, wm_b, wm_out = mix_socket_pair(worn_met, "FLOAT")
+        wm_a.default_value = preset["metallic"]
+        wm_b.default_value = 0.95
+        nt.links.new(wear_scale.outputs["Value"], worn_met.inputs["Factor"])
+        nt.links.new(wm_out, bsdf.inputs["Metallic"])
+
+        # Blend Roughness -> 0.30 brushed bare steel
+        worn_rgh = nt.nodes.new("ShaderNodeMix")
+        wr_a, wr_b, wr_out = mix_socket_pair(worn_rgh, "FLOAT")
+        wr_b.default_value = 0.30
+        nt.links.new(wear_scale.outputs["Value"], worn_rgh.inputs["Factor"])
+        nt.links.new(r_map.outputs["Result"], wr_a)
+        nt.links.new(wr_out, bsdf.inputs["Roughness"])
+    else:
+        nt.links.new(c_out, bsdf.inputs["Base Color"])
+        bsdf.inputs["Metallic"].default_value = preset["metallic"]
+        nt.links.new(r_map.outputs["Result"], bsdf.inputs["Roughness"])
 
     return mat
 
 
-def ensure_uvs(obj):
-    mesh = obj.data
-    if not mesh.uv_layers:
-        mesh.uv_layers.new(name="UVMap")
+def pack_non_overlapping_uvs(objs):
+    """Packs non-overlapping Smart-UV islands per material slot group so Cycles bakes never bleed."""
     bpy.ops.object.select_all(action="DESELECT")
-    obj.select_set(True)
-    bpy.context.view_layer.objects.active = obj
+    for o in objs:
+        if not o.data.uv_layers:
+            o.data.uv_layers.new(name="UVMap")
+        o.data.uv_layers.active = o.data.uv_layers[0]
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = objs[0]
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.uv.cube_project(cube_size=0.25, correct_aspect=True, clip_to_bounds=False)
+    bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.004, scale_to_bounds=True)
     bpy.ops.object.mode_set(mode="OBJECT")
 
 
-def process_glb(src_path):
+def make_bake_image(name, size, filepath, non_color=False):
+    img = bpy.data.images.new(name=name, width=size, height=size, alpha=False)
+    img.colorspace_settings.name = "Non-Color" if non_color else "sRGB"
+    img.filepath_raw = filepath
+    img.file_format = "PNG"
+    return img
+
+
+def set_active_bake_target(mat, img):
+    nt = mat.node_tree
+    target = nt.nodes.get("__BAKE_TARGET__")
+    if target is None:
+        target = nt.nodes.new("ShaderNodeTexImage")
+        target.name = "__BAKE_TARGET__"
+    target.image = img
+    for node in nt.nodes:
+        node.select = False
+    target.select = True
+    nt.nodes.active = target
+    return target
+
+
+def bake_material_slot(objs, mat, preset, model_slug, args):
+    """Bakes AO, Base Color, Roughness, Metallic (EMIT proxy), and Tangent Normal to flat PNGs."""
+    size = args["hero_size"] if preset.get("hero") else args["std_size"]
+    slot_dir = os.path.join(BAKE_DIR, model_slug)
+    os.makedirs(slot_dir, exist_ok=True)
+    key = preset["key"]
+    margin = args["bake_margin"]
+
+    print(f"    Baking slot '{mat.name}' ({len(objs)} meshes, {size}x{size})...")
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in objs:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = objs[0]
+
+    scene = bpy.context.scene
+    scene.render.engine = "CYCLES"
+    scene.cycles.device = "CPU"
+    scene.cycles.use_denoising = False
+    scene.render.bake.margin = margin
+    scene.render.bake.use_clear = True
+
+    nt = mat.node_tree
+    bsdf = next((n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"), None)
+    out = next((n for n in nt.nodes if n.type == "OUTPUT_MATERIAL"), None)
+    if bsdf is None or out is None:
+        return
+
+    paths = {
+        "base": os.path.join(slot_dir, f"{key}_baseColor.png"),
+        "rough": os.path.join(slot_dir, f"{key}_roughness.png"),
+        "metal": os.path.join(slot_dir, f"{key}_metallic.png"),
+        "normal": os.path.join(slot_dir, f"{key}_normal.png"),
+        "ao": os.path.join(slot_dir, f"{key}_ao.png"),
+    }
+
+    img_base = make_bake_image(f"{key}_base", size, paths["base"], non_color=False)
+    img_rough = make_bake_image(f"{key}_rough", size, paths["rough"], non_color=True)
+    img_metal = make_bake_image(f"{key}_metal", size, paths["metal"], non_color=True)
+    img_normal = make_bake_image(f"{key}_normal", size, paths["normal"], non_color=True)
+    img_ao = make_bake_image(f"{key}_ao", size, paths["ao"], non_color=True)
+
+    # 1. Base Color (color-only diffuse — zero direct/indirect lighting!)
+    scene.cycles.samples = 4
+    set_active_bake_target(mat, img_base)
+    scene.render.bake.use_pass_direct = False
+    scene.render.bake.use_pass_indirect = False
+    scene.render.bake.use_pass_color = True
+    bpy.ops.object.bake(type="DIFFUSE", margin=margin)
+    img_base.save()
+
+    # 2. Roughness (includes worn bare-metal smooth rims!)
+    set_active_bake_target(mat, img_rough)
+    bpy.ops.object.bake(type="ROUGHNESS", margin=margin)
+    img_rough.save()
+
+    # 3. Metallic (EMIT proxy — Cycles has NO native METALLIC bake pass!)
+    emit = nt.nodes.new("ShaderNodeEmission")
+    met_in = bsdf.inputs["Metallic"]
+    if met_in.is_linked:
+        nt.links.new(met_in.links[0].from_socket, emit.inputs["Color"])
+    else:
+        mv = met_in.default_value
+        emit.inputs["Color"].default_value = (mv, mv, mv, 1.0)
+    old_surf = out.inputs["Surface"].links[0].from_socket if out.inputs["Surface"].is_linked else None
+    nt.links.new(emit.outputs["Emission"], out.inputs["Surface"])
+    set_active_bake_target(mat, img_metal)
+    bpy.ops.object.bake(type="EMIT", margin=margin)
+    img_metal.save()
+    if old_surf is not None:
+        nt.links.new(old_surf, out.inputs["Surface"])
+    nt.nodes.remove(emit)
+
+    # 4. Tangent-space OpenGL Normal Map
+    scene.cycles.samples = 8
+    set_active_bake_target(mat, img_normal)
+    scene.render.bake.normal_space = "TANGENT"
+    scene.render.bake.normal_r = "POS_X"
+    scene.render.bake.normal_g = "POS_Y"
+    scene.render.bake.normal_b = "POS_Z"
+    bpy.ops.object.bake(type="NORMAL", margin=margin)
+    img_normal.save()
+
+    # 5. Real 3D Ambient Occlusion (bolt recesses, panel seams, inner corners!)
+    scene.cycles.samples = args["ao_samples"]
+    set_active_bake_target(mat, img_ao)
+    bpy.ops.object.bake(type="AO", margin=margin)
+    img_ao.save()
+
+    # Rebuild pure glTF-compliant flat Principled BSDF (ZERO procedural nodes left!)
+    nt.nodes.clear()
+    new_out = nt.nodes.new("ShaderNodeOutputMaterial")
+    new_bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    nt.links.new(new_bsdf.outputs["BSDF"], new_out.inputs["Surface"])
+
+    def wire_img(img, colorspace, target_socket):
+        img.colorspace_settings.name = colorspace
+        node = nt.nodes.new("ShaderNodeTexImage")
+        node.image = img
+        nt.links.new(node.outputs["Color"], target_socket)
+        return node
+
+    wire_img(img_base, "sRGB", new_bsdf.inputs["Base Color"])
+    wire_img(img_rough, "Non-Color", new_bsdf.inputs["Roughness"])
+    wire_img(img_metal, "Non-Color", new_bsdf.inputs["Metallic"])
+
+    nmap = nt.nodes.new("ShaderNodeNormalMap")
+    nmap.inputs["Strength"].default_value = 1.0
+    wire_img(img_normal, "Non-Color", nmap.inputs["Color"])
+    nt.links.new(nmap.outputs["Normal"], new_bsdf.inputs["Normal"])
+
+    gltf_out = nt.nodes.new("ShaderNodeGroup")
+    gltf_out.node_tree = get_or_create_ao_group()
+    wire_img(img_ao, "Non-Color", gltf_out.inputs["Occlusion"])
+
+
+def process_glb(src_path, args):
     filename = os.path.basename(src_path)
-    out_path = os.path.join(OUT_DIR, filename)
-    print(f"\n=== Processing {filename} ===")
+    slug = os.path.splitext(filename)[0]
+    os.makedirs(args["out_dir"], exist_ok=True)
+    out_path = os.path.join(args["out_dir"], filename)
+    print(f"\n=== Processing {filename} (input: {src_path}) ===")
 
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=src_path)
 
+    # Preserve Engine-X CAD clearance fix on MACHINE-003 Belt guard when reading from originals/
+    if filename == "rotary_screw_compressor.glb" and os.path.abspath(os.path.dirname(src_path)) == os.path.abspath(ORIG_DIR):
+        for obj in bpy.context.scene.objects:
+            if obj.name.lower() == "belt guard":
+                obj.location.x -= 52.0
+
     meshes = [o for o in bpy.context.scene.objects if o.type == "MESH"]
     print(f"  Found {len(meshes)} meshes")
 
+    slot_groups = {}  # mat_name -> (mat, preset, [objs])
     for obj in meshes:
-        ensure_uvs(obj)
-
-        # Smooth shading for curved industrial geometry (compatible across Blender 3.x/4.x/5.x)
-        bpy.ops.object.select_all(action="DESELECT")
-        obj.select_set(True)
-        bpy.context.view_layer.objects.active = obj
-        try:
-            bpy.ops.object.shade_smooth()
-        except Exception:
-            pass
-
-        mat = build_material(obj.name, filename)
+        bevel_radius = apply_bevel_and_weighted_normal(obj, args)
+        preset = classify_part(obj.name, filename)
+        mat = build_procedural_material(preset, args, bevel_radius)
         obj.data.materials.clear()
         obj.data.materials.append(mat)
+        if preset["bake"]:
+            entry = slot_groups.setdefault(mat.name, (mat, preset, []))
+            entry[2].append(obj)
+
+    for mat_name, (mat, preset, objs) in slot_groups.items():
+        pack_non_overlapping_uvs(objs)
+        bake_material_slot(objs, mat, preset, slug, args)
 
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.export_scene.gltf(
@@ -286,25 +644,31 @@ def process_glb(src_path):
         export_normals=True,
         export_materials="EXPORT",
         export_image_format="AUTO",
-        export_apply=False,
+        export_apply=True,  # Applies Bevel + WeightedNormal into exported GLB geometry!
     )
     mb = os.path.getsize(out_path) / (1024 * 1024)
     print(f"  Exported -> {out_path} ({mb:.2f} MB)")
 
 
 def main():
+    if bpy is None:
+        raise RuntimeError(
+            "This script must run inside Blender: "
+            "blender --background --python scripts/blender-pbr-upgrade.py"
+        )
+    args = parse_args()
     files = sorted(
-        f for f in glob.glob(os.path.join(MODELS_DIR, "*.glb"))
+        f for f in glob.glob(os.path.join(args["input_dir"], "*.glb"))
         if "_legacy" not in os.path.basename(f)
     )
-    if ONLY_MODEL:
-        files = [f for f in files if os.path.basename(f) == ONLY_MODEL]
+    if args["only_model"]:
+        files = [f for f in files if os.path.basename(f) == args["only_model"]]
     if not files:
-        print("No matching GLB files found.")
+        print(f"No matching GLB files found in {args['input_dir']}.")
         return
     for f in files:
-        process_glb(f)
-    print("\nAll done! Next: node scripts/optimize-models.mjs && node scripts/sync-machines-to-unity.mjs")
+        process_glb(f, args)
+    print("\nAll done! Next: copy reviewed GLBs to frontend/public/assets/models/ && node scripts/sync-machines-to-unity.mjs")
 
 
 if __name__ == "__main__":

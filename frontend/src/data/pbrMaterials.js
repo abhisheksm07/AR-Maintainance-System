@@ -487,37 +487,130 @@ export function buildRealisticMaterial(rawName = '', sourceMat = null, envIntens
 }
 
 /**
+ * Per-material envMapIntensity scale calibrated for metallic/dielectric contrast.
+ * Bare chrome/steel reflect crisp warehouse highlights (1.20–1.50); matte rubber &
+ * cast iron stay grounded without looking washed out (0.50–0.72).
+ */
+export function getMaterialEnvScale(mat = null, rawName = '') {
+  const mName = String(mat?.name || '').toLowerCase();
+  const pName = String(rawName || '').toLowerCase();
+  const key = `${mName} ${pName}`;
+
+  if (mName.includes('chrome_mirror') || key.includes('piston rod') || key.includes('coupling hub')) {
+    return 1.5;
+  }
+  if (mName.includes('glass') || mName.includes('fluid_') || key.includes('sight glass')) {
+    return 1.35;
+  }
+  if (
+    mName.includes('stainless_machined') ||
+    mName.includes('bronze_brass') ||
+    mName.includes('copper_winding') ||
+    mName.includes('inconel_machined')
+  ) {
+    return 1.32;
+  }
+  if (mName.includes('aluminum_cast') || mName.includes('fastener_dark_steel')) {
+    return 1.2;
+  }
+  if (mName.includes('rubber_matte') || mName.includes('polymer_fan')) {
+    return 0.5;
+  }
+  if (mName.includes('stand_cast_iron') || mName.includes('inconel_cast')) {
+    return 0.58;
+  }
+  if (mName.includes('body_')) {
+    return 0.72;
+  }
+  if (mName.includes('accent_') || mName.includes('paint_')) {
+    return 0.85;
+  }
+
+  // Fallback derived straight from metallic factor for arbitrary glTF materials
+  const metalness = typeof mat?.metalness === 'number' ? mat.metalness : 0;
+  if (metalness >= 0.85) return 1.3;
+  if (metalness >= 0.45) return 1.05;
+  return 0.65;
+}
+
+/**
+ * Generates a high-contrast procedural Industrial Warehouse PMREM environment
+ * (dark steel rafters + bright overhead LED bay strips + warm skylight window)
+ * so bare steel, bolts, and chrome show crisp specular reflections immediately.
+ */
+export function createIndustrialWarehousePMREM(pmremGenerator) {
+  const envScene = new THREE.Scene();
+  envScene.background = new THREE.Color(0x141821);
+
+  const addPanel = (color, intensity, pos, size, rot = [0, 0, 0]) => {
+    const mat = new THREE.MeshBasicMaterial({
+      color: new THREE.Color(color).multiplyScalar(intensity),
+      side: THREE.DoubleSide
+    });
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(size[0], size[1]), mat);
+    mesh.position.set(pos[0], pos[1], pos[2]);
+    mesh.rotation.set(rot[0], rot[1], rot[2]);
+    envScene.add(mesh);
+  };
+
+  // Muted warm-grey concrete floor bounce (keeps underside shadows grounded)
+  addPanel(0x4b5563, 0.7, [0, -6, 0], [36, 36], [-Math.PI / 2, 0, 0]);
+  // Dark high-bay steel ceiling for strong specular contrast
+  addPanel(0x0f172a, 0.6, [0, 9.5, 0], [36, 36], [Math.PI / 2, 0, 0]);
+
+  // Crisp overhead high-bay LED strip fixtures (creates unmistakable metallic streak reflections)
+  for (const x of [-6, 0, 6]) {
+    addPanel(0xf8fafc, 8.5, [x, 8.8, -3.5], [1.4, 9.5], [Math.PI / 2, 0, 0]);
+    addPanel(0xfef3c7, 6.5, [x, 8.8, 5.2], [1.1, 6.0], [Math.PI / 2, 0, 0]);
+  }
+
+  // Warm side skylight bay + cool opposite steel wall bounce
+  addPanel(0xfffbeb, 4.2, [12, 3.2, 4], [10, 5.2], [0, -Math.PI / 2, 0]);
+  addPanel(0x93c5fd, 2.2, [-12, 2.8, -2], [14, 6.5], [0, Math.PI / 2, 0]);
+  // Strong rear-top rim strip to separate dark housings cleanly
+  addPanel(0xe0f2fe, 5.0, [-3, 5.8, -11], [12, 2.4], [0, 0, 0]);
+  addPanel(0xfed7aa, 2.4, [4, 2.2, 12], [9, 3.2], [0, Math.PI, 0]);
+
+  const rt = pmremGenerator.fromScene(envScene, 0.02);
+  envScene.traverse((o) => {
+    if (o.geometry) o.geometry.dispose();
+    if (o.material) o.material.dispose();
+  });
+  return rt;
+}
+
+/**
  * Lighting presets calibrated for Studio viewer and Mobile WebAR camera environments.
  */
 export const LIGHTING_PRESETS = {
   studio: {
     label: 'Studio',
-    exposure: 1.12,
-    envIntensity: 1.15,
+    exposure: 1.1,
+    envIntensity: 1.0,
     hemiSky: 0xfffdf8,
-    hemiGround: 0xb0a99b,
-    hemiIntensity: 0.78,
+    hemiGround: 0x9ca3af,
+    hemiIntensity: 0.72,
     keyColor: 0xffffff,
-    keyIntensity: 1.85,
+    keyIntensity: 1.9,
     fillColor: 0xdbeafe,
-    fillIntensity: 0.85,
+    fillIntensity: 0.8,
     rimColor: 0xffedd5,
-    rimIntensity: 0.7,
-    shadowOpacity: 0.16
+    rimIntensity: 0.78,
+    shadowOpacity: 0.18
   },
   daylight: {
     label: 'Daylight',
-    exposure: 1.24,
-    envIntensity: 1.35,
+    exposure: 1.15,
+    envIntensity: 1.15,
     hemiSky: 0xf0f7ff,
     hemiGround: 0x9ca3af,
-    hemiIntensity: 1.15,
+    hemiIntensity: 1.05,
     keyColor: 0xfffbeb,
-    keyIntensity: 2.3,
+    keyIntensity: 2.15,
     fillColor: 0xbfdbfe,
-    fillIntensity: 0.95,
+    fillIntensity: 0.88,
     rimColor: 0xffffff,
-    rimIntensity: 0.65,
+    rimIntensity: 0.68,
     shadowOpacity: 0.24
   },
   shopfloor: {
@@ -526,28 +619,28 @@ export const LIGHTING_PRESETS = {
     envIntensity: 1.05,
     hemiSky: 0xe2e8f0,
     hemiGround: 0x64748b,
-    hemiIntensity: 0.85,
+    hemiIntensity: 0.82,
     keyColor: 0xfef3c7,
-    keyIntensity: 1.6,
+    keyIntensity: 1.7,
     fillColor: 0xbae6fd,
-    fillIntensity: 0.9,
+    fillIntensity: 0.85,
     rimColor: 0xe2e8f0,
-    rimIntensity: 0.8,
+    rimIntensity: 0.85,
     shadowOpacity: 0.22
   },
   darkbay: {
     label: 'Dark Bay',
-    exposure: 0.92,
-    envIntensity: 0.8,
+    exposure: 1.0,
+    envIntensity: 0.9,
     hemiSky: 0x94a3b8,
     hemiGround: 0x1e293b,
-    hemiIntensity: 0.48,
+    hemiIntensity: 0.5,
     keyColor: 0xfde68a,
-    keyIntensity: 1.45,
+    keyIntensity: 1.55,
     fillColor: 0x60a5fa,
-    fillIntensity: 0.72,
+    fillIntensity: 0.75,
     rimColor: 0x38bdf8,
-    rimIntensity: 1.1,
+    rimIntensity: 1.15,
     shadowOpacity: 0.34
   }
 };

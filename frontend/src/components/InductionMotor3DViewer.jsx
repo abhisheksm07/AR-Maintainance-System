@@ -2,16 +2,20 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
 import { getMachine3DConfig, isAnchorMesh } from '../data/machine3DConfig.js';
-import { buildRealisticMaterial, LIGHTING_PRESETS } from '../data/pbrMaterials.js';
+import {
+  buildRealisticMaterial,
+  createIndustrialWarehousePMREM,
+  getMaterialEnvScale,
+  LIGHTING_PRESETS
+} from '../data/pbrMaterials.js';
 import { createXRProp, createGuideArrow3D } from '../data/xrActionProps.js';
 import { getActiveBeat } from '../data/stepChoreography.js';
 import { createIndustrialEnvironment } from '../data/industrialEnvironment.js';
 
 const HDRI_PATHS = {
-  studio: '/assets/hdri/studio_small_09_1k.hdr',
+  studio: '/assets/hdri/machine_shop_02_1k.hdr',
   shopfloor: '/assets/hdri/machine_shop_02_1k.hdr',
   daylight: '/assets/hdri/sunflowers_puresky_1k.hdr',
   darkbay: '/assets/hdri/machine_shop_02_1k.hdr'
@@ -144,6 +148,7 @@ export default function InductionMotor3DViewer({
       for (const entry of refs.meshEntries) {
         entry.mat.envMapIntensity = p.envIntensity * entry.envScale;
       }
+      refs.applyEnvironment?.(effectivePresetKey);
     }
   }, [highlightedComponent, xray, exploded, animationTrigger, modelScale, modelOffset, autoRotate, effectivePresetKey, callout, stepPins, showAllPins, partLabels, showPartLabels, showEnvironment, animationState, choreography, choreoPlaying, choreoSpeed, choreoReplayKey, choreoSeek, pinSafeInsets]);
 
@@ -191,33 +196,50 @@ export default function InductionMotor3DViewer({
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.appendChild(renderer.domElement);
 
-    // Studio Image-Based Lighting (IBL): prefer real Poly Haven HDRI (.hdr) if downloaded,
-    // gracefully fall back to synthetic RoomEnvironment when absent.
+    // High-contrast Industrial Warehouse PMREM fallback (dark rafters + bright LED strip bars)
+    // upgraded seamlessly by real Poly Haven HDRI (.hdr) and cached per preset for live switching.
     const pmremGenerator = new THREE.PMREMGenerator(renderer);
     pmremGenerator.compileEquirectangularShader();
-    let envTex = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
-    scene.environment = envTex;
+    const rgbeLoader = new RGBELoader();
+    const fallbackEnvRT = createIndustrialWarehousePMREM(pmremGenerator);
+    const hdriCache = new Map();
+    const hdriPending = new Set();
+    let activeEnvUrl = '';
+    scene.environment = fallbackEnvRT.texture;
 
-    const hdriUrl = HDRI_PATHS[stateRef.current.effectivePresetKey] || HDRI_PATHS.studio;
-    new RGBELoader().load(
-      hdriUrl,
-      (hdrData) => {
-        if (disposed) {
-          hdrData.dispose();
-          return;
-        }
-        const nextEnv = pmremGenerator.fromEquirectangular(hdrData).texture;
-        hdrData.dispose();
-        const prevEnv = envTex;
-        envTex = nextEnv;
-        scene.environment = nextEnv;
-        prevEnv?.dispose();
-      },
-      undefined,
-      () => {
-        // Keep RoomEnvironment fallback silently when .hdr hasn't been downloaded yet
+    const applyEnvironment = (presetKey) => {
+      const targetUrl = HDRI_PATHS[presetKey] || HDRI_PATHS.studio;
+      if (targetUrl === activeEnvUrl) return;
+      activeEnvUrl = targetUrl;
+      if (hdriCache.has(targetUrl)) {
+        scene.environment = hdriCache.get(targetUrl).texture;
+        return;
       }
-    );
+      if (hdriPending.has(targetUrl)) return;
+      hdriPending.add(targetUrl);
+      rgbeLoader.load(
+        targetUrl,
+        (hdrData) => {
+          hdriPending.delete(targetUrl);
+          if (disposed) {
+            hdrData.dispose();
+            return;
+          }
+          const nextRT = pmremGenerator.fromEquirectangular(hdrData);
+          hdrData.dispose();
+          hdriCache.set(targetUrl, nextRT);
+          if (activeEnvUrl === targetUrl) {
+            scene.environment = nextRT.texture;
+          }
+        },
+        undefined,
+        () => {
+          hdriPending.delete(targetUrl);
+          // Keep high-contrast warehouse PMREM fallback silently when .hdr is unavailable
+        }
+      );
+    };
+    applyEnvironment(stateRef.current.effectivePresetKey);
 
     // Three-point calibrated lighting rig (adapts live in AR & Studio modes)
     const hemiLight = new THREE.HemisphereLight(
@@ -369,7 +391,8 @@ export default function InductionMotor3DViewer({
       fillLight,
       rimLight,
       floorMat,
-      meshEntries
+      meshEntries,
+      applyEnvironment
     };
 
     const cfg = getMachine3DConfig(machineId, modelUrl);
@@ -443,15 +466,30 @@ export default function InductionMotor3DViewer({
           const activePreset =
             LIGHTING_PRESETS[stateRef.current.effectivePresetKey] || LIGHTING_PRESETS.studio;
           const hasRealEmbeddedTextures = Boolean(
-            baseMat && (baseMat.map || baseMat.normalMap || baseMat.roughnessMap || baseMat.metalnessMap)
+            baseMat &&
+              (baseMat.map ||
+                baseMat.normalMap ||
+                baseMat.roughnessMap ||
+                baseMat.metalnessMap ||
+                baseMat.aoMap)
           );
           const mat = hasRealEmbeddedTextures
             ? baseMat.clone()
             : buildRealisticMaterial(rawName, baseMat, activePreset.envIntensity);
-          if (hasRealEmbeddedTextures) {
-            mat.envMapIntensity = activePreset.envIntensity;
+
+          // Apply max anisotropic filtering on every loaded PBR texture for crisp grazing angles
+          const maxAniso = renderer.capabilities.getMaxAnisotropy();
+          for (const texProp of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap']) {
+            const tex = mat[texProp];
+            if (tex && tex.isTexture) {
+              tex.anisotropy = maxAniso;
+              tex.needsUpdate = true;
+            }
           }
-          const envScale = (mat.envMapIntensity || 1) / (activePreset.envIntensity || 1);
+
+          // Calibrate envMapIntensity per material type (bare metal 1.2–1.5, matte cast/rubber 0.5–0.72)
+          const envScale = getMaterialEnvScale(mat, rawName);
+          mat.envMapIntensity = activePreset.envIntensity * envScale;
 
           const baseOpacity = mat.opacity ?? 1;
           const baseTransparent = Boolean(mat.transparent);
@@ -1255,7 +1293,9 @@ export default function InductionMotor3DViewer({
       propPool.forEach((p) => p.dispose());
       arrowPool.forEach((a) => a.dispose());
       controls.dispose();
-      envTex.dispose();
+      fallbackEnvRT.dispose();
+      hdriCache.forEach((rt) => rt.dispose());
+      hdriCache.clear();
       pmremGenerator.dispose();
       renderer.dispose();
       if (renderer.domElement.parentNode === container) {

@@ -1,16 +1,25 @@
 #!/usr/bin/env node
 /**
- * Pure Node.js / Khronos glTF-Transform + sharp PBR upgrade pipeline (zero Blender needed!).
+ * Pure Node.js / Khronos glTF-Transform + sharp 4-Channel Procedural PBR Upgrade Pipeline
+ * (Zero Blender required — 100% offline, deterministic, standard glTF 2.0 metallicRoughness!)
  *
- * Uses the clean real CC0 ambientCG PBR textures already on disk (NEVER uses PaintedMetal015,
- * which turned out to be a rusted "SECTOR 4B" sci-fi wall!):
- *   - Rubber004  -> pebbled matte rubber AND subtle sand-cast / powder-coat micro-grain normal
- *   - Metal027   -> clean matte gunmetal / anodized dark steel / cast alloy
- *   - Metal032   -> clean satin brushed stainless / machined metal / tinted copper & bronze
- *   - Metal049A  -> micro-scratched mirror chrome (piston rods, bearing races, shiny shafts)
+ * Generates seamless tileable (periodic/toroidal) 4-channel PBR maps via sharp:
+ *   - baseColorTexture         (sRGB JPEG q=88, 4:4:4)  — OEM hue + micro-speckle / streak / grime breakup
+ *   - metallicRoughnessTexture (linear JPEG q=86, 4:4:4) — R=crevice AO, G=Roughness, B=Metallic
+ *   - occlusionTexture         (bound to ORM R channel, strength=0.65 — zero extra texture bytes!)
+ *   - normalTexture            (linear JPEG q=92, 4:4:4) — tangent-space GL normal from periodic Sobel gradient
  *
- * Preserves EVERY exact node & mesh name (7/7 component mapping intact in Web & Unity).
- * Generates seam-free triplanar/box-projected UVs (TEXCOORD_0) scaled per machine.
+ * Strictly standard glTF 2.0 metallicRoughness (NO KHR_materials_clearcoat on solid industrial parts)
+ * so renders match identically in Three.js ^0.160.0 GLTFLoader and Unity glTFast 6.22.0.
+ *
+ * Preserves EVERY exact node & mesh name (7/7 component mapping intact in Web, Mobile & Unity)
+ * and keeps assets-pipeline/originals/ untouched.
+ *
+ * CLI flags:
+ *   --size <px>        Standard material texture resolution (default: 1024)
+ *   --hero-size <px>   Hero casing (body_*) texture resolution (default: 2048)
+ *   --tile-scale <f>   Box-projection tile size fraction of maxExtent (default: 0.11)
+ *   --dry-run          Print planned sizes & material counts without overwriting GLBs
  */
 
 import fs from 'fs';
@@ -22,100 +31,83 @@ const require = createRequire(import.meta.url);
 const GLOBAL_NM = 'C:/Program Files/nodejs/node_modules/@gltf-transform/cli/node_modules';
 
 const { NodeIO } = await import(pathToFileURL(`${GLOBAL_NM}/@gltf-transform/core/dist/index.js`).href);
-const { KHRMaterialsClearcoat } = await import(pathToFileURL(`${GLOBAL_NM}/@gltf-transform/extensions/dist/index.js`).href);
 const sharp = require(`${GLOBAL_NM}/sharp`);
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
 const MODELS_DIR = path.join(ROOT, 'frontend', 'public', 'assets', 'models');
 const ORIG_DIR = path.join(ROOT, 'assets-pipeline', 'originals');
-const TEX_DIR = path.join(ROOT, 'assets-pipeline', 'textures');
 const OUT_BACKUP_DIR = path.join(ROOT, 'assets-pipeline', 'textured');
 
-const sizeIdx = process.argv.indexOf('--size');
-const TEX_SIZE = sizeIdx !== -1 && process.argv[sizeIdx + 1] ? Number(process.argv[sizeIdx + 1]) : 512;
+const REPEAT_WRAP = 10497; // glTF 2.0 / WebGL REPEAT sampler wrap mode
+
+function getArgNum(flag, fallback) {
+  const idx = process.argv.indexOf(flag);
+  if (idx !== -1 && process.argv[idx + 1]) {
+    const val = Number(process.argv[idx + 1]);
+    if (Number.isFinite(val) && val > 0) return val;
+  }
+  return fallback;
+}
+
+const STD_SIZE = Math.round(getArgNum('--size', 1024));
+const HERO_SIZE = Math.round(getArgNum('--hero-size', 2048));
+const TILE_SCALE = getArgNum('--tile-scale', 0.11);
+const DRY_RUN = process.argv.includes('--dry-run');
 
 // Distinct authentic OEM industrial paint palettes per machine
 const MACHINE_PALETTES = {
   'electric_induction_motor.glb': {
     body: [0.09, 0.34, 0.68],      // ABB Industrial Blue
     accent: [0.16, 0.21, 0.28],    // Dark slate end-shields & terminal box
-    fan: [0.14, 0.16, 0.19]        // Matte black polyamide cooling fan
+    fan: [0.13, 0.15, 0.18]        // Matte black polyamide cooling fan
   },
   'centrifugal_process_pump.glb': {
     body: [0.04, 0.42, 0.48],      // KSB Process Teal
     accent: [0.18, 0.25, 0.34],    // Drive motor & bearing housing navy-grey
-    fan: [0.14, 0.16, 0.19]
+    fan: [0.13, 0.15, 0.18]
   },
   'rotary_screw_compressor.glb': {
     body: [0.23, 0.30, 0.38],      // Atlas Slate crankcase
     accent: [0.10, 0.38, 0.66],    // Bright industrial blue receiver tank
-    fan: [0.16, 0.18, 0.21]
+    fan: [0.15, 0.17, 0.20]
   },
   'gearbox_assy.glb': {
     body: [0.16, 0.28, 0.44],      // SEW Steel-Blue housing
     accent: [0.12, 0.18, 0.26],    // Darker inspection cover / ribs
-    fan: [0.14, 0.16, 0.19]
+    fan: [0.13, 0.15, 0.18]
   },
   'plate_heat_exchanger.glb': {
     body: [0.08, 0.30, 0.62],      // Alfa Laval Frame Blue
     accent: [0.05, 0.22, 0.48],    // Deep pressure plate blue
-    fan: [0.14, 0.16, 0.19]
+    fan: [0.13, 0.15, 0.18]
   },
   'hydraulic_cylinder.glb': {
-    body: [0.84, 0.56, 0.06],      // Caterpillar Industrial Yellow-Ochre
+    body: [0.82, 0.54, 0.06],      // Caterpillar Industrial Yellow-Ochre
     accent: [0.14, 0.28, 0.46],    // Dark steel-blue hydraulic reservoir & manifold
-    fan: [0.14, 0.16, 0.19]
+    fan: [0.13, 0.15, 0.18]
   },
   'planetary_gearbox.glb': {
-    body: [0.26, 0.30, 0.36],      // Gunmetal anodized housing
+    body: [0.26, 0.30, 0.36],      // Gunmetal powder-coated housing
     accent: [0.16, 0.19, 0.24],    // Dark input/output flanges
-    fan: [0.14, 0.16, 0.19]
+    fan: [0.13, 0.15, 0.18]
   },
   'gate_valve.glb': {
     body: [0.24, 0.27, 0.32],      // Ductile cast iron body
     accent: [0.18, 0.21, 0.25],    // Bonnet & yoke dark iron
-    fan: [0.14, 0.16, 0.19]
+    fan: [0.13, 0.15, 0.18]
   },
   'synchronous_alternator.glb': {
     body: [0.15, 0.22, 0.31],      // Stamford Deep Navy-Grey
     accent: [0.26, 0.31, 0.38],    // Brushed bracket / frame trim
-    fan: [0.18, 0.20, 0.24]
+    fan: [0.17, 0.19, 0.23]
   },
   'turbocharger.glb': {
     body: [0.68, 0.71, 0.76],      // Bead-blasted cast aluminum
     accent: [0.28, 0.22, 0.19],    // Heat-oxidized cast iron center/turbine
-    fan: [0.14, 0.16, 0.19]
+    fan: [0.13, 0.15, 0.18]
   }
 };
-
-function findTexFile(folder, keywords) {
-  const dir = path.join(TEX_DIR, folder);
-  if (!fs.existsSync(dir)) return null;
-  for (const f of fs.readdirSync(dir)) {
-    const fl = f.toLowerCase();
-    if (!/\.(jpg|jpeg|png)$/i.test(fl)) continue;
-    if (keywords.some((k) => fl.includes(k))) return path.join(dir, f);
-  }
-  return null;
-}
-
-// Verified clean textures ONLY (no PaintedMetal015!)
-const TEX_PATHS = {};
-for (const folder of ['cast_iron', 'brushed_steel', 'copper', 'rubber']) {
-  TEX_PATHS[folder] = {
-    color: findTexFile(folder, ['_color', 'albedo', 'diff']),
-    rough: findTexFile(folder, ['_roughness', 'rough']),
-    metal: findTexFile(folder, ['_metalness', 'metallic']),
-    normal: findTexFile(folder, ['_normalgl']) || findTexFile(folder, ['_normal'])
-  };
-}
-
-// Alias mapping:
-//   cast_iron     = Metal049A (micro-scratched mirror chrome!)
-//   brushed_steel = Metal027  (clean matte gunmetal)
-//   copper        = Metal032  (clean satin brushed metal)
-//   rubber        = Rubber004 (uniform pebbled elastomer / sand-cast grain)
 
 function classifyPart(rawName, modelFileName) {
   const n = (rawName || '').toLowerCase();
@@ -123,197 +115,605 @@ function classifyPart(rawName, modelFileName) {
   const pal = MACHINE_PALETTES[modelFileName] || {
     body: [0.17, 0.31, 0.46],
     accent: [0.22, 0.25, 0.30],
-    fan: [0.14, 0.16, 0.19]
+    fan: [0.13, 0.15, 0.18]
   };
 
-  // Translucent process fluids & sight glasses
+  // Translucent process fluids & sight glasses (smooth non-textured specular)
   if (n.includes('hot water channel')) {
-    return { key: 'fluid_hot', color: [0.92, 0.27, 0.16], alpha: 0.62, metallic: 0.04, rMin: 0.08, rMax: 0.18, tex: null, normalScale: 0, clearcoat: 0.8 };
+    return { key: 'fluid_hot', color: [0.92, 0.27, 0.16], alpha: 0.62, metallic: 0.0, rMin: 0.08, rMax: 0.16, pattern: null, normalStrength: 0, hero: false };
   }
   if (n.includes('cold water channel')) {
-    return { key: 'fluid_cold', color: [0.05, 0.66, 0.94], alpha: 0.62, metallic: 0.04, rMin: 0.08, rMax: 0.18, tex: null, normalScale: 0, clearcoat: 0.8 };
+    return { key: 'fluid_cold', color: [0.05, 0.66, 0.94], alpha: 0.62, metallic: 0.0, rMin: 0.08, rMax: 0.16, pattern: null, normalStrength: 0, hero: false };
   }
   if (n.includes('hydraulic oil') || n.includes('gear oil') || n.includes('crankcase oil')) {
-    return { key: 'fluid_oil', color: [0.88, 0.60, 0.10], alpha: 0.72, metallic: 0.05, rMin: 0.06, rMax: 0.16, tex: null, normalScale: 0, clearcoat: 0.85 };
+    return { key: 'fluid_oil', color: [0.88, 0.60, 0.10], alpha: 0.72, metallic: 0.0, rMin: 0.06, rMax: 0.14, pattern: null, normalStrength: 0, hero: false };
   }
   if (n.includes('sight glass') || n.includes('gauge')) {
-    return { key: 'glass', color: [0.86, 0.94, 1.0], alpha: 0.38, metallic: 0.05, rMin: 0.02, rMax: 0.08, tex: null, normalScale: 0, clearcoat: 0.95 };
+    return { key: 'glass', color: [0.86, 0.94, 1.0], alpha: 0.34, metallic: 0.0, rMin: 0.04, rMax: 0.08, pattern: null, normalStrength: 0, hero: false };
   }
 
-  // Rich enameled copper windings & coils (high tint override so it reads unmistakably copper!)
+  // Enameled copper windings & coils (fine wire-ridge pattern)
   if (['coil', 'winding', 'damper', 'armature'].some((k) => n.includes(k))) {
-    return { key: 'copper_winding', color: [0.88, 0.44, 0.17], alpha: 1, metallic: 0.92, rMin: 0.18, rMax: 0.34, tex: 'copper', tintMode: 'flat', normalScale: 0.35, clearcoat: 0.25 };
+    return {
+      key: 'copper_winding',
+      color: [0.86, 0.42, 0.16],
+      alpha: 1,
+      metallic: 0.96,
+      rMin: 0.22,
+      rMax: 0.38,
+      pattern: 'wire_rib',
+      normalStrength: 2.8,
+      colorAmp: 0.14,
+      grimeAmp: 0.08,
+      aoStrength: 0.75,
+      hero: false
+    };
   }
 
   // Heat-oxidized cast iron turbine housing & exhaust
   if (['turbine housing', 'turbine inlet', 'turbine outlet'].some((k) => n.includes(k))) {
-    return { key: 'inconel_cast', color: [0.34, 0.23, 0.18], alpha: 1, metallic: 0.68, rMin: 0.56, rMax: 0.80, tex: 'rubber', tintMode: 'flat', normalScale: 0.75, clearcoat: 0 };
+    return {
+      key: 'inconel_cast',
+      color: [0.34, 0.22, 0.17],
+      alpha: 1,
+      metallic: 0.72,
+      rMin: 0.62,
+      rMax: 0.84,
+      pattern: 'sand_cast',
+      normalStrength: 3.8,
+      colorAmp: 0.20,
+      grimeAmp: 0.16,
+      aoStrength: 0.80,
+      hero: true
+    };
   }
   if (['turbine wheel', 'turbine blade', 'heat shield'].some((k) => n.includes(k))) {
-    return { key: 'inconel_machined', color: [0.54, 0.46, 0.38], alpha: 1, metallic: 0.92, rMin: 0.20, rMax: 0.38, tex: 'copper', tintMode: 'flat', normalScale: 0.25, clearcoat: 0 };
+    return {
+      key: 'inconel_machined',
+      color: [0.54, 0.46, 0.38],
+      alpha: 1,
+      metallic: 0.95,
+      rMin: 0.30,
+      rMax: 0.46,
+      pattern: 'brushed_linear',
+      normalStrength: 1.9,
+      colorAmp: 0.14,
+      grimeAmp: 0.09,
+      aoStrength: 0.60,
+      hero: false
+    };
   }
 
-  // Warm bronze/brass hardware & bushings
+  // Machined brass & bronze hardware / bushings / valves (fine turned lathe rings)
   if (['journal bearing', 'thrust bearing', 'thrust washer', 'yoke nut', 'backseat bushing', 'banjo', 'grease fitting', 'safety valve', 'check valve', 'drain valve', 'breather'].some((k) => n.includes(k))) {
-    return { key: 'bronze_brass', color: [0.84, 0.64, 0.24], alpha: 1, metallic: 0.92, rMin: 0.16, rMax: 0.32, tex: 'copper', tintMode: 'flat', normalScale: 0.22, clearcoat: 0.15 };
+    return {
+      key: 'bronze_brass',
+      color: [0.82, 0.62, 0.24],
+      alpha: 1,
+      metallic: 1.0,
+      rMin: 0.22,
+      rMax: 0.38,
+      pattern: 'lathe_rings',
+      normalStrength: 1.8,
+      colorAmp: 0.12,
+      grimeAmp: 0.07,
+      aoStrength: 0.62,
+      hero: false
+    };
   }
 
-  // Matte pebbled rubber gaskets, hoses, belts & seals
+  // Vulcanized matte rubber gaskets, hoses, belts, seals (crisp stipple)
   if (['gasket', 'seal', 'packing', 'hose', 'belt', 'spider', 'wiper', 'cable gland', 'lining', 'intake air filter'].some((k) => n.includes(k))) {
-    return { key: 'rubber_matte', color: [0.11, 0.12, 0.14], alpha: 1, metallic: 0.02, rMin: 0.76, rMax: 0.94, tex: 'rubber', tintMode: 'flat', normalScale: 0.65, clearcoat: 0 };
+    return {
+      key: 'rubber_matte',
+      color: [0.10, 0.11, 0.13],
+      alpha: 1,
+      metallic: 0.0,
+      rMin: 0.85,
+      rMax: 0.95,
+      pattern: 'rubber_stipple',
+      normalStrength: 2.9,
+      colorAmp: 0.16,
+      grimeAmp: 0.08,
+      aoStrength: 0.72,
+      hero: false
+    };
   }
 
-  // Red industrial handwheel / hot ports / safety yellow guards
+  // Red industrial handwheel / safety yellow guards / hot & cold ports (powder-coat enamel)
   if (n.includes('handwheel')) {
-    return { key: 'paint_red', color: [0.76, 0.12, 0.11], alpha: 1, metallic: 0.16, rMin: 0.22, rMax: 0.38, tex: 'rubber', tintMode: 'flat', normalScale: 0.16, clearcoat: 0.65 };
+    return {
+      key: 'paint_red',
+      color: [0.72, 0.12, 0.11],
+      alpha: 1,
+      metallic: 0.0,
+      rMin: 0.42,
+      rMax: 0.58,
+      pattern: 'orange_peel',
+      normalStrength: 1.6,
+      colorAmp: 0.10,
+      grimeAmp: 0.07,
+      aoStrength: 0.60,
+      hero: false
+    };
   }
   if (['belt guard', 'coupling guard', 'tightening bolt cover'].some((k) => n.includes(k))) {
-    return { key: 'paint_safety_yellow', color: [0.92, 0.67, 0.05], alpha: 1, metallic: 0.14, rMin: 0.20, rMax: 0.36, tex: 'rubber', tintMode: 'flat', normalScale: 0.16, clearcoat: 0.55 };
+    return {
+      key: 'paint_safety_yellow',
+      color: [0.89, 0.64, 0.05],
+      alpha: 1,
+      metallic: 0.0,
+      rMin: 0.44,
+      rMax: 0.62,
+      pattern: 'orange_peel',
+      normalStrength: 1.5,
+      colorAmp: 0.10,
+      grimeAmp: 0.08,
+      aoStrength: 0.62,
+      hero: false
+    };
   }
   if (n.includes('hot water inlet') || n.includes('hot water outlet')) {
-    return { key: 'paint_hot_port', color: [0.80, 0.22, 0.15], alpha: 1, metallic: 0.24, rMin: 0.34, rMax: 0.54, tex: 'rubber', tintMode: 'flat', normalScale: 0.35, clearcoat: 0.35 };
+    return {
+      key: 'paint_hot_port',
+      color: [0.76, 0.21, 0.14],
+      alpha: 1,
+      metallic: 0.0,
+      rMin: 0.50,
+      rMax: 0.68,
+      pattern: 'orange_peel',
+      normalStrength: 2.0,
+      colorAmp: 0.12,
+      grimeAmp: 0.09,
+      aoStrength: 0.65,
+      hero: false
+    };
   }
   if (n.includes('cold water inlet') || n.includes('cold water outlet')) {
-    return { key: 'paint_cold_port', color: [0.08, 0.44, 0.72], alpha: 1, metallic: 0.24, rMin: 0.34, rMax: 0.54, tex: 'rubber', tintMode: 'flat', normalScale: 0.35, clearcoat: 0.35 };
+    return {
+      key: 'paint_cold_port',
+      color: [0.07, 0.42, 0.70],
+      alpha: 1,
+      metallic: 0.0,
+      rMin: 0.50,
+      rMax: 0.68,
+      pattern: 'orange_peel',
+      normalStrength: 2.0,
+      colorAmp: 0.12,
+      grimeAmp: 0.09,
+      aoStrength: 0.65,
+      hero: false
+    };
   }
 
-  // Mirror-polished chrome (piston rods, bearing balls/rollers)
+  // Polished chrome piston rods / coupling hubs (ultra-fine polish micro-scratches)
   if (['piston rod', 'coupling hub'].some((k) => n.includes(k))) {
-    return { key: 'chrome_mirror', color: [0.93, 0.95, 0.97], alpha: 1, metallic: 0.98, rMin: 0.04, rMax: 0.12, tex: 'cast_iron', tintMode: 'flat', normalScale: 0.12, clearcoat: 0.4 };
+    return {
+      key: 'chrome_mirror',
+      color: [0.90, 0.92, 0.95],
+      alpha: 1,
+      metallic: 1.0,
+      rMin: 0.08,
+      rMax: 0.18,
+      pattern: 'polish_micro',
+      normalStrength: 0.85,
+      colorAmp: 0.06,
+      grimeAmp: 0.03,
+      aoStrength: 0.40,
+      hero: false
+    };
   }
 
-  // Dark gunmetal bolts, fasteners, nuts, studs
+  // Dark black-oxide steel bolts, nuts, studs
   if (['bolt', 'nut', 'stud', 'clamp', 'screw'].some((k) => n.includes(k))) {
-    return { key: 'fastener_dark_steel', color: [0.38, 0.41, 0.46], alpha: 1, metallic: 0.88, rMin: 0.28, rMax: 0.46, tex: 'brushed_steel', tintMode: 'flat', normalScale: 0.24, clearcoat: 0.1 };
+    return {
+      key: 'fastener_dark_steel',
+      color: [0.34, 0.37, 0.42],
+      alpha: 1,
+      metallic: 0.92,
+      rMin: 0.36,
+      rMax: 0.52,
+      pattern: 'brushed_linear',
+      normalStrength: 1.8,
+      colorAmp: 0.14,
+      grimeAmp: 0.10,
+      aoStrength: 0.68,
+      hero: false
+    };
   }
 
-  // Matte cast-iron display stands & baseplates (MUST precede gear/shaft/motor keyword matches!)
+  // Heavy matte sand-cast iron display stands & baseplates (MUST precede gear/shaft/motor!)
   if (['display stand', 'baseplate', 'base frame', 'base plate', 'saddle plate', 'foot'].some((k) => n.includes(k))) {
-    return { key: 'stand_cast_iron', color: [0.15, 0.17, 0.20], alpha: 1, metallic: 0.28, rMin: 0.58, rMax: 0.82, tex: 'rubber', tintMode: 'flat', normalScale: 0.68, clearcoat: 0 };
+    return {
+      key: 'stand_cast_iron',
+      color: [0.16, 0.18, 0.21],
+      alpha: 1,
+      metallic: 0.18,
+      rMin: 0.65,
+      rMax: 0.85,
+      pattern: 'sand_cast',
+      normalStrength: 3.4,
+      colorAmp: 0.18,
+      grimeAmp: 0.14,
+      aoStrength: 0.78,
+      hero: false
+    };
   }
 
-  // Bright satin machined stainless (shafts, gears, impellers, wheels, plates, stems)
+  // Brushed machined stainless steel (shafts, gears, impellers, plates, rotors)
   if ([
     'shaft', 'stem', 'gear', 'pinion', 'bearing', 'key', 'tie rod', 'actuator rod',
     'piston', 'connecting rod', 'valve spool', 'heat transfer plate', 'start plate',
     'end plate', 'carrying bar', 'guiding bar', 'compressor wheel', 'compressor blade',
     'splitter blade', 'impeller', 'rotor'
   ].some((k) => n.includes(k))) {
-    return { key: 'stainless_machined', color: [0.80, 0.84, 0.88], alpha: 1, metallic: 0.93, rMin: 0.15, rMax: 0.32, tex: 'copper', tintMode: 'flat', normalScale: 0.22, clearcoat: 0.12 };
+    return {
+      key: 'stainless_machined',
+      color: [0.79, 0.82, 0.86],
+      alpha: 1,
+      metallic: 1.0,
+      rMin: 0.30,
+      rMax: 0.45,
+      pattern: 'brushed_linear',
+      normalStrength: 1.9,
+      colorAmp: 0.12,
+      grimeAmp: 0.06,
+      aoStrength: 0.58,
+      hero: false
+    };
   }
 
-  // Bead-blasted cast aluminum (compressor housings, intercoolers, manifolds, terminal box lids)
+  // Bead-blasted / anodized cast aluminum housings
   if (['compressor housing', 'compressor inlet', 'compressor backplate', 'intercooler', 'aftercooler', 'manifold', 'terminal box lid'].some((k) => n.includes(k))) {
-    return { key: 'aluminum_cast', color: [0.74, 0.77, 0.81], alpha: 1, metallic: 0.84, rMin: 0.34, rMax: 0.56, tex: 'rubber', tintMode: 'flat', normalScale: 0.32, clearcoat: 0 };
+    return {
+      key: 'aluminum_cast',
+      color: [0.72, 0.75, 0.79],
+      alpha: 1,
+      metallic: 0.92,
+      rMin: 0.38,
+      rMax: 0.54,
+      pattern: 'bead_blast',
+      normalStrength: 2.1,
+      colorAmp: 0.12,
+      grimeAmp: 0.07,
+      aoStrength: 0.64,
+      hero: false
+    };
   }
 
-  // Matte black polyamide cooling fans & fan covers
+  // Matte polyamide cooling fans & fan blades
   if (['cooling fan', 'fan blade'].some((k) => n.includes(k))) {
-    return { key: `polymer_fan_${slug}`, color: pal.fan, alpha: 1, metallic: 0.08, rMin: 0.42, rMax: 0.62, tex: 'rubber', tintMode: 'flat', normalScale: 0.22, clearcoat: 0.15 };
+    return {
+      key: `polymer_fan_${slug}`,
+      color: pal.fan,
+      alpha: 1,
+      metallic: 0.0,
+      rMin: 0.62,
+      rMax: 0.80,
+      pattern: 'bead_blast',
+      normalStrength: 1.8,
+      colorAmp: 0.14,
+      grimeAmp: 0.08,
+      aoStrength: 0.66,
+      hero: false
+    };
   }
 
-  // Secondary painted accent housings (end shields, terminal box, tanks, covers, motor on pump)
+  // Secondary painted steel housings (end shields, terminal box, tanks, bonnets, covers)
   if ([
     'air receiver', 'oil tank', 'separator', 'end shield', 'terminal box', 'fan cover',
     'inspection cover', 'bonnet', 'yoke', 'pressure plate', 'bearing housing', 'motor'
   ].some((k) => n.includes(k))) {
-    return { key: `accent_${slug}`, color: pal.accent, alpha: 1, metallic: 0.32, rMin: 0.26, rMax: 0.44, tex: 'rubber', tintMode: 'flat', normalScale: 0.24, clearcoat: 0.58 };
+    return {
+      key: `accent_${slug}`,
+      color: pal.accent,
+      alpha: 1,
+      metallic: 0.0,
+      rMin: 0.48,
+      rMax: 0.66,
+      pattern: 'orange_peel',
+      normalStrength: 2.2,
+      colorAmp: 0.14,
+      grimeAmp: 0.10,
+      aoStrength: 0.68,
+      hero: false
+    };
   }
 
-  // Primary OEM painted sand-cast body enamel
-  return { key: `body_${slug}`, color: pal.body, alpha: 1, metallic: 0.34, rMin: 0.30, rMax: 0.48, tex: 'rubber', tintMode: 'flat', normalScale: 0.36, clearcoat: 0.52 };
+  // Primary OEM powder-coated cast iron hero casing (2048px tier!)
+  return {
+    key: `body_${slug}`,
+    color: pal.body,
+    alpha: 1,
+    metallic: 0.0,
+    rMin: 0.55,
+    rMax: 0.75,
+    pattern: 'orange_peel',
+    normalStrength: 2.9,
+    colorAmp: 0.15,
+    grimeAmp: 0.12,
+    aoStrength: 0.72,
+    hero: true
+  };
 }
 
-const textureBufferCache = new Map();
+// ---------------------------------------------------------------------------
+// Deterministic Seamless (Periodic / Toroidal) Procedural Noise & Height Kernels
+// ---------------------------------------------------------------------------
 
-async function getRawGrayBuffer(filePath) {
-  if (!filePath) return null;
-  const key = `gray:${filePath}:${TEX_SIZE}`;
-  if (textureBufferCache.has(key)) return textureBufferCache.get(key);
-  const { data } = await sharp(filePath)
-    .resize(TEX_SIZE, TEX_SIZE, { fit: 'cover' })
-    .greyscale()
-    .raw()
-    .toBuffer({ resolveWithObject: true });
-  textureBufferCache.set(key, data);
-  return data;
+function hashString(str) {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function hash2Periodic(ix, iy, periodX, periodY, seed) {
+  const x = ((ix % periodX) + periodX) % periodX;
+  const y = ((iy % periodY) + periodY) % periodY;
+  let h = (x * 374761393 + y * 668265263 + seed * 2246822519) >>> 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0;
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
+}
+
+function smoothstep(t) {
+  return t * t * (3 - 2 * t);
+}
+
+/**
+ * Generates a tileable grid of periodic smooth value noise into target Float32Array.
+ */
+function addPeriodicOctave(dst, size, freqX, freqY, weight, seed) {
+  const invSize = 1 / size;
+  const table = new Float32Array(freqX * freqY);
+  for (let gy = 0; gy < freqY; gy++) {
+    const row = gy * freqX;
+    for (let gx = 0; gx < freqX; gx++) {
+      table[row + gx] = hash2Periodic(gx, gy, freqX, freqY, seed);
+    }
+  }
+
+  for (let y = 0; y < size; y++) {
+    const fy = y * invSize * freqY;
+    const y0 = Math.floor(fy) % freqY;
+    const y1 = (y0 + 1) % freqY;
+    const ty = smoothstep(fy - Math.floor(fy));
+    const r0 = y0 * freqX;
+    const r1 = y1 * freqX;
+    const dstRow = y * size;
+
+    for (let x = 0; x < size; x++) {
+      const fx = x * invSize * freqX;
+      const x0 = Math.floor(fx) % freqX;
+      const x1 = (x0 + 1) % freqX;
+      const tx = smoothstep(fx - Math.floor(fx));
+
+      const v00 = table[r0 + x0];
+      const v10 = table[r0 + x1];
+      const v01 = table[r1 + x0];
+      const v11 = table[r1 + x1];
+
+      const a = v00 + (v10 - v00) * tx;
+      const b = v01 + (v11 - v01) * tx;
+      dst[dstRow + x] += (a + (b - a) * ty) * weight;
+    }
+  }
+}
+
+/**
+ * Generates seamless [0..1] height field + [0..1] macro grime/tonal breakup buffer.
+ */
+function buildProceduralFields(pattern, size, seed) {
+  const height = new Float32Array(size * size);
+  const grime = new Float32Array(size * size);
+
+  // Macro tonal/grime breakup (always periodic low-frequency variation)
+  addPeriodicOctave(grime, size, 4, 4, 0.55, seed + 101);
+  addPeriodicOctave(grime, size, 8, 8, 0.30, seed + 202);
+  addPeriodicOctave(grime, size, 16, 16, 0.15, seed + 303);
+
+  if (pattern === 'orange_peel') {
+    // Classic powder-coated / cast-enamel micro-peel
+    addPeriodicOctave(height, size, 24, 24, 0.28, seed + 1);
+    addPeriodicOctave(height, size, 48, 48, 0.36, seed + 2);
+    addPeriodicOctave(height, size, 96, 96, 0.24, seed + 3);
+    addPeriodicOctave(height, size, 192, 192, 0.12, seed + 4);
+  } else if (pattern === 'sand_cast') {
+    // Deeper granular sand-cast iron surface
+    addPeriodicOctave(height, size, 16, 16, 0.24, seed + 11);
+    addPeriodicOctave(height, size, 40, 40, 0.28, seed + 12);
+    addPeriodicOctave(height, size, 88, 88, 0.26, seed + 13);
+    addPeriodicOctave(height, size, 180, 180, 0.22, seed + 14);
+    for (let i = 0; i < height.length; i++) {
+      // Slightly sharpen pits for realistic cast iron look
+      height[i] = Math.pow(Math.min(1, Math.max(0, height[i])), 1.28);
+    }
+  } else if (pattern === 'brushed_linear') {
+    // Crisp anisotropic horizontal brushed stainless streaks
+    addPeriodicOctave(height, size, 4, 128, 0.34, seed + 21);
+    addPeriodicOctave(height, size, 8, 256, 0.38, seed + 22);
+    addPeriodicOctave(height, size, 12, 384, 0.20, seed + 23);
+    addPeriodicOctave(height, size, 32, 32, 0.08, seed + 24);
+  } else if (pattern === 'bead_blast') {
+    // Uniform satin micro-dimpled bead-blasted aluminum / textured nylon
+    addPeriodicOctave(height, size, 32, 32, 0.18, seed + 31);
+    addPeriodicOctave(height, size, 96, 96, 0.34, seed + 32);
+    addPeriodicOctave(height, size, 224, 224, 0.32, seed + 33);
+    addPeriodicOctave(height, size, 320, 320, 0.16, seed + 34);
+  } else if (pattern === 'rubber_stipple') {
+    // High-frequency crisp vulcanized elastomer stipple
+    addPeriodicOctave(height, size, 24, 24, 0.14, seed + 41);
+    addPeriodicOctave(height, size, 80, 80, 0.36, seed + 42);
+    addPeriodicOctave(height, size, 192, 192, 0.32, seed + 43);
+    addPeriodicOctave(height, size, 320, 320, 0.18, seed + 44);
+  } else if (pattern === 'lathe_rings') {
+    // Fine turned machining grooves for brass/bronze bushings & valves
+    const twoPi = Math.PI * 2;
+    const ringsA = 96;
+    const ringsB = 192;
+    for (let y = 0; y < size; y++) {
+      const v = y / size;
+      const groove = 0.5 + 0.34 * Math.sin(v * twoPi * ringsA) + 0.16 * Math.sin(v * twoPi * ringsB + 1.3);
+      const row = y * size;
+      for (let x = 0; x < size; x++) height[row + x] = groove * 0.65;
+    }
+    addPeriodicOctave(height, size, 16, 128, 0.23, seed + 51);
+    addPeriodicOctave(height, size, 32, 256, 0.12, seed + 52);
+  } else if (pattern === 'wire_rib') {
+    // Enameled copper winding parallel wire ribs
+    const twoPi = Math.PI * 2;
+    const turns = 64;
+    for (let y = 0; y < size; y++) {
+      const v = y / size;
+      const wave = Math.abs(Math.sin(v * Math.PI * turns));
+      const rib = Math.pow(wave, 0.55); // rounded wire profile with crisp groove valleys
+      const row = y * size;
+      for (let x = 0; x < size; x++) height[row + x] = rib * 0.82;
+    }
+    addPeriodicOctave(height, size, 8, 64, 0.12, seed + 61);
+    addPeriodicOctave(height, size, 32, 32, 0.06, seed + 62);
+  } else if (pattern === 'polish_micro') {
+    // Mirror chrome ultra-fine micro-scratches
+    addPeriodicOctave(height, size, 6, 96, 0.30, seed + 71);
+    addPeriodicOctave(height, size, 16, 192, 0.25, seed + 72);
+    addPeriodicOctave(height, size, 64, 64, 0.45, seed + 73);
+  }
+
+  // Normalize height cleanly to [0, 1]
+  let hMin = Infinity, hMax = -Infinity;
+  for (let i = 0; i < height.length; i++) {
+    if (height[i] < hMin) hMin = height[i];
+    if (height[i] > hMax) hMax = height[i];
+  }
+  const hSpan = hMax - hMin || 1;
+  for (let i = 0; i < height.length; i++) {
+    height[i] = (height[i] - hMin) / hSpan;
+  }
+
+  // Normalize grime cleanly to [0, 1]
+  let gMin = Infinity, gMax = -Infinity;
+  for (let i = 0; i < grime.length; i++) {
+    if (grime[i] < gMin) gMin = grime[i];
+    if (grime[i] > gMax) gMax = grime[i];
+  }
+  const gSpan = gMax - gMin || 1;
+  for (let i = 0; i < grime.length; i++) {
+    grime[i] = (grime[i] - gMin) / gSpan;
+  }
+
+  return { height, grime };
+}
+
+const bakedTextureCache = new Map();
+const sharedFieldCache = new Map();
+
+function getPatternFields(pattern, size) {
+  const key = `${pattern}:${size}`;
+  if (sharedFieldCache.has(key)) return sharedFieldCache.get(key);
+  const fields = buildProceduralFields(pattern, size, hashString(pattern));
+  sharedFieldCache.set(key, fields);
+  return fields;
 }
 
 async function getBakedTexturesForPreset(preset) {
-  if (!preset.tex || !TEX_PATHS[preset.tex]) return null;
-  const paths = TEX_PATHS[preset.tex];
-  const out = {};
+  if (!preset.pattern) return null;
+  const size = preset.hero ? HERO_SIZE : STD_SIZE;
+  const cacheKey = `${preset.key}:${size}`;
+  if (bakedTextureCache.has(cacheKey)) return bakedTextureCache.get(cacheKey);
 
-  // 1. Clean tinted BaseColor JPEG (sRGB) driven by real ambientCG luminance variation ONLY
-  //    (zero foreign logos/rust patches — pure subtle micro-grain variation over authentic OEM color!)
-  if (paths.rough) {
-    const cKey = `base:${preset.key}:${TEX_SIZE}`;
-    if (!textureBufferCache.has(cKey)) {
-      const grain = await getRawGrayBuffer(paths.rough);
-      const [tr, tg, tb] = preset.color;
-      const outRgb = Buffer.allocUnsafe(TEX_SIZE * TEX_SIZE * 3);
+  const { height, grime } = getPatternFields(preset.pattern, size);
+  const pxCount = size * size;
 
-      // Compute mean grain luminance so color stays accurately centered on target OEM shade
-      let sum = 0;
-      for (let i = 0; i < grain.length; i++) sum += grain[i];
-      const mean = sum / grain.length / 255 || 0.5;
-      const grainAmp = preset.tex === 'rubber' ? 0.16 : 0.22;
+  // 1. BaseColor (sRGB JPEG q=88, 4:4:4): OEM hue + tonal breakup + subtle grime darkening
+  const baseRgb = Buffer.allocUnsafe(pxCount * 3);
+  const [tr, tg, tb] = preset.color;
+  const colorAmp = preset.colorAmp ?? 0.14;
+  const grimeAmp = preset.grimeAmp ?? 0.10;
+  for (let i = 0; i < pxCount; i++) {
+    const h = height[i];
+    const g = grime[i];
+    // Subtle dark oil/dirt tint in recessed pores (lower height + higher grime mask)
+    const dirt = (1 - h) * g * grimeAmp;
+    const micro = 1 + (h - 0.5) * colorAmp + (g - 0.5) * grimeAmp * 0.65 - dirt;
+    const idx = i * 3;
+    // Slight warm-brown oxide shift in grime zones for realistic factory patina
+    baseRgb[idx] = Math.round(Math.min(1, Math.max(0, tr * micro + dirt * 0.04)) * 255);
+    baseRgb[idx + 1] = Math.round(Math.min(1, Math.max(0, tg * micro + dirt * 0.025)) * 255);
+    baseRgb[idx + 2] = Math.round(Math.min(1, Math.max(0, tb * micro)) * 255);
+  }
+  const baseColor = await sharp(baseRgb, { raw: { width: size, height: size, channels: 3 } })
+    .jpeg({ quality: 88, chromaSubsampling: '4:4:4', mozjpeg: true })
+    .toBuffer();
 
-      for (let i = 0; i < TEX_SIZE * TEX_SIZE; i++) {
-        const g = grain[i] / 255;
-        const factor = 1 + (g - mean) * grainAmp * 2.2;
-        const idx = i * 3;
-        outRgb[idx] = Math.round(Math.min(1, Math.max(0, tr * factor)) * 255);
-        outRgb[idx + 1] = Math.round(Math.min(1, Math.max(0, tg * factor)) * 255);
-        outRgb[idx + 2] = Math.round(Math.min(1, Math.max(0, tb * factor)) * 255);
+  // 2. Packed ORM (linear JPEG q=86, 4:4:4):
+  //    R = Occlusion (crevice darkening derived from height valleys, 0.66..1.0)
+  //    G = Roughness (higher roughness inside pores/grime, strictly within [rMin, rMax])
+  //    B = Metallic (strictly constant preset.metallic; 1.0 bare metals, 0.0 paint/rubber)
+  const ormRgb = Buffer.allocUnsafe(pxCount * 3);
+  const metalByte = Math.round(Math.min(1, Math.max(0, preset.metallic)) * 255);
+  const aoSpan = 0.34;
+  for (let i = 0; i < pxCount; i++) {
+    const h = height[i];
+    const g = grime[i];
+    const ao = 1 - Math.pow(1 - h, 1.35) * aoSpan;
+    // Valleys and grime spots scatter light slightly rougher than raised polished ridges
+    const rMix = Math.min(1, Math.max(0, (1 - h) * 0.62 + g * 0.38));
+    const rVal = preset.rMin + rMix * (preset.rMax - preset.rMin);
+    const idx = i * 3;
+    ormRgb[idx] = Math.round(Math.min(1, Math.max(0.55, ao)) * 255);
+    ormRgb[idx + 1] = Math.round(Math.min(1, Math.max(0.03, rVal)) * 255);
+    ormRgb[idx + 2] = metalByte;
+  }
+  const orm = await sharp(ormRgb, { raw: { width: size, height: size, channels: 3 } })
+    .jpeg({ quality: 86, chromaSubsampling: '4:4:4' })
+    .toBuffer();
+
+  // 3. Tangent-Space OpenGL Normal Map (linear JPEG q=92, 4:4:4):
+  //    Periodic Sobel gradient so seams NEVER appear across box-projected edges
+  const normalCacheKey = `norm:${preset.pattern}:${preset.normalStrength}:${size}`;
+  let normal = bakedTextureCache.get(normalCacheKey);
+  if (!normal) {
+    const normRgb = Buffer.allocUnsafe(pxCount * 3);
+    const strength = preset.normalStrength ?? 2.0;
+    for (let y = 0; y < size; y++) {
+      const ym = ((y - 1 + size) % size) * size;
+      const yc = y * size;
+      const yp = ((y + 1) % size) * size;
+      for (let x = 0; x < size; x++) {
+        const xm = (x - 1 + size) % size;
+        const xp = (x + 1) % size;
+
+        const tl = height[ym + xm], tc = height[ym + x], tr2 = height[ym + xp];
+        const ml = height[yc + xm], mr = height[yc + xp];
+        const bl = height[yp + xm], bc = height[yp + x], br = height[yp + xp];
+
+        // OpenGL tangent-space convention: +X right, +Y up, +Z out
+        const dx = (tr2 + 2 * mr + br - (tl + 2 * ml + bl)) * 0.25 * strength;
+        const dy = (tl + 2 * tc + tr2 - (bl + 2 * bc + br)) * 0.25 * strength;
+        let nx = -dx;
+        let ny = -dy;
+        let nz = 1.0;
+        const invLen = 1.0 / Math.sqrt(nx * nx + ny * ny + nz * nz);
+        nx *= invLen;
+        ny *= invLen;
+        nz *= invLen;
+
+        const idx = (yc + x) * 3;
+        normRgb[idx] = Math.round((nx * 0.5 + 0.5) * 255);
+        normRgb[idx + 1] = Math.round((ny * 0.5 + 0.5) * 255);
+        normRgb[idx + 2] = Math.round((nz * 0.5 + 0.5) * 255);
       }
-
-      const jpg = await sharp(outRgb, { raw: { width: TEX_SIZE, height: TEX_SIZE, channels: 3 } })
-        .jpeg({ quality: 86, mozjpeg: true })
-        .toBuffer();
-      textureBufferCache.set(cKey, jpg);
     }
-    out.baseColor = textureBufferCache.get(cKey);
+    normal = await sharp(normRgb, { raw: { width: size, height: size, channels: 3 } })
+      .jpeg({ quality: 92, chromaSubsampling: '4:4:4' })
+      .toBuffer();
+    bakedTextureCache.set(normalCacheKey, normal);
   }
 
-  // 2. Packed ORM JPEG (linear): R = 255 (neutral AO), G = Roughness remapped, B = Metallic
-  if (paths.rough) {
-    const oKey = `orm:${preset.key}:${TEX_SIZE}`;
-    if (!textureBufferCache.has(oKey)) {
-      const roughData = await getRawGrayBuffer(paths.rough);
-      const orm = Buffer.allocUnsafe(TEX_SIZE * TEX_SIZE * 3);
-
-      for (let i = 0; i < TEX_SIZE * TEX_SIZE; i++) {
-        const rn = roughData[i] / 255;
-        const rVal = preset.rMin + rn * (preset.rMax - preset.rMin);
-        const idx = i * 3;
-        orm[idx] = 255;
-        orm[idx + 1] = Math.round(Math.min(1, Math.max(0.03, rVal)) * 255);
-        orm[idx + 2] = Math.round(Math.min(1, Math.max(0, preset.metallic)) * 255);
-      }
-
-      const jpg = await sharp(orm, { raw: { width: TEX_SIZE, height: TEX_SIZE, channels: 3 } })
-        .jpeg({ quality: 84 })
-        .toBuffer();
-      textureBufferCache.set(oKey, jpg);
-    }
-    out.orm = textureBufferCache.get(oKey);
-  }
-
-  // 3. NormalGL JPEG (linear) — clean micro-grain bump
-  if (paths.normal && preset.normalScale > 0) {
-    const nKey = `norm:${preset.tex}:${TEX_SIZE}`;
-    if (!textureBufferCache.has(nKey)) {
-      const jpg = await sharp(paths.normal)
-        .resize(TEX_SIZE, TEX_SIZE, { fit: 'cover' })
-        .removeAlpha()
-        .jpeg({ quality: 86 })
-        .toBuffer();
-      textureBufferCache.set(nKey, jpg);
-    }
-    out.normal = textureBufferCache.get(nKey);
-  }
-
+  const out = { baseColor, orm, normal, size, normalCacheKey };
+  bakedTextureCache.set(cacheKey, out);
   return out;
 }
 
@@ -410,17 +810,22 @@ function computeModelMaxExtent(doc) {
   return Math.max(maxX - minX, maxY - minY, maxZ - minZ, 0.5);
 }
 
+function setRepeatWrap(texInfo) {
+  if (!texInfo) return;
+  texInfo.setWrapS(REPEAT_WRAP);
+  texInfo.setWrapT(REPEAT_WRAP);
+}
+
 async function upgradeModel(fileName) {
   const srcModel = path.join(MODELS_DIR, fileName);
   const origModel = path.join(ORIG_DIR, fileName);
   if (!fs.existsSync(origModel)) fs.copyFileSync(srcModel, origModel);
 
-  const io = new NodeIO().registerExtensions([KHRMaterialsClearcoat]);
+  const io = new NodeIO(); // Pure standard glTF 2.0 metallicRoughness — zero extra extensions!
   const doc = await io.read(origModel);
-  const clearcoatExt = doc.createExtension(KHRMaterialsClearcoat);
 
   const maxExtent = computeModelMaxExtent(doc);
-  const tileSize = maxExtent * 0.22;
+  const tileSize = maxExtent * TILE_SCALE;
 
   const meshToNodeName = new Map();
   for (const node of doc.getRoot().listNodes()) {
@@ -438,6 +843,11 @@ async function upgradeModel(fileName) {
     return t;
   }
 
+  let boundAoCount = 0;
+  let boundMrCount = 0;
+  let boundNormCount = 0;
+  let boundColCount = 0;
+
   async function getOrCreateMaterial(rawName) {
     const preset = classifyPart(rawName, fileName);
     if (matCache.has(preset.key)) return matCache.get(preset.key);
@@ -448,34 +858,41 @@ async function upgradeModel(fileName) {
     if (baked?.baseColor) {
       mat.setBaseColorFactor([1, 1, 1, preset.alpha]);
       mat.setBaseColorTexture(getOrCreateTex(`${preset.key}_base`, baked.baseColor));
+      setRepeatWrap(mat.getBaseColorTextureInfo());
+      boundColCount++;
     } else {
       mat.setBaseColorFactor([preset.color[0], preset.color[1], preset.color[2], preset.alpha]);
     }
 
     if (baked?.orm) {
+      const ormTex = getOrCreateTex(`${preset.key}_orm`, baked.orm);
+      // Lock glTF factors to 1.0 so baked Metallic (B) & Roughness (G) maps are never washed out!
       mat.setMetallicFactor(1.0);
       mat.setRoughnessFactor(1.0);
-      mat.setMetallicRoughnessTexture(getOrCreateTex(`${preset.key}_orm`, baked.orm));
+      mat.setMetallicRoughnessTexture(ormTex);
+      setRepeatWrap(mat.getMetallicRoughnessTextureInfo());
+      boundMrCount++;
+
+      // Bind crevice Ambient Occlusion (R channel of the SAME ORM texture — zero extra bytes!)
+      mat.setOcclusionTexture(ormTex);
+      mat.setOcclusionStrength(preset.aoStrength ?? 0.65);
+      setRepeatWrap(mat.getOcclusionTextureInfo());
+      boundAoCount++;
     } else {
       mat.setMetallicFactor(preset.metallic);
       mat.setRoughnessFactor((preset.rMin + preset.rMax) / 2);
     }
 
     if (baked?.normal) {
-      mat.setNormalTexture(getOrCreateTex(`${preset.tex}_normal`, baked.normal));
-      mat.setNormalScale(preset.normalScale);
+      mat.setNormalTexture(getOrCreateTex(`${preset.pattern}_${baked.size}_normal`, baked.normal));
+      mat.setNormalScale(1.0); // Full tangent-space gradient baked cleanly from height field
+      setRepeatWrap(mat.getNormalTextureInfo());
+      boundNormCount++;
     }
 
     if (preset.alpha < 1) {
       mat.setAlphaMode('BLEND');
       mat.setDoubleSided(true);
-    }
-
-    if (preset.clearcoat > 0) {
-      const cc = clearcoatExt.createClearcoat()
-        .setClearcoatFactor(preset.clearcoat)
-        .setClearcoatRoughnessFactor(0.16);
-      mat.setExtension('KHR_materials_clearcoat', cc);
     }
 
     matCache.set(preset.key, mat);
@@ -494,8 +911,8 @@ async function upgradeModel(fileName) {
     }
   }
 
-  // Fix Engine-X CAD overlap: offset MACHINE-003 Belt guard outward (-X) so flywheel fan pulley,
-  // motor pulley, and V-belt spin cleanly with ~14 mm clearance instead of clipping through the guard.
+  // Preserve Engine-X CAD overlap fix: offset MACHINE-003 Belt guard outward (-X) so flywheel
+  // fan pulley, motor pulley, and V-belt spin cleanly with ~14 mm clearance.
   if (fileName === 'rotary_screw_compressor.glb') {
     for (const node of doc.getRoot().listNodes()) {
       if ((node.getName() || '').toLowerCase() === 'belt guard') {
@@ -505,8 +922,22 @@ async function upgradeModel(fileName) {
     }
   }
 
+  // Dispose unused original materials & strip any leftover unsupported extensions
   for (const oldMat of doc.getRoot().listMaterials()) {
     if (!matCache.has(oldMat.getName().replace(/^PBR_/, ''))) oldMat.dispose();
+  }
+  for (const ext of doc.getRoot().listExtensionsUsed()) {
+    ext.dispose();
+  }
+
+  const origMb = (fs.statSync(origModel).size / 1024 / 1024).toFixed(2);
+  if (DRY_RUN) {
+    console.log(
+      `[DRY-RUN] ${fileName.padEnd(30)} orig=${origMb} MB | UV=${uvCount}/${primCount} | ` +
+        `MAT=${matCache.size} | TEX=${doc.getRoot().listTextures().length} | ` +
+        `COL=${boundColCount} MR=${boundMrCount} AO=${boundAoCount} NRM=${boundNormCount}`
+    );
+    return;
   }
 
   fs.mkdirSync(OUT_BACKUP_DIR, { recursive: true });
@@ -514,11 +945,11 @@ async function upgradeModel(fileName) {
   await io.write(backupOut, doc);
   fs.copyFileSync(backupOut, srcModel);
 
-  const origMb = (fs.statSync(origModel).size / 1024 / 1024).toFixed(2);
   const newMb = (fs.statSync(srcModel).size / 1024 / 1024).toFixed(2);
   console.log(
-    `[CLEAN PBR] ${fileName.padEnd(30)} ${origMb} -> ${newMb} MB | UV=${uvCount}/${primCount} | ` +
-      `MAT=${matCache.size} | TEX=${doc.getRoot().listTextures().length}`
+    `[4CH PBR] ${fileName.padEnd(30)} ${origMb} -> ${newMb} MB | UV=${uvCount}/${primCount} | ` +
+      `MAT=${matCache.size} | TEX=${doc.getRoot().listTextures().length} | ` +
+      `COL=${boundColCount} MR=${boundMrCount} AO=${boundAoCount} NRM=${boundNormCount}`
   );
 }
 
@@ -528,9 +959,15 @@ async function main() {
     .filter((f) => f.endsWith('.glb') && !f.includes('_legacy'))
     .sort();
 
-  console.log(`Baking clean OEM PBR textures (${TEX_SIZE}px JPEG, NO PaintedMetal015/"SECTOR 4B") for ${files.length} GLBs...\n`);
+  console.log(
+    `Baking 4-channel procedural glTF 2.0 PBR textures ` +
+      `(std=${STD_SIZE}px, hero=${HERO_SIZE}px, tile=${TILE_SCALE}, 4:4:4 JPEG, pure metallicRoughness) ` +
+      `for ${files.length} GLBs...\n`
+  );
+  const t0 = Date.now();
   for (const f of files) await upgradeModel(f);
-  console.log('\nDone! Every machine now has distinct clean OEM colors + authentic material finishes.');
+  const sec = ((Date.now() - t0) / 1000).toFixed(1);
+  console.log(`\nDone in ${sec}s! All machines upgraded with crisp 4-channel PBR maps (Three.js & Unity glTFast ready).`);
 }
 
 main().catch((err) => {
