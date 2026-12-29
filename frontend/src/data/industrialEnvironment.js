@@ -50,6 +50,30 @@ function makeConcreteTexture() {
   return tex;
 }
 
+/**
+ * Radial alpha-feather mask keeping the inner concrete bay (OSHA border, grate, bollards,
+ * MCC cabinet, and anchored pipes) crisp while melting the outer perimeter smoothly into
+ * the ground-projected warehouse floor with zero hard slab cliff.
+ */
+function makePadAlphaMask() {
+  const size = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  const cx = size / 2;
+  const grad = ctx.createRadialGradient(cx, cx, size * 0.28, cx, cx, size * 0.495);
+  grad.addColorStop(0.0, '#ffffff');
+  grad.addColorStop(0.45, '#ffffff');
+  grad.addColorStop(0.75, '#7f7f7f');
+  grad.addColorStop(1.0, '#000000');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, size, size);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.needsUpdate = true;
+  return tex;
+}
+
 function makeBeltTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = 256;
@@ -234,14 +258,24 @@ function addSafetyBollard(parent, x, z, floorY) {
 
 function buildBayShell(group, floorY, texturesToDispose) {
   const concreteTex = makeConcreteTexture();
-  texturesToDispose.push(concreteTex);
+  const padAlpha = makePadAlphaMask();
+  texturesToDispose.push(concreteTex, padAlpha);
 
-  // Concrete equipment pad
+  // Seamless radial-feathered concrete floor pad (zero hard slab cliff)
   const pad = new THREE.Mesh(
-    new THREE.BoxGeometry(8.8, 0.08, 7.4),
-    stdMat(0xd6d2c6, 0.04, 0.92, { map: concreteTex })
+    new THREE.PlaneGeometry(10.6, 9.6),
+    stdMat(0xdcd8cc, 0.04, 0.9, {
+      map: concreteTex,
+      alphaMap: padAlpha,
+      transparent: true,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1
+    })
   );
-  pad.position.set(0, floorY - 0.04, -0.35);
+  pad.rotation.x = -Math.PI / 2;
+  pad.position.set(0, floorY + 0.001, -0.35);
   pad.receiveShadow = true;
   group.add(pad);
 

@@ -15,10 +15,10 @@ import { getActiveBeat } from '../data/stepChoreography.js';
 import { createIndustrialEnvironment } from '../data/industrialEnvironment.js';
 
 const HDRI_PATHS = {
-  studio: '/assets/hdri/machine_shop_02_1k.hdr',
-  shopfloor: '/assets/hdri/machine_shop_02_1k.hdr',
+  studio: '/assets/hdri/studio_small_09_1k.hdr',
+  shopfloor: '/assets/hdri/studio_small_09_1k.hdr',
   daylight: '/assets/hdri/sunflowers_puresky_1k.hdr',
-  darkbay: '/assets/hdri/machine_shop_02_1k.hdr'
+  darkbay: '/assets/hdri/studio_small_09_1k.hdr'
 };
 
 /**
@@ -173,7 +173,7 @@ export default function InductionMotor3DViewer({
     const width = container.clientWidth || 640;
     const height = container.clientHeight || 420;
 
-    const camera = new THREE.PerspectiveCamera(40, width / height, 0.05, 100);
+    const camera = new THREE.PerspectiveCamera(40, width / height, 0.05, 160);
     camera.position.set(2.8, 1.9, 3.2);
 
     const renderer = new THREE.WebGLRenderer({
@@ -207,12 +207,102 @@ export default function InductionMotor3DViewer({
     let activeEnvUrl = '';
     scene.environment = fallbackEnvRT.texture;
 
+    // Clean bright daylight studio dome + seamless horizon floor (no stretched HDRI backdrop!)
+    // Real HDRI (studio_small_09_1k.hdr) is used strictly for crisp PBR reflections on metals.
+    const FLOOR_Y = -0.95;
+    const daylightFog = new THREE.FogExp2(0xedeae2, 0.032);
+    const bayBgColor = new THREE.Color(0xedeae2);
+    const studioBgColor = new THREE.Color(0xf5f1e8);
+    let studioDome = null;
+    let studioDomeGeo = null;
+    let studioDomeMat = null;
+    let horizonFloor = null;
+    let horizonFloorGeo = null;
+    let horizonFloorMat = null;
+
+    if (!transparentBackground) {
+      // Soft bright daylight gradient dome (#e8e4da warm stone horizon -> #faf8f3 clean top)
+      studioDomeGeo = new THREE.SphereGeometry(75, 32, 24);
+      studioDomeMat = new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        depthWrite: false,
+        fog: false,
+        uniforms: {
+          uHorizon: { value: new THREE.Color(0xedeae2) },
+          uTop: { value: new THREE.Color(0xfbfaf6) }
+        },
+        vertexShader: /* glsl */ `
+          varying vec3 vDir;
+          void main() {
+            vDir = normalize(position);
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform vec3 uHorizon;
+          uniform vec3 uTop;
+          varying vec3 vDir;
+          void main() {
+            float t = pow(clamp(vDir.y, 0.0, 1.0), 0.55);
+            vec3 col = mix(uHorizon, uTop, t);
+            gl_FragColor = vec4(col, 1.0);
+            #include <tonemapping_fragment>
+            #include <colorspace_fragment>
+          }
+        `
+      });
+      studioDome = new THREE.Mesh(studioDomeGeo, studioDomeMat);
+      studioDome.name = 'studio_gradient_dome';
+      studioDome.frustumCulled = false;
+      studioDome.renderOrder = -10;
+      scene.add(studioDome);
+
+      // Seamless infinite-look matte architectural floor for Bay mode (fades softly into daylight fog)
+      horizonFloorGeo = new THREE.CircleGeometry(65, 64);
+      horizonFloorMat = new THREE.MeshStandardMaterial({
+        color: 0xe2ddd2,
+        metalness: 0.0,
+        roughness: 0.94
+      });
+      horizonFloor = new THREE.Mesh(horizonFloorGeo, horizonFloorMat);
+      horizonFloor.rotation.x = -Math.PI / 2;
+      horizonFloor.position.y = FLOOR_Y - 0.004;
+      horizonFloor.receiveShadow = true;
+      horizonFloor.visible = Boolean(stateRef.current.showEnvironment);
+      scene.add(horizonFloor);
+    }
+
+    const syncBackdrop = (showBay) => {
+      if (transparentBackground) {
+        scene.background = null;
+        scene.fog = null;
+        if (studioDome) studioDome.visible = false;
+        if (horizonFloor) horizonFloor.visible = false;
+        return;
+      }
+      if (studioDome) studioDome.visible = true;
+      if (showBay) {
+        scene.fog = daylightFog;
+        scene.background = bayBgColor;
+        if (horizonFloor) horizonFloor.visible = true;
+      } else {
+        scene.fog = null;
+        scene.background = studioBgColor;
+        if (horizonFloor) horizonFloor.visible = false;
+      }
+    };
+    syncBackdrop(Boolean(stateRef.current.showEnvironment));
+
     const applyEnvironment = (presetKey) => {
       const targetUrl = HDRI_PATHS[presetKey] || HDRI_PATHS.studio;
-      if (targetUrl === activeEnvUrl) return;
+      if (targetUrl === activeEnvUrl) {
+        syncBackdrop(Boolean(stateRef.current.showEnvironment));
+        return;
+      }
       activeEnvUrl = targetUrl;
       if (hdriCache.has(targetUrl)) {
         scene.environment = hdriCache.get(targetUrl).texture;
+        syncBackdrop(Boolean(stateRef.current.showEnvironment));
         return;
       }
       if (hdriPending.has(targetUrl)) return;
@@ -706,6 +796,7 @@ export default function InductionMotor3DViewer({
     controls.enablePan = true;
     controls.minDistance = 1.1;
     controls.maxDistance = 9.0;
+    controls.maxPolarAngle = Math.PI * 0.485;
     controls.autoRotate = stateRef.current.autoRotate;
     controls.autoRotateSpeed = 1.6;
     controlsRef.current = controls;
@@ -959,7 +1050,8 @@ export default function InductionMotor3DViewer({
       // Smooth explode transition + one-shot 3/4 wide camera pull-back so all layers separate cleanly
       const desiredExplode = effectiveExplode || anim === 'EXPLODE_INTERNAL_CORE' ? 1 : 0;
 
-      // Toggle connected open industrial bay vs bare reference grid & drive live wire/pipe pulses
+      // Toggle connected open industrial bay vs bright studio dome & drive live wire/pipe pulses
+      syncBackdrop(Boolean(renderEnv));
       if (grid) {
         grid.visible = !renderEnv;
       }
@@ -1389,6 +1481,10 @@ export default function InductionMotor3DViewer({
       fallbackEnvRT.dispose();
       hdriCache.forEach((rt) => rt.dispose());
       hdriCache.clear();
+      studioDomeGeo?.dispose();
+      studioDomeMat?.dispose();
+      horizonFloorGeo?.dispose();
+      horizonFloorMat?.dispose();
       pmremGenerator.dispose();
       renderer.dispose();
       if (renderer.domElement.parentNode === container) {
