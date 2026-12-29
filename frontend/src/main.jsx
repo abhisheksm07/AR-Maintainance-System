@@ -9,7 +9,6 @@ import './styles/pages.css';
 import './styles/workflows.css';
 import './styles/ar.css';
 import './styles/responsive.css';
-import './styles/assist.css';
 import './styles/fixes.css';
 import './styles/cockpit.css';
 
@@ -25,6 +24,9 @@ ReactDOM.createRoot(document.getElementById('root')).render(
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch(() => {});
+    navigator.serviceWorker
+      .getRegistration()
+      .then((registration) => registration?.update())
+      .catch(() => {});
   });
 }

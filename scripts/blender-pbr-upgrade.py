@@ -35,8 +35,10 @@ import sys
 
 try:
     import bpy  # type: ignore
+    import bmesh  # type: ignore
 except ImportError:
     bpy = None
+    bmesh = None
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 ROOT_DIR = os.path.abspath(os.path.join(SCRIPT_DIR, ".."))
@@ -116,6 +118,7 @@ def parse_args():
         "std_size": int(get_val("--size", "1024")),
         "hero_size": int(get_val("--hero-size", "2048")),
         "bevel_width": float(get_val("--bevel-width", "0.004")),
+        "bevel_segments": int(get_val("--bevel-segments", "2")),
         "auto_scale_bevel": "--no-auto-scale-bevel" not in argv,
         "edge_mode": get_val("--edge-mode", "bevel").lower(),
         "enable_edge_wear": "--no-edge-wear" not in argv,
@@ -146,7 +149,7 @@ def classify_part(raw_name, model_filename):
         return {"key": "fluid_cold", "color": (0.05, 0.66, 0.94, 0.62), "metallic": 0.0, "rough": 0.12, "bake": False}
     if any(k in n for k in ["hydraulic oil", "gear oil", "crankcase oil"]):
         return {"key": "fluid_oil", "color": (0.88, 0.60, 0.10, 0.72), "metallic": 0.0, "rough": 0.10, "bake": False}
-    if any(k in n for k in ["sight glass", "gauge"]):
+    if "sight glass" in n:
         return {"key": "glass", "color": (0.86, 0.94, 1.0, 0.34), "metallic": 0.0, "rough": 0.05, "bake": False}
 
     # Solid industrial materials
@@ -160,20 +163,25 @@ def classify_part(raw_name, model_filename):
             "key": "inconel_cast", "color": (0.34, 0.22, 0.17, 1.0), "metallic": 0.72, "rough": 0.72,
             "rough_var": 0.12, "noise_scale": 45.0, "bump_str": 0.36, "edge_wear": 0.35, "hero": True, "bake": True,
         }
-    if any(k in n for k in ["turbine wheel", "turbine blade", "heat shield"]):
+    if any(k in n for k in ["turbine wheel", "turbine blade", "wastegate valve", "heat shield"]):
         return {
             "key": "inconel_machined", "color": (0.54, 0.46, 0.38, 1.0), "metallic": 0.95, "rough": 0.36,
             "rough_var": 0.09, "noise_scale": 80.0, "bump_str": 0.14, "edge_wear": 0.0, "hero": False, "bake": True,
         }
     if any(k in n for k in [
-        "journal bearing", "thrust bearing", "thrust washer", "yoke nut",
-        "backseat bushing", "banjo", "grease fitting", "safety valve", "check valve", "drain valve", "breather",
+        "journal bearing", "thrust bearing", "thrust washer", "thrust collar", "wear ring",
+        "yoke nut", "backseat bushing", "banjo", "grease fitting", "safety valve",
+        "check valve", "drain valve", "drain plug", "level plug", "breather",
+        "main output terminals", "pressure relief valve",
     ]):
         return {
             "key": "bronze_brass", "color": (0.82, 0.62, 0.24, 1.0), "metallic": 1.0, "rough": 0.28,
             "rough_var": 0.08, "noise_scale": 75.0, "bump_str": 0.14, "edge_wear": 0.0, "hero": False, "bake": True,
         }
-    if any(k in n for k in ["gasket", "seal", "packing", "hose", "belt", "spider", "wiper", "cable gland", "lining", "intake air filter"]):
+    if any(k in n for k in [
+        "gasket", "seal", "packing", "hose", "belt", "spider", "wiper",
+        "cable gland", "lining", "intake air filter", "terminal block",
+    ]):
         return {
             "key": "rubber_matte", "color": (0.10, 0.11, 0.13, 1.0), "metallic": 0.0, "rough": 0.90,
             "rough_var": 0.05, "noise_scale": 110.0, "bump_str": 0.26, "edge_wear": 0.0, "hero": False, "bake": True,
@@ -203,7 +211,11 @@ def classify_part(raw_name, model_filename):
             "key": "chrome_mirror", "color": (0.90, 0.92, 0.95, 1.0), "metallic": 1.0, "rough": 0.12,
             "rough_var": 0.04, "noise_scale": 90.0, "bump_str": 0.06, "edge_wear": 0.0, "hero": False, "bake": True,
         }
-    if any(k in n for k in ["bolt", "nut", "stud", "clamp", "screw"]):
+    if any(k in n for k in [
+        "bolt", "nut", "stud", "clamp", "screw",
+        "stator core", "exciter stator", "lifting eye", "lifting lug",
+        "rotating rectifier hub", "oil drain flange",
+    ]):
         return {
             "key": "fastener_dark_steel", "color": (0.34, 0.37, 0.42, 1.0), "metallic": 0.92, "rough": 0.42,
             "rough_var": 0.08, "noise_scale": 80.0, "bump_str": 0.15, "edge_wear": 0.0, "hero": False, "bake": True,
@@ -216,15 +228,22 @@ def classify_part(raw_name, model_filename):
         }
     if any(k in n for k in [
         "shaft", "stem", "gear", "pinion", "bearing", "key", "tie rod", "actuator rod",
-        "piston", "connecting rod", "valve spool", "heat transfer plate", "start plate",
-        "end plate", "carrying bar", "guiding bar", "compressor wheel", "compressor blade",
-        "splitter blade", "impeller", "rotor",
+        "piston", "connecting rod", "valve spool", "valve plate", "reed valve",
+        "heat transfer plate", "start plate", "end plate", "carrying bar", "guiding bar",
+        "compressor wheel", "compressor blade", "splitter blade", "impeller", "rotor",
+        "flexible coupling", "drive coupling", "coupling disc", "seat ring", "wedge (gate)",
+        "planet carrier", "planet pin", "pulley", "discharge tube", "unloader tube",
+        "suction pipe", "pressure pipe", "return pipe", "service (outlet) valve",
+        "pressure gauge", "level and temperature gauge",
     ]):
         return {
             "key": "stainless_machined", "color": (0.79, 0.82, 0.86, 1.0), "metallic": 1.0, "rough": 0.36,
             "rough_var": 0.08, "noise_scale": 95.0, "bump_str": 0.16, "edge_wear": 0.0, "hero": False, "bake": True,
         }
-    if any(k in n for k in ["compressor housing", "compressor inlet", "compressor backplate", "intercooler", "aftercooler", "manifold", "terminal box lid"]):
+    if any(k in n for k in [
+        "compressor housing", "compressor inlet", "compressor backplate",
+        "intercooler", "aftercooler", "manifold", "terminal box lid", "nameplate",
+    ]):
         return {
             "key": "aluminum_cast", "color": (0.72, 0.75, 0.79, 1.0), "metallic": 0.92, "rough": 0.44,
             "rough_var": 0.08, "noise_scale": 70.0, "bump_str": 0.20, "edge_wear": 0.0, "hero": False, "bake": True,
@@ -237,7 +256,7 @@ def classify_part(raw_name, model_filename):
     if any(k in n for k in [
         "air receiver", "oil tank", "separator", "end shield", "terminal box", "fan cover",
         "inspection cover", "bonnet", "yoke", "pressure plate", "bearing housing",
-    ]) or ("motor" in n and "casing" not in n and "housing" not in n):
+    ]) or ("motor" in n and "casing" not in n and "housing" not in n and "frame" not in n and "pulley" not in n):
         return {
             "key": f"accent_{slug}", "color": pal["accent"], "metallic": 0.0, "rough": 0.56,
             "rough_var": 0.09, "noise_scale": 55.0, "bump_str": 0.20, "edge_wear": 0.32, "hero": False, "bake": True,
@@ -279,8 +298,32 @@ def compute_bevel_width(obj, base_width, auto_scale):
     return min(base_width, max_dim * 0.08)
 
 
+def count_mesh_tris(obj):
+    if obj.type != "MESH" or not obj.data:
+        return 0
+    return sum(max(0, len(p.vertices) - 2) for p in obj.data.polygons)
+
+
 def apply_bevel_and_weighted_normal(obj, args):
-    """Adds non-destructive BEVEL + WEIGHTED_NORMAL so 90-degree CAD edges catch specular light."""
+    """Welds split glTF vertices, then adds non-destructive BEVEL + WEIGHTED_NORMAL."""
+    if obj.data.users > 1:
+        obj.data = obj.data.copy()
+
+    max_dim = max(obj.dimensions.x, obj.dimensions.y, obj.dimensions.z, 0.001)
+    is_mm = args["auto_scale_bevel"] and max_dim > 20.0
+
+    # glTF splits vertices along hard edges/UV seams; weld coincident vertices so BEVEL actually chamfers!
+    if bmesh is not None and len(obj.data.vertices) > 0:
+        bm = bmesh.new()
+        try:
+            bm.from_mesh(obj.data)
+            weld_dist = 0.01 if is_mm else 0.0001
+            bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=weld_dist)
+            bm.to_mesh(obj.data)
+            obj.data.update()
+        finally:
+            bm.free()
+
     bpy.ops.object.select_all(action="DESELECT")
     obj.select_set(True)
     bpy.context.view_layer.objects.active = obj
@@ -296,7 +339,7 @@ def apply_bevel_and_weighted_normal(obj, args):
 
     bevel = obj.modifiers.new(name="CadEdgeBevel", type="BEVEL")
     bevel.width = compute_bevel_width(obj, args["bevel_width"], args["auto_scale_bevel"])
-    bevel.segments = 2
+    bevel.segments = max(1, args["bevel_segments"])
     bevel.limit_method = "ANGLE"
     bevel.angle_limit = math.radians(30)
     bevel.use_clamp_overlap = True
@@ -307,8 +350,8 @@ def apply_bevel_and_weighted_normal(obj, args):
     return bevel.width
 
 
-def build_procedural_material(preset, args, bevel_radius):
-    """Builds the rich Cycles shader (noise breakup + bump + exposed bare-metal edge wear)."""
+def build_procedural_material(preset, args, bevel_radius, coord_scale=1.0):
+    """Builds the rich Cycles shader (unit-scaled noise breakup + bump + bare-metal edge wear)."""
     mat_name = f"PBR_{preset['key']}"
     if mat_name in bpy.data.materials:
         return bpy.data.materials[mat_name]
@@ -333,17 +376,22 @@ def build_procedural_material(preset, args, bevel_radius):
         return mat
 
     tex_coord = nt.nodes.new("ShaderNodeTexCoord")
+    coord_vec = nt.nodes.new("ShaderNodeVectorMath")
+    coord_vec.operation = "SCALE"
+    coord_vec.inputs["Scale"].default_value = coord_scale  # 0.001 for mm-scale Engine-X CAD!
+    nt.links.new(tex_coord.outputs["Object"], coord_vec.inputs[0])
+
     noise = nt.nodes.new("ShaderNodeTexNoise")
     noise.inputs["Scale"].default_value = preset["noise_scale"]
     noise.inputs["Detail"].default_value = 8.0
     noise.inputs["Roughness"].default_value = 0.62
-    nt.links.new(tex_coord.outputs["Object"], noise.inputs["Vector"])
+    nt.links.new(coord_vec.outputs["Vector"], noise.inputs["Vector"])
 
     # Macro grime / tonal breakup noise
     grime = nt.nodes.new("ShaderNodeTexNoise")
     grime.inputs["Scale"].default_value = max(6.0, preset["noise_scale"] * 0.14)
     grime.inputs["Detail"].default_value = 5.0
-    nt.links.new(tex_coord.outputs["Object"], grime.inputs["Vector"])
+    nt.links.new(coord_vec.outputs["Vector"], grime.inputs["Vector"])
 
     # Base color with subtle tonal breakup
     r, g, b, _ = preset["color"]
@@ -526,14 +574,30 @@ def bake_material_slot(objs, mat, preset, model_slug, args):
     img_normal = make_bake_image(f"{key}_normal", size, paths["normal"], non_color=True)
     img_ao = make_bake_image(f"{key}_ao", size, paths["ao"], non_color=True)
 
-    # 1. Base Color (color-only diffuse — zero direct/indirect lighting!)
+    # Helper: Cycles' DIFFUSE pass multiplies Base Color by (1 - Metallic), turning bare metals BLACK!
+    # Baking via ShaderNodeEmission bypasses metallic attenuation and preserves exact linear->sRGB F0 albedo.
+    def bake_socket_via_emit(src_socket, target_img):
+        emit = nt.nodes.new("ShaderNodeEmission")
+        if src_socket.is_linked:
+            nt.links.new(src_socket.links[0].from_socket, emit.inputs["Color"])
+        else:
+            val = src_socket.default_value
+            if isinstance(val, (int, float)):
+                emit.inputs["Color"].default_value = (val, val, val, 1.0)
+            else:
+                emit.inputs["Color"].default_value = tuple(val)
+        old_surf = out.inputs["Surface"].links[0].from_socket if out.inputs["Surface"].is_linked else None
+        nt.links.new(emit.outputs["Emission"], out.inputs["Surface"])
+        set_active_bake_target(mat, target_img)
+        bpy.ops.object.bake(type="EMIT", margin=margin)
+        target_img.save()
+        if old_surf is not None:
+            nt.links.new(old_surf, out.inputs["Surface"])
+        nt.nodes.remove(emit)
+
+    # 1. Base Color (EMIT proxy so metallic=1.0 metals bake true F0 color, never black!)
     scene.cycles.samples = 4
-    set_active_bake_target(mat, img_base)
-    scene.render.bake.use_pass_direct = False
-    scene.render.bake.use_pass_indirect = False
-    scene.render.bake.use_pass_color = True
-    bpy.ops.object.bake(type="DIFFUSE", margin=margin)
-    img_base.save()
+    bake_socket_via_emit(bsdf.inputs["Base Color"], img_base)
 
     # 2. Roughness (includes worn bare-metal smooth rims!)
     set_active_bake_target(mat, img_rough)
@@ -541,21 +605,7 @@ def bake_material_slot(objs, mat, preset, model_slug, args):
     img_rough.save()
 
     # 3. Metallic (EMIT proxy — Cycles has NO native METALLIC bake pass!)
-    emit = nt.nodes.new("ShaderNodeEmission")
-    met_in = bsdf.inputs["Metallic"]
-    if met_in.is_linked:
-        nt.links.new(met_in.links[0].from_socket, emit.inputs["Color"])
-    else:
-        mv = met_in.default_value
-        emit.inputs["Color"].default_value = (mv, mv, mv, 1.0)
-    old_surf = out.inputs["Surface"].links[0].from_socket if out.inputs["Surface"].is_linked else None
-    nt.links.new(emit.outputs["Emission"], out.inputs["Surface"])
-    set_active_bake_target(mat, img_metal)
-    bpy.ops.object.bake(type="EMIT", margin=margin)
-    img_metal.save()
-    if old_surf is not None:
-        nt.links.new(old_surf, out.inputs["Surface"])
-    nt.nodes.remove(emit)
+    bake_socket_via_emit(bsdf.inputs["Metallic"], img_metal)
 
     # 4. Tangent-space OpenGL Normal Map
     scene.cycles.samples = 8
@@ -617,13 +667,19 @@ def process_glb(src_path, args):
                 obj.location.x -= 52.0
 
     meshes = [o for o in bpy.context.scene.objects if o.type == "MESH"]
-    print(f"  Found {len(meshes)} meshes")
+    orig_tris = sum(count_mesh_tris(o) for o in meshes)
+    scene_max_dim = max(
+        (max(o.dimensions.x, o.dimensions.y, o.dimensions.z) for o in meshes),
+        default=1.0,
+    )
+    coord_scale = 0.001 if (args["auto_scale_bevel"] and scene_max_dim > 20.0) else 1.0
+    print(f"  Found {len(meshes)} meshes | ORIG_TRIS: {orig_tris} | maxDim: {scene_max_dim:.1f} | coordScale: {coord_scale}")
 
     slot_groups = {}  # mat_name -> (mat, preset, [objs])
     for obj in meshes:
         bevel_radius = apply_bevel_and_weighted_normal(obj, args)
         preset = classify_part(obj.name, filename)
-        mat = build_procedural_material(preset, args, bevel_radius)
+        mat = build_procedural_material(preset, args, bevel_radius, coord_scale=coord_scale)
         obj.data.materials.clear()
         obj.data.materials.append(mat)
         if preset["bake"]:
@@ -633,6 +689,16 @@ def process_glb(src_path, args):
     for mat_name, (mat, preset, objs) in slot_groups.items():
         pack_non_overlapping_uvs(objs)
         bake_material_slot(objs, mat, preset, slug, args)
+
+    # Evaluate modifier stack triangle count to confirm BEVEL actually added chamfers
+    depsgraph = bpy.context.evaluated_depsgraph_get()
+    baked_tris = 0
+    for obj in meshes:
+        eval_obj = obj.evaluated_get(depsgraph)
+        eval_mesh = eval_obj.to_mesh()
+        baked_tris += sum(max(0, len(p.vertices) - 2) for p in eval_mesh.polygons)
+        eval_obj.to_mesh_clear()
+    print(f"  GEOM_CHECK: ORIG_TRIS={orig_tris} -> BAKED_TRIS={baked_tris} (+{baked_tris - orig_tris})")
 
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.export_scene.gltf(
@@ -662,7 +728,8 @@ def main():
         if "_legacy" not in os.path.basename(f)
     )
     if args["only_model"]:
-        files = [f for f in files if os.path.basename(f) == args["only_model"]]
+        wanted = {m.strip() for m in args["only_model"].split(",") if m.strip()}
+        files = [f for f in files if os.path.basename(f) in wanted]
     if not files:
         print(f"No matching GLB files found in {args['input_dir']}.")
         return

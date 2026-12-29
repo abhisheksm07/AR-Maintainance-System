@@ -8,7 +8,7 @@ import {
   ScanLine,
   Search,
   Server,
-  Smartphone
+  Wrench
 } from 'lucide-react';
 import api from '../services/api.js';
 
@@ -203,8 +203,8 @@ export default function QRScannerPage() {
               ))}
             </ul>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginTop: '1.25rem' }}>
-              <Link to="/ar/MACHINE-001" className="btn btn-light btn-sm">
-                <Smartphone size={14} /> Open mobile WebAR
+              <Link to="/fixes" className="btn btn-light btn-sm">
+                <Wrench size={14} /> Open field assistance
               </Link>
               <Link to="/machines" className="btn btn-on-dark btn-sm">
                 Browse assets <ArrowRight size={14} />

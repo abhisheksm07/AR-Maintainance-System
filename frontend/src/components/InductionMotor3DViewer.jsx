@@ -349,7 +349,14 @@ export default function InductionMotor3DViewer({
     const arrowPool = new Map();
     const propsGroup = new THREE.Group();
     scene.add(propsGroup);
-    const choreoAnchor = new THREE.Vector3();
+    const machineBox = new THREE.Box3();
+    const liveMachineBox = new THREE.Box3();
+    const propCtx = { machineBox: liveMachineBox, showEnvironment: false };
+    const _mCenter = new THREE.Vector3();
+    const _bCenter = new THREE.Vector3();
+    const _bSize = new THREE.Vector3();
+    const _bDelta = new THREE.Vector3();
+    const _calloutWorld = new THREE.Vector3();
     let lastChoreoRef = null;
     let lastReplayKey = 0;
     let lastSeekSeq = -1;
@@ -359,30 +366,76 @@ export default function InductionMotor3DViewer({
     let lastReportedFinished = false;
     let lastReportTime = 0;
 
-    const getComponentWorldCenter = (compKey, outVec, pushOutFront = false) => {
-      syncMeshKeyMap();
-      const list = meshesByKey.get(compKey);
-      if (!list || list.length === 0) {
-        outVec.set(0, 0.25, pushOutFront ? 0.95 : 0);
-        return outVec;
-      }
-      tempBox.makeEmpty();
-      for (const m of list) {
-        if (!m.visible) continue;
-        const mb = new THREE.Box3().setFromObject(m);
-        if (!mb.isEmpty()) tempBox.union(mb);
-      }
-      if (tempBox.isEmpty()) {
-        outVec.set(0, 0.25, pushOutFront ? 0.95 : 0);
-      } else {
-        tempBox.getCenter(outVec);
-        // Seat external tools cleanly outside the component's front face so props never clip inside housings/tanks
-        if (pushOutFront) {
-          outVec.z = Math.max(outVec.z, tempBox.max.z + 0.18);
+    /**
+     * Shared CAD-node world-space anchor resolver.
+     * Matches normalized raw GLB mesh names (substring) first, falling back to `meshesByKey`.
+     * Returns { center, size, box, normal, surfacePoint } or null when unmatched.
+     */
+    const normalizeAnchorName = (s = '') =>
+      s.replace(/_+/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+
+    const resolveNodeAnchor = (rootGroup, matchOrKey, keyMap, refMachineBox) => {
+      if (!rootGroup || !matchOrKey) return null;
+      const needle = normalizeAnchorName(String(matchOrKey));
+      const box = new THREE.Box3();
+      const tmp = new THREE.Box3();
+
+      // 1. Substring match against raw CAD mesh names
+      rootGroup.traverse((obj) => {
+        if (!obj.isMesh || !obj.visible) return;
+        const candidate = normalizeAnchorName(obj.userData?.partName || obj.name || obj.parent?.name || '');
+        if (candidate && candidate.includes(needle)) {
+          tmp.setFromObject(obj);
+          if (!tmp.isEmpty()) box.union(tmp);
+        }
+      });
+
+      // 2. Fallback to grouped componentKey mesh map
+      if (box.isEmpty() && keyMap && keyMap.has(matchOrKey)) {
+        const list = keyMap.get(matchOrKey);
+        for (const m of list) {
+          if (!m.visible) continue;
+          tmp.setFromObject(m);
+          if (!tmp.isEmpty()) box.union(tmp);
         }
       }
-      return outVec;
+
+      if (box.isEmpty()) return null;
+
+      const center = box.getCenter(new THREE.Vector3());
+      const size = box.getSize(new THREE.Vector3());
+      const normal = new THREE.Vector3(0, 0, 1);
+
+      if (refMachineBox && !refMachineBox.isEmpty()) {
+        refMachineBox.getCenter(_mCenter);
+        _bCenter.copy(center);
+        _bDelta.subVectors(_bCenter, _mCenter);
+        const ax = Math.abs(_bDelta.x);
+        const ay = Math.abs(_bDelta.y);
+        const az = Math.abs(_bDelta.z);
+        if (ax + ay + az > 1e-4) {
+          if (ax >= ay && ax >= az) normal.set(_bDelta.x >= 0 ? 1 : -1, 0, 0);
+          else if (ay >= ax && ay >= az) normal.set(0, _bDelta.y >= 0 ? 1 : -1, 0);
+          else normal.set(0, 0, _bDelta.z >= 0 ? 1 : -1);
+        }
+      }
+
+      const halfExtent =
+        Math.abs(normal.x) * (size.x * 0.5) +
+        Math.abs(normal.y) * (size.y * 0.5) +
+        Math.abs(normal.z) * (size.z * 0.5);
+      const surfacePoint = center.clone().addScaledVector(normal, halfExtent);
+
+      return { center, size, box, normal, surfacePoint };
     };
+
+    const getFallbackAnchor = () => ({
+      center: new THREE.Vector3(0, 0.25, 0.95),
+      surfacePoint: new THREE.Vector3(0, 0.25, 0.95),
+      normal: new THREE.Vector3(0, 0, 1),
+      size: _bSize.set(0.3, 0.3, 0.3).clone(),
+      box: new THREE.Box3(new THREE.Vector3(-0.15, 0.1, 0.8), new THREE.Vector3(0.15, 0.4, 1.1))
+    });
 
     lightRefs.current = {
       renderer,
@@ -619,6 +672,14 @@ export default function InductionMotor3DViewer({
         const framedBox = new THREE.Box3().setFromObject(assemblyGroup);
         const minY = framedBox.min.y;
         assemblyGroup.position.y += -0.94 - minY;
+        assemblyGroup.updateMatrixWorld(true);
+        machineBox.setFromObject(assemblyGroup);
+        syncMeshKeyMap();
+
+        // Phase 2: attach pipes, armored power cable, flange collars & coupled gear to real CAD nodes
+        if (envRig) {
+          envRig.attachToAssembly(assemblyGroup, machineBox, resolveNodeAnchor);
+        }
 
         // Ideal camera framing per machine
         const [cx, cy, cz] = cfg.cameraOffset || [2.6, 1.65, 2.9];
@@ -842,9 +903,16 @@ export default function InductionMotor3DViewer({
           }
         }
         if (pObj) {
-          getComponentWorldCenter(activeBeat.prop.target || hl, choreoAnchor, true);
+          liveMachineBox.setFromObject(machineGroup);
+          propCtx.machineBox = liveMachineBox;
+          propCtx.showEnvironment = Boolean(renderEnv && !transparentBackground);
+          const propAnchor =
+            (activeBeat.prop.nodeMatch &&
+              resolveNodeAnchor(machineGroup, activeBeat.prop.nodeMatch, meshesByKey, liveMachineBox)) ||
+            resolveNodeAnchor(machineGroup, activeBeat.prop.target || hl, meshesByKey, liveMachineBox) ||
+            getFallbackAnchor();
           pObj.group.visible = true;
-          pObj.update(localBeatT, activeBeat.prop, choreoAnchor);
+          pObj.update(localBeatT, activeBeat.prop, propAnchor, propCtx);
         }
       }
 
@@ -856,9 +924,14 @@ export default function InductionMotor3DViewer({
           arrowPool.set(activeBeat.arrow.kind, aObj);
           propsGroup.add(aObj.group);
         }
-        getComponentWorldCenter(activeBeat.arrow.target || hl, choreoAnchor);
+        liveMachineBox.setFromObject(machineGroup);
+        const arrowAnchor =
+          (activeBeat.arrow.nodeMatch &&
+            resolveNodeAnchor(machineGroup, activeBeat.arrow.nodeMatch, meshesByKey, liveMachineBox)) ||
+          resolveNodeAnchor(machineGroup, activeBeat.arrow.target || hl, meshesByKey, liveMachineBox) ||
+          getFallbackAnchor();
         aObj.group.visible = true;
-        aObj.update(localBeatT, activeBeat.arrow, choreoAnchor);
+        aObj.update(localBeatT, activeBeat.arrow, arrowAnchor, propCtx);
       }
 
       const effectiveXray = Boolean(isXray || activeBeat?.xray);
@@ -1127,9 +1200,29 @@ export default function InductionMotor3DViewer({
         const h = container.clientHeight || 1;
 
         if (calloutRef.current) {
-          const pos = activeCallout?.componentKey
-            ? getComponentScreenPos(activeCallout.componentKey, w, h)
-            : null;
+          let pos = null;
+          if (activeCallout?.componentKey) {
+            liveMachineBox.setFromObject(machineGroup);
+            const calloutQuery =
+              activeBeat?.prop?.target === activeCallout.componentKey && activeBeat?.prop?.nodeMatch
+                ? activeBeat.prop.nodeMatch
+                : activeCallout.componentKey;
+            const calloutAnchor = resolveNodeAnchor(machineGroup, calloutQuery, meshesByKey, liveMachineBox);
+            if (calloutAnchor) {
+              // Offset outward along surface normal + slightly upward so the step card never obscures active tools/flanges
+              _calloutWorld
+                .copy(calloutAnchor.surfacePoint)
+                .addScaledVector(calloutAnchor.normal, 0.12);
+              _calloutWorld.y += 0.10;
+              projVec.copy(_calloutWorld).project(camera);
+              if (projVec.z <= 1 && projVec.z >= -1) {
+                pos = {
+                  x: (projVec.x * 0.5 + 0.5) * w,
+                  y: (-projVec.y * 0.5 + 0.5) * h
+                };
+              }
+            }
+          }
           if (pos) {
             const cx = Math.min(Math.max(pos.x, 18), w - 18);
             const cy = Math.min(Math.max(pos.y, 18), h - 18);

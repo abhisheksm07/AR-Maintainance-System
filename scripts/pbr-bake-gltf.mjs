@@ -128,7 +128,7 @@ function classifyPart(rawName, modelFileName) {
   if (n.includes('hydraulic oil') || n.includes('gear oil') || n.includes('crankcase oil')) {
     return { key: 'fluid_oil', color: [0.88, 0.60, 0.10], alpha: 0.72, metallic: 0.0, rMin: 0.06, rMax: 0.14, pattern: null, normalStrength: 0, hero: false };
   }
-  if (n.includes('sight glass') || n.includes('gauge')) {
+  if (n.includes('sight glass')) {
     return { key: 'glass', color: [0.86, 0.94, 1.0], alpha: 0.34, metallic: 0.0, rMin: 0.04, rMax: 0.08, pattern: null, normalStrength: 0, hero: false };
   }
 
@@ -167,7 +167,7 @@ function classifyPart(rawName, modelFileName) {
       hero: true
     };
   }
-  if (['turbine wheel', 'turbine blade', 'heat shield'].some((k) => n.includes(k))) {
+  if (['turbine wheel', 'turbine blade', 'wastegate valve', 'heat shield'].some((k) => n.includes(k))) {
     return {
       key: 'inconel_machined',
       color: [0.54, 0.46, 0.38],
@@ -185,7 +185,7 @@ function classifyPart(rawName, modelFileName) {
   }
 
   // Machined brass & bronze hardware / bushings / valves (fine turned lathe rings)
-  if (['journal bearing', 'thrust bearing', 'thrust washer', 'yoke nut', 'backseat bushing', 'banjo', 'grease fitting', 'safety valve', 'check valve', 'drain valve', 'breather'].some((k) => n.includes(k))) {
+  if (['journal bearing', 'thrust bearing', 'thrust washer', 'thrust collar', 'wear ring', 'yoke nut', 'backseat bushing', 'banjo', 'grease fitting', 'safety valve', 'check valve', 'drain valve', 'drain plug', 'level plug', 'breather', 'main output terminals', 'pressure relief valve'].some((k) => n.includes(k))) {
     return {
       key: 'bronze_brass',
       color: [0.82, 0.62, 0.24],
@@ -203,7 +203,7 @@ function classifyPart(rawName, modelFileName) {
   }
 
   // Vulcanized matte rubber gaskets, hoses, belts, seals (crisp stipple)
-  if (['gasket', 'seal', 'packing', 'hose', 'belt', 'spider', 'wiper', 'cable gland', 'lining', 'intake air filter'].some((k) => n.includes(k))) {
+  if (['gasket', 'seal', 'packing', 'hose', 'belt', 'spider', 'wiper', 'cable gland', 'lining', 'intake air filter', 'terminal block'].some((k) => n.includes(k))) {
     return {
       key: 'rubber_matte',
       color: [0.10, 0.11, 0.13],
@@ -305,7 +305,7 @@ function classifyPart(rawName, modelFileName) {
   }
 
   // Dark black-oxide steel bolts, nuts, studs
-  if (['bolt', 'nut', 'stud', 'clamp', 'screw'].some((k) => n.includes(k))) {
+  if (['bolt', 'nut', 'stud', 'clamp', 'screw', 'stator core', 'exciter stator', 'lifting eye', 'lifting lug', 'rotating rectifier hub', 'oil drain flange'].some((k) => n.includes(k))) {
     return {
       key: 'fastener_dark_steel',
       color: [0.34, 0.37, 0.42],
@@ -343,9 +343,13 @@ function classifyPart(rawName, modelFileName) {
   // Brushed machined stainless steel (shafts, gears, impellers, plates, rotors)
   if ([
     'shaft', 'stem', 'gear', 'pinion', 'bearing', 'key', 'tie rod', 'actuator rod',
-    'piston', 'connecting rod', 'valve spool', 'heat transfer plate', 'start plate',
-    'end plate', 'carrying bar', 'guiding bar', 'compressor wheel', 'compressor blade',
-    'splitter blade', 'impeller', 'rotor'
+    'piston', 'connecting rod', 'valve spool', 'valve plate', 'reed valve',
+    'heat transfer plate', 'start plate', 'end plate', 'carrying bar', 'guiding bar',
+    'compressor wheel', 'compressor blade', 'splitter blade', 'impeller', 'rotor',
+    'flexible coupling', 'drive coupling', 'coupling disc', 'seat ring', 'wedge (gate)',
+    'planet carrier', 'planet pin', 'pulley', 'discharge tube', 'unloader tube',
+    'suction pipe', 'pressure pipe', 'return pipe', 'service (outlet) valve',
+    'pressure gauge', 'level and temperature gauge'
   ].some((k) => n.includes(k))) {
     return {
       key: 'stainless_machined',
@@ -364,7 +368,7 @@ function classifyPart(rawName, modelFileName) {
   }
 
   // Bead-blasted / anodized cast aluminum housings
-  if (['compressor housing', 'compressor inlet', 'compressor backplate', 'intercooler', 'aftercooler', 'manifold', 'terminal box lid'].some((k) => n.includes(k))) {
+  if (['compressor housing', 'compressor inlet', 'compressor backplate', 'intercooler', 'aftercooler', 'manifold', 'terminal box lid', 'nameplate'].some((k) => n.includes(k))) {
     return {
       key: 'aluminum_cast',
       color: [0.72, 0.75, 0.79],
@@ -402,8 +406,8 @@ function classifyPart(rawName, modelFileName) {
   // Secondary painted steel housings (end shields, terminal box, tanks, bonnets, covers)
   if ([
     'air receiver', 'oil tank', 'separator', 'end shield', 'terminal box', 'fan cover',
-    'inspection cover', 'bonnet', 'yoke', 'pressure plate', 'bearing housing', 'motor'
-  ].some((k) => n.includes(k))) {
+    'inspection cover', 'bonnet', 'yoke', 'pressure plate', 'bearing housing'
+  ].some((k) => n.includes(k)) || (n.includes('motor') && !n.includes('casing') && !n.includes('housing') && !n.includes('frame') && !n.includes('pulley'))) {
     return {
       key: `accent_${slug}`,
       color: pal.accent,

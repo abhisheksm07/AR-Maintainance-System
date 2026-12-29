@@ -256,6 +256,7 @@ export const MACHINE_3D_CONFIGS = {
       }
       return null;
     },
+    spinAxis: 'z',
     explodeVectors: {
       CylinderBarrel: [-0.15, 0.65, 0.11],
       PistonRod: [1.5, 0.32, 0],

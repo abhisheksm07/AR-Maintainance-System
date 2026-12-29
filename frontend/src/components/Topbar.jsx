@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { ChevronRight, Clock3, ListChecks, PanelLeftClose, PanelLeftOpen, QrCode } from 'lucide-react';
+import { ChevronRight, Clock3, PanelLeftOpen, QrCode } from 'lucide-react';
 
 function getRouteMeta(pathname) {
   if (pathname.startsWith('/machines/register')) {
@@ -13,13 +13,10 @@ function getRouteMeta(pathname) {
     return { section: 'Assets', page: 'Machine registry' };
   }
   if (pathname === '/scan') {
-    return { section: 'Field tools', page: 'QR asset scan' };
-  }
-  if (pathname === '/assist') {
-    return { section: 'Field tools', page: 'Quick assist' };
+    return { section: 'Field help', page: 'QR asset scan' };
   }
   if (pathname === '/fixes') {
-    return { section: 'Field tools', page: 'Fixes & assists' };
+    return { section: 'Field help', page: 'Field assistance' };
   }
   if (pathname.startsWith('/monitoring/')) {
     return { section: 'Diagnostics', page: 'Fault telemetry' };
@@ -62,13 +59,13 @@ export default function Topbar({ onMenuClick, sidebarOpen = true }) {
       <div className="topbar-left">
         <button
           type="button"
-          className="mobile-menu-btn"
-          aria-label={sidebarOpen ? 'Hide side menu' : 'Show side menu'}
-          title={sidebarOpen ? 'Hide side menu' : 'Show side menu'}
+          className={`mobile-menu-btn${sidebarOpen ? ' hide-on-desktop' : ''}`}
+          aria-label="Open side menu"
+          title="Open side menu"
           aria-expanded={sidebarOpen}
           onClick={onMenuClick}
         >
-          {sidebarOpen ? <PanelLeftClose size={18} /> : <PanelLeftOpen size={18} />}
+          <PanelLeftOpen size={18} />
         </button>
 
         <div className="topbar-breadcrumbs" aria-label="Breadcrumb">
@@ -86,17 +83,9 @@ export default function Topbar({ onMenuClick, sidebarOpen = true }) {
           <span>{dateLabel}</span>
           <span className="clock-time">{timeLabel}</span>
         </div>
-        <Link
-          to="/assist"
-          className="btn btn-secondary topbar-scan topbar-assist"
-          aria-label="Open Quick Assist"
-        >
-          <ListChecks size={15} />
-          <span className="btn-label">Quick assist</span>
-        </Link>
-        <Link to="/scan" className="btn btn-secondary topbar-scan" aria-label="Scan asset QR code">
+        <Link to="/scan" className="btn btn-secondary topbar-scan" aria-label="Open QR asset scanner">
           <QrCode size={15} />
-          <span className="btn-label">Scan asset</span>
+          <span className="btn-label">Scan QR</span>
         </Link>
       </div>
     </header>

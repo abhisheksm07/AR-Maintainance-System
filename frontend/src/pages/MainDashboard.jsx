@@ -13,7 +13,6 @@ import {
   QrCode,
   Radio,
   Server,
-  Smartphone,
   Sparkles,
   Wrench
 } from 'lucide-react';
@@ -76,14 +75,11 @@ export default function MainDashboard() {
           </p>
         </div>
         <div className="page-actions">
-          <Link to="/assist" className="btn btn-primary">
-            <Smartphone size={16} /> Open Quick Assist
+          <Link to="/fixes" className="btn btn-primary">
+            <Wrench size={16} /> Field assistance
           </Link>
           <Link to="/scan" className="btn btn-secondary">
             <QrCode size={16} /> Scan machine QR
-          </Link>
-          <Link to="/machines" className="btn btn-secondary">
-            <Server size={16} /> Machine library
           </Link>
         </div>
       </div>
@@ -220,15 +216,14 @@ export default function MainDashboard() {
               From scan to fix, <em>in one flow.</em>
             </h2>
             <p className="launch-text">
-              Jump into live sensor diagnostics or project the digital twin onto the plant floor with
-              mobile WebAR.
+              Scan a machine QR label or filter by asset, system, and symptom to jump straight to the exact fix, 3D twin, or AR guide.
             </p>
             <div className="launch-actions">
-              <Link to="/monitoring/MACHINE-001" className="btn btn-light">
-                <Activity size={15} /> Live telemetry
+              <Link to="/fixes" className="btn btn-light">
+                <Wrench size={15} /> Find a fix
               </Link>
-              <Link to="/ar/MACHINE-001" className="btn btn-on-dark">
-                <Smartphone size={15} /> Open WebAR
+              <Link to="/scan" className="btn btn-on-dark">
+                <QrCode size={15} /> Scan QR label
               </Link>
             </div>
           </section>

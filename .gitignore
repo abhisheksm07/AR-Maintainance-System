@@ -21,3 +21,5 @@ dist/
 *.opendb
 *.VC.db
 *.apk
+__pycache__/
+*.pyc

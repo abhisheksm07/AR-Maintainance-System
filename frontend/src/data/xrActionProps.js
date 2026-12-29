@@ -3,8 +3,23 @@ import * as THREE from 'three';
 /**
  * Reusable procedural PBR 3D XR Tool & Safety Prop Kit (12 props + GuideArrow3D).
  * Zero external GLB downloads — instant offline load in Web, Mobile AR, and Fullscreen HUD.
- * Every prop exposes { group, update(localT, beat, anchorPos, anchorSize), dispose() }.
+ * Every prop exposes { group, update(localT, beat, anchorInfoOrPos, ctx), dispose() }.
  */
+
+const WORLD_UP = new THREE.Vector3(0, 1, 0);
+const DEFAULT_NORMAL = new THREE.Vector3(0, 0, 1);
+
+const _tmpNorm = new THREE.Vector3();
+const _tmpSide = new THREE.Vector3();
+const _tmpUp = new THREE.Vector3();
+const _tmpA = new THREE.Vector3();
+const _tmpB = new THREE.Vector3();
+const _tmpDir = new THREE.Vector3();
+const _tmpMid = new THREE.Vector3();
+const _tmpQuat = new THREE.Quaternion();
+const _tmpSpinQuat = new THREE.Quaternion();
+const _tmpMat4 = new THREE.Matrix4();
+const _tmpBoxCenter = new THREE.Vector3();
 
 function stdMat(color, metalness = 0.3, roughness = 0.45, extra = {}) {
   return new THREE.MeshStandardMaterial({ color, metalness, roughness, ...extra });
@@ -45,50 +60,142 @@ function easeInOut(t) {
   return c < 0.5 ? 2 * c * c : 1 - Math.pow(-2 * c + 2, 2) / 2;
 }
 
+/**
+ * Normalizes either a rich anchor object { center, size, box, normal, surfacePoint }
+ * or a legacy THREE.Vector3 position into a guaranteed anchor info object.
+ */
+function toAnchorInfo(arg) {
+  if (arg && arg.surfacePoint && arg.normal && arg.center) {
+    return arg;
+  }
+  const pt = arg && arg.isVector3 ? arg : new THREE.Vector3(0, 0.25, 0.95);
+  return {
+    center: pt,
+    surfacePoint: pt,
+    normal: DEFAULT_NORMAL,
+    size: new THREE.Vector3(0.3, 0.3, 0.3),
+    box: null
+  };
+}
+
+/** Computes orthonormal tangent basis (side, up) perpendicular to outward normal `n`. */
+function buildTangentBasis(normal, outSide, outUp) {
+  _tmpNorm.copy(normal);
+  if (_tmpNorm.lengthSq() < 1e-6) _tmpNorm.copy(DEFAULT_NORMAL);
+  else _tmpNorm.normalize();
+
+  if (Math.abs(_tmpNorm.y) > 0.9) {
+    outSide.set(1, 0, 0);
+  } else {
+    outSide.crossVectors(WORLD_UP, _tmpNorm).normalize();
+  }
+  outUp.crossVectors(_tmpNorm, outSide).normalize();
+  return _tmpNorm;
+}
+
+/** Positions & orients a unit-height (Y-axis) cylinder segment mesh between local points `a` and `b`. */
+function placeSegment(mesh, a, b) {
+  _tmpDir.subVectors(b, a);
+  const len = _tmpDir.length();
+  if (len < 1e-4) {
+    mesh.visible = false;
+    return;
+  }
+  mesh.visible = true;
+  _tmpMid.addVectors(a, b).multiplyScalar(0.5);
+  mesh.position.copy(_tmpMid);
+  mesh.scale.set(1, len, 1);
+  _tmpDir.divideScalar(len);
+  mesh.quaternion.setFromUnitVectors(WORLD_UP, _tmpDir);
+}
+
+/** Quadratic Bezier evaluation into `out`. */
+function evalQuadBezier(p0, p1, p2, t, out) {
+  const it = 1 - t;
+  const w0 = it * it;
+  const w1 = 2 * it * t;
+  const w2 = t * t;
+  out.set(
+    w0 * p0.x + w1 * p1.x + w2 * p2.x,
+    w0 * p0.y + w1 * p1.y + w2 * p2.y,
+    w0 * p0.z + w1 * p1.z + w2 * p2.z
+  );
+  return out;
+}
+
+/** Computes a clean side-clearance position for BreakerUnit / LotoPadlock outside `machineBox`. */
+function resolveSafetyPropOrigin(anchor, ctx, isPadlock = false) {
+  const mBox = ctx?.machineBox && !ctx.machineBox.isEmpty() ? ctx.machineBox : null;
+  const showEnv = Boolean(ctx?.showEnvironment);
+
+  if (mBox) {
+    mBox.getCenter(_tmpBoxCenter);
+    if (showEnv) {
+      // Align cleanly beside the left MCC cabinet (-2.35, floorY, -2.42) while keeping front visibility
+      const x = Math.min(mBox.min.x - 0.55, -1.68);
+      const z = isPadlock ? -1.84 : -1.96;
+      const y = Math.max(-0.08, Math.min(anchor.surfacePoint.y + 0.15, 0.45));
+      return { x, y, z };
+    }
+    const x = mBox.min.x - (isPadlock ? 0.52 : 0.62);
+    const z = _tmpBoxCenter.z + (isPadlock ? 0.46 : 0.34);
+    const y = Math.max(0.05, Math.min(anchor.surfacePoint.y + 0.12, 0.55));
+    return { x, y, z };
+  }
+
+  return {
+    x: anchor.surfacePoint.x - 1.25,
+    y: anchor.surfacePoint.y + (isPadlock ? 0.28 : 0.18),
+    z: anchor.surfacePoint.z + (isPadlock ? 0.68 : 0.52)
+  };
+}
+
 export function createGuideArrow3D(kind = 'PULL_Y') {
   const group = new THREE.Group();
   const mat = stdMat(0xff5a1f, 0.2, 0.3, {
     emissive: 0xff5a1f,
-    emissiveIntensity: 0.65,
+    emissiveIntensity: 0.68,
     transparent: true,
-    opacity: 0.9
+    opacity: 0.92
   });
 
   if (kind === 'ROTATE') {
-    const arc = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.025, 10, 28, Math.PI * 1.45), mat);
-    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.14, 10), mat);
-    tip.position.set(Math.cos(Math.PI * 1.45) * 0.28, Math.sin(Math.PI * 1.45) * 0.28, 0);
+    const arc = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.022, 10, 28, Math.PI * 1.45), mat);
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.058, 0.13, 10), mat);
+    tip.position.set(Math.cos(Math.PI * 1.45) * 0.24, Math.sin(Math.PI * 1.45) * 0.24, 0);
     tip.rotation.z = Math.PI * 1.45;
     group.add(arc, tip);
   } else {
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.42, 10), mat);
-    shaft.position.y = 0.21;
-    const head = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.16, 12), mat);
-    head.position.y = 0.46;
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.021, 0.36, 10), mat);
+    shaft.position.y = 0.18;
+    const head = new THREE.Mesh(new THREE.ConeGeometry(0.068, 0.145, 12), mat);
+    head.position.y = 0.40;
     group.add(shaft, head);
-    if (kind === 'PULL_X') group.rotation.z = -Math.PI / 2;
-    else if (kind === 'PULL_NEG_X') group.rotation.z = Math.PI / 2;
-    else if (kind === 'PULL_Z') group.rotation.x = Math.PI / 2;
-    else if (kind === 'PULL_NEG_Z') group.rotation.x = -Math.PI / 2;
-    else if (kind === 'PULL_NEG_Y') group.rotation.z = Math.PI;
   }
 
   return {
     group,
-    update(localT, _beat, anchorPos) {
-      group.position.copy(anchorPos);
+    update(localT, _beat, anchorArg) {
+      const anchor = toAnchorInfo(anchorArg);
+      const n = _tmpNorm.copy(anchor.normal).normalize();
+      if (n.lengthSq() < 1e-6) n.copy(DEFAULT_NORMAL);
+
+      // Anchor strictly outside the outward surface face so arrows never clip inside casings
+      const baseOffset = kind === 'ROTATE' ? 0.14 : 0.1;
+      group.position.copy(anchor.surfacePoint).addScaledVector(n, baseOffset);
+
       if (kind === 'ROTATE') {
-        group.rotation.z = localT * Math.PI * 2;
+        // Align torus plane normal (+Z) with anchor.normal, then spin around local Z
+        _tmpQuat.setFromUnitVectors(DEFAULT_NORMAL, n);
+        _tmpSpinQuat.setFromAxisAngle(DEFAULT_NORMAL, localT * Math.PI * 2);
+        group.quaternion.copy(_tmpQuat).multiply(_tmpSpinQuat);
       } else {
-        const pulse = Math.sin(localT * Math.PI * 2) * 0.09;
-        if (kind === 'PULL_X') group.position.x += pulse;
-        else if (kind === 'PULL_NEG_X') group.position.x -= pulse;
-        else if (kind === 'PULL_Z') group.position.z += pulse;
-        else if (kind === 'PULL_NEG_Z') group.position.z -= pulse;
-        else if (kind === 'PULL_NEG_Y') group.position.y -= pulse;
-        else group.position.y += pulse;
+        // Orient linear arrow strictly along outward normal (respecting explicit PULL_NEG_* only as pulse flip)
+        group.quaternion.setFromUnitVectors(WORLD_UP, n);
+        const pulse = Math.sin(localT * Math.PI * 2) * 0.085;
+        group.position.addScaledVector(n, Math.max(-0.02, pulse + 0.04));
       }
-      mat.opacity = 0.45 + Math.sin(localT * Math.PI) * 0.5;
+      mat.opacity = 0.5 + Math.sin(localT * Math.PI) * 0.45;
     },
     dispose() {
       disposeGroup(group);
@@ -103,12 +210,10 @@ function createBreakerUnit() {
   const door = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.66, 0.03), stdMat(0x64748b, 0.45, 0.42));
   door.position.set(0, 0, 0.13);
 
-  // Status LED lamp (green=ON, red=OFF/isolated)
   const ledMat = stdMat(0x22c55e, 0.1, 0.2, { emissive: 0x22c55e, emissiveIntensity: 0.9 });
   const led = new THREE.Mesh(new THREE.SphereGeometry(0.038, 12, 12), ledMat);
   led.position.set(-0.14, 0.22, 0.155);
 
-  // Pivoting breaker handle
   const leverPivot = new THREE.Group();
   leverPivot.position.set(0.18, 0.08, 0.06);
   const leverBar = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.24, 0.05), stdMat(0xdc2626, 0.2, 0.4));
@@ -117,7 +222,6 @@ function createBreakerUnit() {
   leverGrip.position.set(0.08, 0.22, 0.06);
   leverPivot.add(leverBar, leverGrip);
 
-  // Removable cylindrical fuse cartridge
   const fusePivot = new THREE.Group();
   fusePivot.position.set(0, -0.14, 0.16);
   const fuseBodyMat = stdMat(0x94a3b8, 0.2, 0.4);
@@ -134,9 +238,12 @@ function createBreakerUnit() {
 
   return {
     group,
-    update(localT, beat, anchorPos) {
+    update(localT, beat, anchorArg, ctx) {
       const e = easeInOut(localT);
-      group.position.set(anchorPos.x - 1.35, anchorPos.y + 0.18, anchorPos.z + 0.55);
+      const anchor = toAnchorInfo(anchorArg);
+      const pos = resolveSafetyPropOrigin(anchor, ctx, false);
+      group.position.set(pos.x, pos.y, pos.z);
+      group.rotation.set(0, ctx?.showEnvironment ? 0.28 : 0.2, 0);
 
       const action = beat.action || 'FLIP_OFF';
       if (action === 'FLIP_OFF') {
@@ -154,14 +261,12 @@ function createBreakerUnit() {
         ledMat.color.setHex(0xef4444);
         ledMat.emissive.setHex(0xef4444);
         if (localT < 0.5) {
-          // Pull blown dark fuse outward
           const p = easeInOut(localT * 2);
           fusePivot.position.z = 0.16 + p * 0.45;
           fuseBodyMat.color.setHex(0x334155);
           fuseBodyMat.emissive.setHex(0x991b1b);
           fuseBodyMat.emissiveIntensity = 0.4;
         } else {
-          // Slide clean emerald/silver replacement fuse home
           const p = easeInOut((localT - 0.5) * 2);
           fusePivot.position.z = 0.61 - p * 0.45;
           fuseBodyMat.color.setHex(0x10b981);
@@ -209,12 +314,19 @@ function createLotoPadlock() {
 
   return {
     group,
-    update(localT, beat, anchorPos) {
+    update(localT, beat, anchorArg, ctx) {
       const e = easeInOut(localT);
+      const anchor = toAnchorInfo(anchorArg);
       const release = beat.action === 'RELEASE';
-      const lift = release ? e * 0.6 : (1 - e) * 0.6;
-      const offsetX = beat.sideAnchor ? -1.1 : 0.0;
-      group.position.set(anchorPos.x + offsetX, anchorPos.y + 0.32 + lift, anchorPos.z + 0.72);
+      const lift = release ? e * 0.45 : (1 - e) * 0.45;
+      if (beat.sideAnchor || ctx?.machineBox) {
+        const pos = resolveSafetyPropOrigin(anchor, ctx, true);
+        group.position.set(pos.x + (beat.sideAnchor ? 0.18 : 0), pos.y + 0.08 + lift, pos.z);
+        group.rotation.set(0, ctx?.showEnvironment ? 0.28 : 0.18, 0);
+      } else {
+        group.position.copy(anchor.surfacePoint).addScaledVector(anchor.normal, 0.28);
+        group.position.y += 0.12 + lift;
+      }
       shackle.position.y = release ? 0.11 + e * 0.05 : 0.16 - e * 0.05;
     },
     dispose() {
@@ -223,46 +335,174 @@ function createLotoPadlock() {
   };
 }
 
-/** 3. CAT IV Digital Multimeter + Probes with live animated LCD */
+/**
+ * 3. CAT IV Digital Multimeter + Dual Dynamic Curved Insulated Test Leads (2x6 pooled cylinders).
+ *    Meter sits clearly beside the machine; metallic probe tips physically touch `anchorInfo.center`
+ *    during localT 0.25–0.90 while the live LCD updates (`415 V AC` -> `0.0 V AC`).
+ */
 function createMultimeter() {
   const group = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.42, 0.09), stdMat(0xeab308, 0.1, 0.45));
+  const bodyGroup = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.38, 0.075), stdMat(0xeab308, 0.1, 0.42));
+  const bezel = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.13, 0.02), stdMat(0x1e293b, 0.1, 0.6));
+  bezel.position.set(0, 0.095, 0.036);
   const { ctx, tex } = makeCanvasTexture(256, 128, () => {});
   const screen = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.2, 0.11),
+    new THREE.PlaneGeometry(0.185, 0.1),
     new THREE.MeshBasicMaterial({ map: tex })
   );
-  screen.position.set(0, 0.11, 0.048);
+  screen.position.set(0, 0.095, 0.048);
 
-  const probeR = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.004, 0.34, 8), stdMat(0xdc2626, 0.1, 0.4));
-  probeR.position.set(0.14, -0.26, 0.14);
-  probeR.rotation.x = 0.65;
-  const probeB = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.004, 0.34, 8), stdMat(0x0f172a, 0.1, 0.4));
-  probeB.position.set(-0.14, -0.26, 0.14);
-  probeB.rotation.x = 0.65;
+  const dial = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.022, 18), stdMat(0x334155, 0.2, 0.55));
+  dial.rotation.x = Math.PI / 2;
+  dial.position.set(0, -0.04, 0.042);
 
-  group.add(body, screen, probeR, probeB);
+  // Red & black banana jack sockets on bottom edge
+  const jackR = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.024, 12), stdMat(0xdc2626, 0.2, 0.4));
+  jackR.position.set(0.055, -0.195, 0.0);
+  const jackB = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.024, 12), stdMat(0x0f172a, 0.2, 0.4));
+  jackB.position.set(-0.055, -0.195, 0.0);
 
+  bodyGroup.add(body, bezel, screen, dial, jackR, jackB);
+  group.add(bodyGroup);
+
+  // Pre-allocated pooled cylinder segments (2 x 6) for curved red & black insulated test leads
+  const LEAD_SEGMENTS = 6;
+  const segGeo = new THREE.CylinderGeometry(0.008, 0.008, 1, 8);
+  const redLeadMat = stdMat(0xdc2626, 0.12, 0.48);
+  const blackLeadMat = stdMat(0x111827, 0.12, 0.58);
+  const metalMat = stdMat(0xe2e8f0, 0.94, 0.18);
+
+  const redSegs = [];
+  const blackSegs = [];
+  for (let i = 0; i < LEAD_SEGMENTS; i++) {
+    const rm = new THREE.Mesh(segGeo, redLeadMat);
+    const bm = new THREE.Mesh(segGeo, blackLeadMat);
+    redSegs.push(rm);
+    blackSegs.push(bm);
+    group.add(rm, bm);
+  }
+
+  // Insulated probe handles + sharp metallic contact needle tips (origin = needle tip!)
+  const makeProbe = (handleColor) => {
+    const pGroup = new THREE.Group();
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.007, 0.065, 8), metalMat);
+    tip.rotation.x = Math.PI; // cone tip points down (-Y) or we orient shaft along +Y from tip (0,0,0)
+    tip.position.y = 0.0325;
+    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.011, 0.14, 10), stdMat(handleColor, 0.12, 0.48));
+    handle.position.y = 0.135;
+    pGroup.add(tip, handle);
+    return pGroup;
+  };
+  const probeR = makeProbe(0xdc2626);
+  const probeB = makeProbe(0x1e293b);
+  group.add(probeR, probeB);
+
+  const worldJackR = new THREE.Vector3();
+  const worldJackB = new THREE.Vector3();
+  const localStart = new THREE.Vector3();
+  const localCtrl = new THREE.Vector3();
+  const localEnd = new THREE.Vector3();
+  const probeTipWorldR = new THREE.Vector3();
+  const probeTipWorldB = new THREE.Vector3();
+  const handleEndR = new THREE.Vector3();
+  const handleEndB = new THREE.Vector3();
+  const meterPos = new THREE.Vector3();
+  const lookTarget = new THREE.Vector3();
   let lastText = '';
+
+  const updateLead = (segs, startL, ctrlL, endL) => {
+    for (let i = 0; i < LEAD_SEGMENTS; i++) {
+      evalQuadBezier(startL, ctrlL, endL, i / LEAD_SEGMENTS, _tmpA);
+      evalQuadBezier(startL, ctrlL, endL, (i + 1) / LEAD_SEGMENTS, _tmpB);
+      placeSegment(segs[i], _tmpA, _tmpB);
+    }
+  };
+
   return {
     group,
-    update(localT, beat, anchorPos) {
-      const e = easeInOut(localT);
-      const reading = beat.reading || (localT > 0.45 ? '0.0 V AC' : '415 V AC');
-      if (reading !== lastText) {
-        lastText = reading;
-        ctx.fillStyle = reading.includes('0.0') || reading.includes('OK') ? '#064e3b' : '#1e293b';
+    update(localT, beat, anchorArg) {
+      const anchor = toAnchorInfo(anchorArg);
+      const n = buildTangentBasis(anchor.normal, _tmpSide, _tmpUp);
+
+      // Keep group at origin with unit orientation so pooled leads solve accurately in world->local space
+      group.position.set(0, 0, 0);
+      group.rotation.set(0, 0, 0);
+      const invScale = 1 / (group.scale.x || 1);
+
+      // Position meter body cleanly outside the machine (never overlapping TerminalBox)
+      meterPos
+        .copy(anchor.surfacePoint)
+        .addScaledVector(n, 0.42)
+        .addScaledVector(_tmpSide, 0.34)
+        .addScaledVector(WORLD_UP, 0.16);
+      bodyGroup.position.copy(meterPos).multiplyScalar(invScale);
+
+      // Angle meter face outward toward viewer side
+      lookTarget.copy(bodyGroup.position).addScaledVector(n, 1.0).addScaledVector(_tmpSide, 0.35).addScaledVector(WORLD_UP, 0.25);
+      _tmpMat4.lookAt(lookTarget, bodyGroup.position, WORLD_UP);
+      bodyGroup.quaternion.setFromRotationMatrix(_tmpMat4);
+
+      // Smooth probe engagement: approach 0..0.25 -> physical contact 0.25..0.90 -> slight lift 0.90..1.0
+      let contact = 0;
+      if (localT < 0.25) contact = easeInOut(localT / 0.25);
+      else if (localT <= 0.9) contact = 1;
+      else contact = 1 - easeInOut((localT - 0.9) / 0.1) * 0.55;
+
+      const hoverDist = THREE.MathUtils.lerp(0.18, 0.0, contact);
+      const probeDir = _tmpDir.copy(n).multiplyScalar(0.85).addScaledVector(WORLD_UP, 0.52).normalize();
+
+      // Target physical contact points directly on anchor.center (separated slightly for R/B terminals)
+      probeTipWorldR.copy(anchor.center).addScaledVector(_tmpSide, 0.032).addScaledVector(n, hoverDist);
+      probeTipWorldB.copy(anchor.center).addScaledVector(_tmpSide, -0.032).addScaledVector(n, hoverDist);
+
+      // Position probes (needle tip at origin!) & orient handle outward along probeDir
+      probeR.position.copy(probeTipWorldR).multiplyScalar(invScale);
+      probeR.quaternion.setFromUnitVectors(WORLD_UP, probeDir);
+      probeB.position.copy(probeTipWorldB).multiplyScalar(invScale);
+      probeB.quaternion.setFromUnitVectors(WORLD_UP, probeDir);
+
+      // Compute exact back-of-handle attachment points in local group space
+      handleEndR.copy(probeR.position).addScaledVector(probeDir, 0.2);
+      handleEndB.copy(probeB.position).addScaledVector(probeDir, 0.2);
+
+      // Meter banana jacks in local group space
+      worldJackR.set(0.055, -0.2, 0).applyQuaternion(bodyGroup.quaternion).add(bodyGroup.position);
+      worldJackB.set(-0.055, -0.2, 0).applyQuaternion(bodyGroup.quaternion).add(bodyGroup.position);
+
+      // Red curved lead (droops softly downward & outward so it never clips into the motor)
+      localStart.copy(worldJackR);
+      localEnd.copy(handleEndR);
+      localCtrl.addVectors(localStart, localEnd).multiplyScalar(0.5);
+      localCtrl.addScaledVector(n, 0.18).addScaledVector(WORLD_UP, -0.14);
+      updateLead(redSegs, localStart, localCtrl, localEnd);
+
+      // Black curved lead
+      localStart.copy(worldJackB);
+      localEnd.copy(handleEndB);
+      localCtrl.addVectors(localStart, localEnd).multiplyScalar(0.5);
+      localCtrl.addScaledVector(n, 0.22).addScaledVector(WORLD_UP, -0.18);
+      updateLead(blackSegs, localStart, localCtrl, localEnd);
+
+      // Dynamic LCD readout: show live voltage dropping to 0.0 V AC once probes seat (or honor beat.reading)
+      const targetReading = beat.reading || '0.0 V AC';
+      const displayReading =
+        targetReading === '0.0 V AC'
+          ? (localT >= 0.42 ? '0.0 V AC' : '415 V AC')
+          : targetReading;
+
+      if (displayReading !== lastText) {
+        lastText = displayReading;
+        const safe = displayReading.includes('0.0') || displayReading.includes('OK');
+        ctx.fillStyle = safe ? '#064e3b' : '#1e293b';
         ctx.fillRect(0, 0, 256, 128);
-        ctx.fillStyle = reading.includes('0.0') || reading.includes('OK') ? '#6ee7b7' : '#fbbf24';
-        ctx.font = 'bold 46px monospace';
+        ctx.fillStyle = safe ? '#6ee7b7' : '#fbbf24';
+        ctx.font = 'bold 44px monospace';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(reading, 128, 64);
+        ctx.fillText(displayReading, 128, 64);
         tex.needsUpdate = true;
       }
-      group.position.set(anchorPos.x + 0.35, anchorPos.y + 0.56 - e * 0.12, anchorPos.z + 0.72);
-      probeR.position.y = -0.26 - e * 0.08;
-      probeB.position.y = -0.26 - e * 0.08;
     },
     dispose() {
       disposeGroup(group, [tex]);
@@ -292,9 +532,17 @@ function createIrThermometer() {
 
   return {
     group,
-    update(localT, _beat, anchorPos) {
-      const sweep = Math.sin(localT * Math.PI * 2) * 0.24;
-      group.position.set(anchorPos.x + sweep, anchorPos.y + 0.18, anchorPos.z + 0.92);
+    update(localT, _beat, anchorArg) {
+      const anchor = toAnchorInfo(anchorArg);
+      const n = buildTangentBasis(anchor.normal, _tmpSide, _tmpUp);
+      const sweep = Math.sin(localT * Math.PI * 2) * 0.16;
+      group.position
+        .copy(anchor.surfacePoint)
+        .addScaledVector(n, 0.85)
+        .addScaledVector(_tmpSide, sweep)
+        .addScaledVector(WORLD_UP, 0.05);
+      _tmpMat4.lookAt(group.position, anchor.surfacePoint, WORLD_UP);
+      group.quaternion.setFromRotationMatrix(_tmpMat4);
     },
     dispose() {
       disposeGroup(group);
@@ -302,29 +550,46 @@ function createIrThermometer() {
   };
 }
 
-/** 5. Torque Wrench + Green Torque-OK Confirmation Ring */
+/** 5. Torque Wrench: Socket seated flush on `surfacePoint`, handle perpendicular to `normal`, CCW/CW ratchet */
 function createTorqueWrench() {
   const group = new THREE.Group();
-  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.58, 10), stdMat(0xcbd5e1, 0.9, 0.22));
-  shaft.rotation.z = Math.PI / 2;
-  shaft.position.x = 0.26;
-  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.2, 10), stdMat(0x0f172a, 0.1, 0.75));
-  grip.rotation.z = Math.PI / 2;
-  grip.position.x = 0.52;
-  const head = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.07, 16), stdMat(0x94a3b8, 0.92, 0.2));
+  const socket = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.044, 0.095, 12), stdMat(0x64748b, 0.9, 0.25));
+  socket.rotation.x = Math.PI / 2;
+  socket.position.z = 0.045;
+  const head = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.06, 16), stdMat(0x94a3b8, 0.92, 0.2));
   head.rotation.x = Math.PI / 2;
+  head.position.z = 0.105;
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.019, 0.52, 10), stdMat(0xcbd5e1, 0.92, 0.2));
+  shaft.rotation.z = Math.PI / 2;
+  shaft.position.set(0.28, 0, 0.105);
+  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.18, 10), stdMat(0x0f172a, 0.1, 0.75));
+  grip.rotation.z = Math.PI / 2;
+  grip.position.set(0.52, 0, 0.105);
   const ringMat = new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.0 });
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.014, 8, 24), ringMat);
-  group.add(shaft, grip, head, ring);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.015, 8, 24), ringMat);
+  ring.position.z = 0.125;
+  group.add(socket, head, shaft, grip, ring);
 
   return {
     group,
-    update(localT, beat, anchorPos) {
-      group.position.set(anchorPos.x, anchorPos.y, anchorPos.z + 0.58);
-      const turns = beat.action === 'LOOSEN' ? -localT * Math.PI * 4 : localT * Math.PI * 4;
-      group.rotation.z = turns;
-      const done = beat.action !== 'LOOSEN' && localT > 0.75;
-      ringMat.opacity = done ? Math.sin(((localT - 0.75) / 0.25) * Math.PI) * 0.95 : 0;
+    update(localT, beat, anchorArg) {
+      const anchor = toAnchorInfo(anchorArg);
+      const n = _tmpNorm.copy(anchor.normal).normalize();
+      if (n.lengthSq() < 1e-6) n.copy(DEFAULT_NORMAL);
+
+      // Seat socket directly onto surfacePoint (zero floating gap)
+      group.position.copy(anchor.surfacePoint);
+      _tmpQuat.setFromUnitVectors(DEFAULT_NORMAL, n);
+
+      // Clear ratcheting arc around normal axis (CCW for LOOSEN, CW for TORQUE)
+      const isLoosen = beat.action === 'LOOSEN';
+      const baseAngle = isLoosen ? -localT * Math.PI * 3.5 : localT * Math.PI * 3.5;
+      const ratchetPulse = Math.sin(localT * Math.PI * 6) * 0.22;
+      _tmpSpinQuat.setFromAxisAngle(DEFAULT_NORMAL, baseAngle + ratchetPulse);
+      group.quaternion.copy(_tmpQuat).multiply(_tmpSpinQuat);
+
+      const done = !isLoosen && localT > 0.72;
+      ringMat.opacity = done ? Math.sin(((localT - 0.72) / 0.28) * Math.PI) * 0.95 : 0;
     },
     dispose() {
       disposeGroup(group);
@@ -337,20 +602,24 @@ function createBearingPuller() {
   const group = new THREE.Group();
   const mat = stdMat(0x334155, 0.85, 0.3);
   const screw = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.55, 10), stdMat(0xe2e8f0, 0.92, 0.2));
-  screw.rotation.z = Math.PI / 2;
-  const crossbar = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.44, 0.06), mat);
-  crossbar.position.x = -0.18;
-  const jawTop = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.04, 0.05), mat);
-  jawTop.position.set(-0.02, 0.2, 0);
-  const jawBot = jawTop.clone();
-  jawBot.position.y = -0.2;
-  group.add(screw, crossbar, jawTop, jawBot);
+  screw.rotation.x = Math.PI / 2;
+  const crossbar = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.06, 0.06), mat);
+  crossbar.position.z = 0.18;
+  const jawL = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.05, 0.32), mat);
+  jawL.position.set(-0.2, 0, 0.02);
+  const jawR = jawL.clone();
+  jawR.position.x = 0.2;
+  group.add(screw, crossbar, jawL, jawR);
 
   return {
     group,
-    update(localT, _beat, anchorPos) {
+    update(localT, _beat, anchorArg) {
       const e = easeInOut(localT);
-      group.position.set(anchorPos.x - 0.1 - e * 0.55, anchorPos.y, anchorPos.z);
+      const anchor = toAnchorInfo(anchorArg);
+      const n = _tmpNorm.copy(anchor.normal).normalize();
+      if (n.lengthSq() < 1e-6) n.copy(DEFAULT_NORMAL);
+      group.position.copy(anchor.surfacePoint).addScaledVector(n, 0.04 + e * 0.42);
+      group.quaternion.setFromUnitVectors(DEFAULT_NORMAL, n);
     },
     dispose() {
       disposeGroup(group);
@@ -363,13 +632,13 @@ function createAirNozzle() {
   const group = new THREE.Group();
   const body = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.09, 0.06), stdMat(0x0284c7, 0.2, 0.45));
   const wand = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.008, 0.42, 8), stdMat(0xe2e8f0, 0.9, 0.2));
-  wand.rotation.z = Math.PI / 2;
-  wand.position.x = -0.26;
+  wand.rotation.x = Math.PI / 2;
+  wand.position.z = -0.26;
   const puffMat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.45 });
   const puffs = [];
   for (let i = 0; i < 4; i++) {
     const p = new THREE.Mesh(new THREE.SphereGeometry(0.05 + i * 0.015, 8, 8), puffMat);
-    p.position.x = -0.55 - i * 0.14;
+    p.position.z = -0.55 - i * 0.14;
     puffs.push(p);
     group.add(p);
   }
@@ -377,16 +646,19 @@ function createAirNozzle() {
 
   return {
     group,
-    update(localT, _beat, anchorPos) {
-      group.position.set(
-        anchorPos.x + 0.52,
-        anchorPos.y + Math.sin(localT * Math.PI * 3) * 0.22,
-        anchorPos.z + Math.cos(localT * Math.PI * 2) * 0.18
-      );
+    update(localT, _beat, anchorArg) {
+      const anchor = toAnchorInfo(anchorArg);
+      const n = buildTangentBasis(anchor.normal, _tmpSide, _tmpUp);
+      group.position
+        .copy(anchor.surfacePoint)
+        .addScaledVector(n, 0.58)
+        .addScaledVector(_tmpSide, Math.sin(localT * Math.PI * 3) * 0.18)
+        .addScaledVector(_tmpUp, Math.cos(localT * Math.PI * 2) * 0.12);
+      group.quaternion.setFromUnitVectors(DEFAULT_NORMAL, n);
       puffs.forEach((p, idx) => {
         const phase = (localT * 3 + idx * 0.25) % 1;
-        p.position.x = -0.48 - phase * 0.5;
-        p.scale.setScalar(0.6 + phase * 1.1);
+        p.position.z = -0.45 - phase * 0.35;
+        p.scale.setScalar(0.55 + phase * 1.0);
       });
     },
     dispose() {
@@ -395,61 +667,153 @@ function createAirNozzle() {
   };
 }
 
-/** 8. Digital Pressure Gauge with animated dropping/rising needle */
+/** 8. Digital Pressure Gauge mounted flush on port/flange surfacePoint with brass hex fitting collar */
 function createPressureGauge() {
   const group = new THREE.Group();
-  const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.05, 24), stdMat(0x334155, 0.8, 0.3));
+  const brassMat = stdMat(0xd4a373, 0.9, 0.25);
+
+  // Local +Y points outward along anchor.normal from (0,0,0) = exact flange surfacePoint
+  const hexCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.045, 6), brassMat);
+  hexCollar.position.y = 0.0225;
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.14, 12), brassMat);
+  stem.position.y = 0.1;
+
+  // Gauge dial housing oriented with face visible on +Z side (tilted cleanly perpendicular to stem)
+  const dialGroup = new THREE.Group();
+  dialGroup.position.y = 0.29;
+  const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.155, 0.048, 24), stdMat(0x334155, 0.85, 0.28));
   rim.rotation.x = Math.PI / 2;
-  const face = new THREE.Mesh(new THREE.CircleGeometry(0.155, 24), new THREE.MeshBasicMaterial({ color: 0xf8fafc }));
-  face.position.z = 0.028;
+
+  const { tex: dialTex } = makeCanvasTexture(256, 256, (ctx, w, h) => {
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath();
+    ctx.arc(w / 2, h / 2, 122, 0, Math.PI * 2);
+    ctx.fill();
+    // Safe green / high red arc
+    ctx.lineWidth = 14;
+    ctx.strokeStyle = '#10b981';
+    ctx.beginPath();
+    ctx.arc(w / 2, h / 2, 92, Math.PI * 0.78, Math.PI * 1.75);
+    ctx.stroke();
+    ctx.strokeStyle = '#ef4444';
+    ctx.beginPath();
+    ctx.arc(w / 2, h / 2, 92, Math.PI * 1.75, Math.PI * 2.22);
+    ctx.stroke();
+    // Tick marks
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 4;
+    for (let i = 0; i <= 8; i++) {
+      const a = Math.PI * (0.78 + (i / 8) * 1.44);
+      ctx.beginPath();
+      ctx.moveTo(w / 2 + Math.cos(a) * 76, h / 2 + Math.sin(a) * 76);
+      ctx.lineTo(w / 2 + Math.cos(a) * 102, h / 2 + Math.sin(a) * 102);
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 26px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('BAR', w / 2, h / 2 + 62);
+  });
+
+  const face = new THREE.Mesh(
+    new THREE.CircleGeometry(0.135, 24),
+    new THREE.MeshBasicMaterial({ map: dialTex })
+  );
+  face.position.z = 0.026;
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.02, 12), stdMat(0x0f172a, 0.6, 0.35));
+  hub.rotation.x = Math.PI / 2;
+  hub.position.z = 0.032;
+
   const needlePivot = new THREE.Group();
-  needlePivot.position.z = 0.035;
-  const needle = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.12, 0.008), stdMat(0xdc2626, 0.1, 0.3));
-  needle.position.y = 0.05;
+  needlePivot.position.z = 0.034;
+  const needle = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.105, 0.008), stdMat(0xdc2626, 0.1, 0.3));
+  needle.position.y = 0.042;
   needlePivot.add(needle);
-  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.16, 10), stdMat(0xd4a373, 0.9, 0.25));
-  stem.position.y = -0.24;
-  group.add(rim, face, needlePivot, stem);
+
+  dialGroup.add(rim, face, hub, needlePivot);
+  group.add(hexCollar, stem, dialGroup);
 
   return {
     group,
-    update(localT, beat, anchorPos) {
+    update(localT, beat, anchorArg) {
       const e = easeInOut(localT);
-      group.position.set(anchorPos.x + 0.45, anchorPos.y + 0.68, anchorPos.z + 0.85);
-      // Bleed: drops high -> 0; Pressurize: rises 0 -> nominal
+      const anchor = toAnchorInfo(anchorArg);
+      const n = _tmpNorm.copy(anchor.normal).normalize();
+      if (n.lengthSq() < 1e-6) n.copy(WORLD_UP);
+
+      // Flush mount hex fitting directly on anchor surfacePoint along outward normal
+      group.position.copy(anchor.surfacePoint);
+      group.quaternion.setFromUnitVectors(WORLD_UP, n);
+
+      // Smooth needle sweep: BLEED (6.5 -> 0.0 bar), RISE (0.0 -> 4.2 bar)
       const rise = beat.action === 'RISE';
       needlePivot.rotation.z = rise
-        ? THREE.MathUtils.lerp(2.1, -0.8, e)
-        : THREE.MathUtils.lerp(-1.4, 2.1, e);
+        ? THREE.MathUtils.lerp(2.15, -0.55, e)
+        : THREE.MathUtils.lerp(-1.55, 2.15, e);
     },
     dispose() {
-      disposeGroup(group);
+      disposeGroup(group, [dialTex]);
     }
   };
 }
 
-/** 9. Seal / Gasket / Packing Swap Kit (dark worn out -> fresh emerald in) */
+/**
+ * 9. Seal / Gasket / Packing Swap Kit:
+ *    0.0–0.4: worn dark ring slides out along normal
+ *    0.35–0.85: pulsing translucent green seating ghost at surfacePoint
+ *    0.5–1.0: fresh green seal slides flush into surfacePoint
+ */
 function createSealSwapKit() {
   const group = new THREE.Group();
-  const worn = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.032, 12, 28), stdMat(0x1e293b, 0.1, 0.85));
-  const freshMat = stdMat(0x10b981, 0.1, 0.35, { emissive: 0x059669, emissiveIntensity: 0.45 });
-  const fresh = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.032, 12, 28), freshMat);
-  group.add(worn, fresh);
+  const worn = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.028, 12, 28), stdMat(0x1e293b, 0.1, 0.85));
+  const ghostMat = new THREE.MeshBasicMaterial({
+    color: 0x22c55e,
+    transparent: true,
+    opacity: 0.0,
+    depthWrite: false
+  });
+  const ghost = new THREE.Mesh(new THREE.TorusGeometry(0.175, 0.036, 12, 28), ghostMat);
+  const freshMat = stdMat(0x10b981, 0.12, 0.34, { emissive: 0x059669, emissiveIntensity: 0.45 });
+  const fresh = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.028, 12, 28), freshMat);
+  group.add(worn, ghost, fresh);
 
   return {
     group,
-    update(localT, _beat, anchorPos) {
-      group.position.copy(anchorPos);
-      if (localT < 0.5) {
-        const p = easeInOut(localT * 2);
+    update(localT, _beat, anchorArg) {
+      const anchor = toAnchorInfo(anchorArg);
+      const n = _tmpNorm.copy(anchor.normal).normalize();
+      if (n.lengthSq() < 1e-6) n.copy(DEFAULT_NORMAL);
+
+      // Anchor flat to the flange/seal plane (ring hole axis = anchor.normal)
+      group.position.copy(anchor.surfacePoint);
+      group.quaternion.setFromUnitVectors(DEFAULT_NORMAL, n);
+
+      // Old worn ring slides out along normal (0.0 -> 0.4)
+      if (localT <= 0.4) {
+        const p = easeInOut(localT / 0.4);
         worn.visible = true;
-        fresh.visible = false;
-        worn.position.set(p * 0.65, 0, p * 0.35);
+        worn.position.set(0, 0, p * 0.55);
       } else {
-        const p = easeInOut((localT - 0.5) * 2);
         worn.visible = false;
+      }
+
+      // Translucent pulsing green seating ghost (0.35 -> 0.85)
+      if (localT >= 0.35 && localT <= 0.85) {
+        ghost.visible = true;
+        const env = Math.sin(((localT - 0.35) / 0.5) * Math.PI);
+        const pulse = 0.72 + Math.sin(localT * Math.PI * 10) * 0.28;
+        ghostMat.opacity = Math.max(0.1, env * 0.48 * pulse);
+      } else {
+        ghost.visible = false;
+      }
+
+      // Fresh emerald seal slides flush in along normal (0.5 -> 1.0)
+      if (localT >= 0.5) {
+        const p = easeInOut((localT - 0.5) / 0.5);
         fresh.visible = true;
-        fresh.position.set((1 - p) * 0.65, 0, (1 - p) * 0.35);
+        fresh.position.set(0, 0, (1 - p) * 0.55);
+      } else {
+        fresh.visible = false;
       }
     },
     dispose() {
@@ -470,16 +834,19 @@ function createDialIndicator() {
   const needle = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.095, 0.008), stdMat(0x0f172a, 0.2, 0.4));
   needle.position.y = 0.04;
   needlePivot.add(needle);
-  const plunger = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.008, 0.28, 8), stdMat(0xcbd5e1, 0.9, 0.18));
-  plunger.position.y = -0.24;
+  const plunger = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.008, 0.24, 8), stdMat(0xcbd5e1, 0.9, 0.18));
+  plunger.position.y = -0.22;
   group.add(body, face, needlePivot, plunger);
 
   return {
     group,
-    update(localT, _beat, anchorPos) {
-      group.position.set(anchorPos.x, anchorPos.y + 0.52, anchorPos.z + 0.58);
+    update(localT, _beat, anchorArg) {
+      const anchor = toAnchorInfo(anchorArg);
+      const n = _tmpNorm.copy(anchor.normal).normalize();
+      if (n.lengthSq() < 1e-6) n.copy(WORLD_UP);
+      group.position.copy(anchor.surfacePoint).addScaledVector(n, 0.34);
       needlePivot.rotation.z = Math.sin(localT * Math.PI * 6) * 0.45;
-      plunger.position.y = -0.24 + Math.sin(localT * Math.PI * 6) * 0.025;
+      plunger.position.y = -0.22 + Math.sin(localT * Math.PI * 6) * 0.025;
     },
     dispose() {
       disposeGroup(group);
@@ -504,8 +871,9 @@ function createOilServiceKit() {
 
   return {
     group,
-    update(localT, beat, anchorPos) {
-      group.position.copy(anchorPos);
+    update(localT, beat, anchorArg) {
+      const anchor = toAnchorInfo(anchorArg);
+      group.position.copy(anchor.surfacePoint).addScaledVector(anchor.normal, 0.1);
       const isDrain = beat.action === 'DRAIN';
       bottle.visible = !isDrain;
       stream.scale.y = 0.4 + Math.sin(localT * Math.PI) * 0.6;
@@ -522,17 +890,21 @@ function createDiagnosticProbe() {
   const group = new THREE.Group();
   const emitter = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.14), stdMat(0x1e293b, 0.5, 0.4));
   const beam = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.009, 0.009, 0.9, 8),
+    new THREE.CylinderGeometry(0.009, 0.009, 0.85, 8),
     new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.88 })
   );
-  beam.rotation.z = Math.PI / 2;
-  beam.position.x = 0.45;
+  beam.rotation.x = Math.PI / 2;
+  beam.position.z = -0.45;
   group.add(emitter, beam);
 
   return {
     group,
-    update(localT, _beat, anchorPos) {
-      group.position.set(anchorPos.x - 0.45, anchorPos.y + 0.12, anchorPos.z + 0.25);
+    update(localT, _beat, anchorArg) {
+      const anchor = toAnchorInfo(anchorArg);
+      const n = _tmpNorm.copy(anchor.normal).normalize();
+      if (n.lengthSq() < 1e-6) n.copy(DEFAULT_NORMAL);
+      group.position.copy(anchor.surfacePoint).addScaledVector(n, 0.52);
+      group.quaternion.setFromUnitVectors(DEFAULT_NORMAL, n);
       beam.material.opacity = 0.55 + Math.sin(localT * Math.PI * 8) * 0.35;
     },
     dispose() {

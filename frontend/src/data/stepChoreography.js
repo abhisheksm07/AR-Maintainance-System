@@ -12,7 +12,7 @@ export const STEP_CHOREOGRAPHY = {
         { caption: 'Switch 415V MCC isolator breaker OFF', tStart: 0.0, tEnd: 0.25, prop: { type: 'BreakerUnit', action: 'FLIP_OFF', target: 'TerminalBox' } },
         { caption: 'Swap blown phase fuse cartridge', tStart: 0.25, tEnd: 0.5, prop: { type: 'BreakerUnit', action: 'SWAP_FUSE', target: 'TerminalBox' } },
         { caption: 'Clamp personal LOTO padlock & danger tag', tStart: 0.5, tEnd: 0.72, prop: { type: 'LotoPadlock', action: 'CLAMP', sideAnchor: true, target: 'TerminalBox' }, arrow: { target: 'TerminalBox', kind: 'PULL_Y' } },
-        { caption: 'Lift terminal box lid & verify 0.0 V AC', tStart: 0.72, tEnd: 1.0, prop: { type: 'Multimeter', target: 'TerminalBox', reading: '0.0 V AC' }, meshMoves: [{ match: 'terminal box lid', offset: [0, 0.65, 0] }] }
+        { caption: 'Lift terminal box lid & verify 0.0 V AC', tStart: 0.72, tEnd: 1.0, prop: { type: 'Multimeter', target: 'TerminalBox', nodeMatch: 'terminal block', reading: '0.0 V AC' }, meshMoves: [{ match: 'terminal box lid', offset: [0, 0.65, 0] }] }
       ]
     },
     2: {
@@ -25,7 +25,7 @@ export const STEP_CHOREOGRAPHY = {
     3: {
       durationSec: 5.5,
       beats: [
-        { caption: 'Unscrew rear end-shield bolts', tStart: 0.0, tEnd: 0.35, prop: { type: 'TorqueWrench', action: 'LOOSEN', target: 'CoolingFan' }, meshMoves: [{ match: 'end shield bolt', offset: [-0.28, 0, 0], spin: true }] },
+        { caption: 'Unscrew rear end-shield bolts', tStart: 0.0, tEnd: 0.35, prop: { type: 'TorqueWrench', action: 'LOOSEN', target: 'CoolingFan', nodeMatch: 'end shield bolt' }, meshMoves: [{ match: 'end shield bolt', offset: [-0.28, 0, 0], spin: true }] },
         { caption: 'Slide fan cover backward', tStart: 0.35, tEnd: 0.65, arrow: { target: 'CoolingFan', kind: 'PULL_NEG_X' }, meshMoves: [{ match: 'fan cover', offset: [-0.72, 0, 0] }] },
         { caption: 'Pull cooling fan off shaft with 2-jaw puller', tStart: 0.65, tEnd: 1.0, prop: { type: 'BearingPuller', target: 'CoolingFan' }, meshMoves: [{ match: 'fan cover', offset: [-0.72, 0, 0] }, { match: 'cooling fan', offset: [-0.45, 0, 0] }] }
       ]
@@ -48,7 +48,7 @@ export const STEP_CHOREOGRAPHY = {
       durationSec: 5.0,
       beats: [
         { caption: 'Re-seat fan cowl & end shields', tStart: 0.0, tEnd: 0.45, arrow: { target: 'CoolingFan', kind: 'PULL_X' }, meshMoves: [{ match: 'fan cover', offset: [0, 0, 0] }] },
-        { caption: 'Star-pattern torque end-shield bolts (OK)', tStart: 0.45, tEnd: 1.0, prop: { type: 'TorqueWrench', action: 'TORQUE', target: 'Shaft' } }
+        { caption: 'Star-pattern torque end-shield bolts (OK)', tStart: 0.45, tEnd: 1.0, prop: { type: 'TorqueWrench', action: 'TORQUE', target: 'Shaft', nodeMatch: 'end shield bolt' } }
       ]
     },
     7: {
@@ -65,15 +65,15 @@ export const STEP_CHOREOGRAPHY = {
     1: {
       durationSec: 5.5,
       beats: [
-        { caption: 'Switch pump drive breaker OFF & lock out', tStart: 0.0, tEnd: 0.45, prop: { type: 'BreakerUnit', action: 'FLIP_OFF', target: 'SuctionFlange' } },
-        { caption: 'Apply LOTO tag & bleed casing to 0.0 bar', tStart: 0.45, tEnd: 1.0, prop: { type: 'PressureGauge', action: 'BLEED', target: 'VoluteCasing' } }
+        { caption: 'Switch pump drive breaker OFF & lock out', tStart: 0.0, tEnd: 0.45, prop: { type: 'BreakerUnit', action: 'FLIP_OFF', target: 'SuctionFlange', nodeMatch: 'suction flange' } },
+        { caption: 'Apply LOTO tag & bleed casing to 0.0 bar', tStart: 0.45, tEnd: 1.0, prop: { type: 'PressureGauge', action: 'BLEED', target: 'VoluteCasing', nodeMatch: 'discharge flange' } }
       ]
     },
     2: {
       durationSec: 4.5,
       beats: [
-        { caption: 'Slide suction flange to inspect strainer', tStart: 0.0, tEnd: 0.5, arrow: { target: 'SuctionFlange', kind: 'PULL_X' }, meshMoves: [{ match: 'suction flange', offset: [0.55, 0, 0] }] },
-        { caption: 'Clear cavitation debris from inlet', tStart: 0.5, tEnd: 1.0, prop: { type: 'AirNozzle', target: 'SuctionFlange' }, meshMoves: [{ match: 'suction flange', offset: [0.55, 0, 0] }] }
+        { caption: 'Slide suction flange to inspect strainer', tStart: 0.0, tEnd: 0.5, arrow: { target: 'SuctionFlange', nodeMatch: 'suction flange', kind: 'PULL_X' }, meshMoves: [{ match: 'suction flange', offset: [0.55, 0, 0] }] },
+        { caption: 'Clear cavitation debris from inlet', tStart: 0.5, tEnd: 1.0, prop: { type: 'AirNozzle', target: 'SuctionFlange', nodeMatch: 'suction flange' }, meshMoves: [{ match: 'suction flange', offset: [0.55, 0, 0] }] }
       ]
     },
     3: {
@@ -94,7 +94,7 @@ export const STEP_CHOREOGRAPHY = {
       durationSec: 5.0,
       beats: [
         { caption: 'Drain & refill bearing housing oil', tStart: 0.0, tEnd: 0.5, xray: true, prop: { type: 'OilServiceKit', action: 'FILL', target: 'BearingHousing' } },
-        { caption: 'Swap worn seal ring for new SiC cartridge', tStart: 0.5, tEnd: 1.0, explode: true, xray: true, prop: { type: 'SealSwapKit', target: 'MechanicalSeal' } }
+        { caption: 'Swap worn seal ring for new SiC cartridge', tStart: 0.5, tEnd: 1.0, explode: true, xray: true, prop: { type: 'SealSwapKit', target: 'MechanicalSeal', nodeMatch: 'mechanical seal' } }
       ]
     },
     6: {
@@ -108,7 +108,7 @@ export const STEP_CHOREOGRAPHY = {
       durationSec: 5.0,
       beats: [
         { caption: 'Energize drive & prime volute casing', tStart: 0.0, tEnd: 0.5, prop: { type: 'BreakerUnit', action: 'FLIP_ON', target: 'VoluteCasing' }, runTest: true },
-        { caption: 'Verify discharge pressure builds steady', tStart: 0.5, tEnd: 1.0, prop: { type: 'PressureGauge', action: 'RISE', target: 'VoluteCasing' }, runTest: true }
+        { caption: 'Verify discharge pressure builds steady', tStart: 0.5, tEnd: 1.0, prop: { type: 'PressureGauge', action: 'RISE', target: 'VoluteCasing', nodeMatch: 'discharge flange' }, runTest: true }
       ]
     }
   },
@@ -182,7 +182,7 @@ export const STEP_CHOREOGRAPHY = {
     3: {
       durationSec: 5.0,
       beats: [
-        { caption: 'Unscrew inspection cover bolts 1..8', tStart: 0.0, tEnd: 0.45, prop: { type: 'TorqueWrench', action: 'LOOSEN', target: 'GearboxHousing' }, meshMoves: [{ match: 'cover bolt', offset: [0, 0.28, 0], spin: true }] },
+        { caption: 'Unscrew inspection cover bolts 1..8', tStart: 0.0, tEnd: 0.45, prop: { type: 'TorqueWrench', action: 'LOOSEN', target: 'GearboxHousing', nodeMatch: 'cover bolt' }, meshMoves: [{ match: 'cover bolt', offset: [0, 0.28, 0], spin: true }] },
         { caption: 'Lift cover & insert borescope probe', tStart: 0.45, tEnd: 1.0, prop: { type: 'DiagnosticProbe', target: 'HelicalBullGear' }, meshMoves: [{ match: 'inspection cover', offset: [0, 0.65, 0] }] }
       ]
     },
@@ -204,7 +204,7 @@ export const STEP_CHOREOGRAPHY = {
       durationSec: 5.0,
       beats: [
         { caption: 'Refill ISO VG 220 synthetic EP oil', tStart: 0.0, tEnd: 0.5, prop: { type: 'OilServiceKit', action: 'FILL', target: 'OilSumpBreather' } },
-        { caption: 'Re-torque cover bolts in star sequence', tStart: 0.5, tEnd: 1.0, prop: { type: 'TorqueWrench', action: 'TORQUE', target: 'GearboxHousing' } }
+        { caption: 'Re-torque cover bolts in star sequence', tStart: 0.5, tEnd: 1.0, prop: { type: 'TorqueWrench', action: 'TORQUE', target: 'GearboxHousing', nodeMatch: 'cover bolt' } }
       ]
     },
     7: {
@@ -221,7 +221,7 @@ export const STEP_CHOREOGRAPHY = {
       durationSec: 5.0,
       beats: [
         { caption: 'Tag out hot/cold loop port valves', tStart: 0.0, tEnd: 0.45, prop: { type: 'LotoPadlock', action: 'CLAMP', sideAnchor: true, target: 'PortConnections' } },
-        { caption: 'Bleed exchanger pressure to 0.0 bar', tStart: 0.45, tEnd: 1.0, prop: { type: 'PressureGauge', action: 'BLEED', target: 'PortConnections' } }
+        { caption: 'Bleed exchanger pressure to 0.0 bar', tStart: 0.45, tEnd: 1.0, prop: { type: 'PressureGauge', action: 'BLEED', target: 'PortConnections', nodeMatch: 'hot water inlet' } }
       ]
     },
     2: {
@@ -241,9 +241,9 @@ export const STEP_CHOREOGRAPHY = {
     4: {
       durationSec: 5.5,
       beats: [
-        { caption: 'Swap worn EPDM gaskets for new green seals', tStart: 0.0, tEnd: 0.5, explode: true, xray: true, prop: { type: 'SealSwapKit', target: 'PlateGaskets' } },
-        { caption: 'Compress & evenly torque tie bolts', tStart: 0.5, tEnd: 0.8, prop: { type: 'TorqueWrench', action: 'TORQUE', target: 'TieBolts' } },
-        { caption: 'Verify zero leak under flow pressure', tStart: 0.8, tEnd: 1.0, prop: { type: 'PressureGauge', action: 'RISE', target: 'PortConnections' }, runTest: true }
+        { caption: 'Swap worn EPDM gaskets for new green seals', tStart: 0.0, tEnd: 0.5, explode: true, xray: true, prop: { type: 'SealSwapKit', target: 'PlateGaskets', nodeMatch: 'flange gasket' } },
+        { caption: 'Compress & evenly torque tie bolts', tStart: 0.5, tEnd: 0.8, prop: { type: 'TorqueWrench', action: 'TORQUE', target: 'TieBolts', nodeMatch: 'tightening nut' } },
+        { caption: 'Verify zero leak under flow pressure', tStart: 0.8, tEnd: 1.0, prop: { type: 'PressureGauge', action: 'RISE', target: 'PortConnections', nodeMatch: 'hot water inlet' }, runTest: true }
       ]
     }
   },
@@ -308,14 +308,14 @@ export const STEP_CHOREOGRAPHY = {
     2: {
       durationSec: 5.5,
       beats: [
-        { caption: 'Loosen gland nuts & lift gland flange', tStart: 0.0, tEnd: 0.45, prop: { type: 'TorqueWrench', action: 'LOOSEN', target: 'GlandFollower' }, meshMoves: [{ match: 'gland nut', offset: [0, 0.25, 0], spin: true }, { match: 'gland flange', offset: [0, 0.4, 0] }, { match: 'packing gland', offset: [0, 0.35, 0] }] },
+        { caption: 'Loosen gland nuts & lift gland flange', tStart: 0.0, tEnd: 0.45, prop: { type: 'TorqueWrench', action: 'LOOSEN', target: 'GlandFollower', nodeMatch: 'gland nut' }, meshMoves: [{ match: 'gland nut', offset: [0, 0.25, 0], spin: true }, { match: 'gland flange', offset: [0, 0.4, 0] }, { match: 'packing gland', offset: [0, 0.35, 0] }] },
         { caption: 'Extract worn graphite rings & pack fresh set', tStart: 0.45, tEnd: 1.0, explode: true, xray: true, prop: { type: 'SealSwapKit', target: 'StemPacking' } }
       ]
     },
     3: {
       durationSec: 5.0,
       beats: [
-        { caption: 'Tighten gland follower evenly', tStart: 0.0, tEnd: 0.45, prop: { type: 'TorqueWrench', action: 'TORQUE', target: 'GlandFollower' } },
+        { caption: 'Tighten gland follower evenly', tStart: 0.0, tEnd: 0.45, prop: { type: 'TorqueWrench', action: 'TORQUE', target: 'GlandFollower', nodeMatch: 'gland nut' } },
         { caption: 'Repressurize & verify zero stuffing-box leak', tStart: 0.45, tEnd: 1.0, prop: { type: 'PressureGauge', action: 'RISE', target: 'WedgeGate' }, runTest: true }
       ]
     }

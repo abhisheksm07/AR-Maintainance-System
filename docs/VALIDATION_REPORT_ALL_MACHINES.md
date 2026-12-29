@@ -1,6 +1,6 @@
 # IndusXR Fleet Validation Report — All 10 Machines, Animations & Fixes
 
-**Generated:** 2026-12-29T13:57:58.801Z  
+**Generated:** 2026-12-29T15:19:30.218Z  
 **Validator:** `scripts/validate-all-machines.mjs`  
 **Overall Result:** **ALL 10 MACHINES PASSED** (0 errors, 0 warnings)
 
@@ -168,7 +168,7 @@
 ---
 
 ### MACHINE-006 — Hydraulic Actuator Cylinder & Gear Pump Unit (`PROC-HYD-SEAL-01`)
-- **Status:** **PASS** | **Model:** `hydraulic_cylinder.glb` (6.18 MB) | **Axis:** `X` | **Meshes:** 40 (5 X-Ray shells, 34 solid, 1 anchor) | **Unity Sync:** Byte-exact
+- **Status:** **PASS** | **Model:** `hydraulic_cylinder.glb` (6.18 MB) | **Axis:** `Z` | **Meshes:** 40 (5 X-Ray shells, 34 solid, 1 anchor) | **Unity Sync:** Byte-exact
 - **Explode Avg Separation:** `0.81 m → 2.22 m` | **Live/Fault Modes:** `11/11 PASS` | **Dataset Scenarios:** `4/4`
 
 **Guided Procedure Steps (3/3 PASS):**

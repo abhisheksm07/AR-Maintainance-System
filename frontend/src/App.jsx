@@ -13,8 +13,17 @@ import MaintenanceProcedurePage from './pages/MaintenanceProcedurePage.jsx';
 import MaintenanceHistoryPage from './pages/MaintenanceHistoryPage.jsx';
 import AdminDashboardPage from './pages/AdminDashboardPage.jsx';
 import MobileARPage from './pages/MobileARPage.jsx';
-import AssistPage from './pages/AssistPage.jsx';
 import FixesCatalogPage from './pages/FixesCatalogPage.jsx';
+
+function LegacyAssistRedirect() {
+  const { search } = useLocation();
+  const params = new URLSearchParams(search);
+  const machine = params.get('machine');
+  const target = machine
+    ? `/fixes?machine=${encodeURIComponent(machine)}`
+    : '/fixes';
+  return <Navigate to={target} replace />;
+}
 
 function AppRoutes() {
   return (
@@ -26,7 +35,7 @@ function AppRoutes() {
       <Route path="/machines/register" element={<MachineRegistrationPage />} />
       <Route path="/machines/:machineId" element={<MachineDetailsPage />} />
       <Route path="/scan" element={<QRScannerPage />} />
-      <Route path="/assist" element={<AssistPage />} />
+      <Route path="/assist" element={<LegacyAssistRedirect />} />
       <Route path="/fixes" element={<FixesCatalogPage />} />
       <Route path="/monitoring/:machineId" element={<FaultMonitoringPage />} />
       <Route path="/procedures/:procedureCode" element={<MaintenanceProcedurePage />} />
@@ -70,7 +79,7 @@ export default function App() {
     }
   }, []);
 
-  const isBareRoute = pathname === '/login' || pathname === '/assist' || pathname.startsWith('/ar/');
+  const isBareRoute = pathname === '/login' || pathname.startsWith('/ar/');
 
   useEffect(() => {
     closeNav();
@@ -91,7 +100,7 @@ export default function App() {
 
   return (
     <div className={`app-shell${desktopSidebarOpen ? '' : ' sidebar-collapsed'}`}>
-      <Navbar open={mobileNavOpen} onClose={closeNav} />
+      <Navbar open={mobileNavOpen} onClose={closeNav} onCollapse={handleMenuToggle} />
       <div className="main-workspace">
         <Topbar onMenuClick={handleMenuToggle} sidebarOpen={desktopSidebarOpen} />
         <div className="content-area">
