@@ -995,7 +995,9 @@ export default function FixesCatalogPage() {
                 </Link>
 
                 <Link
-                  to={`/ar/${encodeURIComponent(selectedGuide.machineId)}?part=${encodeURIComponent(
+                  to={`/ar/${encodeURIComponent(selectedGuide.machineId)}?guide=${encodeURIComponent(
+                    selectedGuide.guideCode
+                  )}&part=${encodeURIComponent(
                     selectedGuide.affectedComponentKey
                   )}&xray=${selectedGuide.openInXray ? '1' : '0'}&explode=${
                     selectedGuide.openExploded ? '1' : '0'
@@ -1007,7 +1009,9 @@ export default function FixesCatalogPage() {
 
                 {selectedGuide.recommendedProcedureCode && (
                   <Link
-                    to={`/procedures/${encodeURIComponent(selectedGuide.recommendedProcedureCode)}`}
+                    to={`/procedures/${encodeURIComponent(
+                      selectedGuide.recommendedProcedureCode
+                    )}?guide=${encodeURIComponent(selectedGuide.guideCode)}`}
                     className="btn btn-primary btn-sm"
                   >
                     <Wrench size={14} /> Start guided fix

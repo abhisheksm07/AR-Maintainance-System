@@ -120,6 +120,9 @@ export default function Navbar({ open, onClose, onCollapse }) {
                 <NavLink to="/history" className={navClass}>
                   <History size={16} /> Maintenance history
                 </NavLink>
+                <NavLink to="/tools" className={navClass}>
+                  <Wrench size={16} /> Tools reference
+                </NavLink>
                 {user?.role === 'ADMIN' && (
                   <NavLink to="/admin" className={navClass}>
                     <ShieldAlert size={16} /> Admin console

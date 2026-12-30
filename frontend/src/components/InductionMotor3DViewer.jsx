@@ -64,6 +64,7 @@ export default function InductionMotor3DViewer({
 }) {
   const mountRef = useRef(null);
   const calloutRef = useRef(null);
+  const hoverBadgeRef = useRef(null);
   const pinRefs = useRef({});
   const labelRefs = useRef({});
   const [loadState, setLoadState] = useState({ loading: true, error: '', partsCount: 0 });
@@ -584,7 +585,22 @@ export default function InductionMotor3DViewer({
 
         for (const mesh of collectedMeshes) {
           const rawName = normalizeName(mesh.name || mesh.parent?.name || '');
-          const spinInfo = cfg.getSpinGroup(rawName.toLowerCase());
+          const lowerRaw = rawName.toLowerCase();
+
+          // Fix Engine-X CAD orientation bug on MACHINE-002 Discharge flange:
+          // Raw GLB exports it as a thin vertical ring (sz=[136,136,12] facing Z) on top of the volute.
+          // Rotate flat horizontally (+Y normal) at the volute discharge neck so the vertical pipe bolts flush.
+          if (machineId === 'MACHINE-002' && lowerRaw === 'discharge flange' && mesh.geometry) {
+            const fixedGeo = mesh.geometry.clone();
+            fixedGeo.computeBoundingBox();
+            const gCenter = fixedGeo.boundingBox.getCenter(new THREE.Vector3());
+            fixedGeo.translate(-gCenter.x, -gCenter.y, -gCenter.z);
+            fixedGeo.rotateX(Math.PI / 2);
+            fixedGeo.translate(gCenter.x, gCenter.y + 30, gCenter.z); // sit flat above volute rim (y=316.4 mm)
+            mesh.geometry = fixedGeo;
+          }
+
+          const spinInfo = cfg.getSpinGroup(lowerRaw);
           if (spinInfo) {
             if (!spinBuckets.has(spinInfo.group)) {
               spinBuckets.set(spinInfo.group, { speed: spinInfo.speed, meshes: [] });
@@ -715,10 +731,30 @@ export default function InductionMotor3DViewer({
         // Build concentric pivot groups for coaxial rotating parts
         for (const [groupKey, bucket] of spinBuckets.entries()) {
           const groupBox = new THREE.Box3();
-          for (const { mesh } of bucket.meshes) {
+          let shaftMesh = null;
+          for (const { mesh, rawName } of bucket.meshes) {
             groupBox.expandByObject(mesh);
+            if (!shaftMesh && rawName.toLowerCase().includes('shaft')) {
+              shaftMesh = mesh;
+            }
           }
           const pivotCenter = groupBox.getCenter(new THREE.Vector3());
+
+          // Lock radial pivot coords to the coaxial shaft centerline so asymmetric parts
+          // (e.g. MACHINE-007 3-planet carrier plate) spin with 0.0 mm wobble!
+          if (shaftMesh) {
+            const shaftBox = new THREE.Box3().setFromObject(shaftMesh);
+            if (!shaftBox.isEmpty()) {
+              const sCenter = shaftBox.getCenter(new THREE.Vector3());
+              if (cfg.spinAxis === 'z') {
+                pivotCenter.x = sCenter.x;
+                pivotCenter.y = sCenter.y;
+              } else {
+                pivotCenter.y = sCenter.y;
+                pivotCenter.z = sCenter.z;
+              }
+            }
+          }
 
           const pivot = new THREE.Group();
           pivot.name = `pivot_${groupKey}`;
@@ -835,8 +871,39 @@ export default function InductionMotor3DViewer({
       }
     };
 
+    let hoverTimer = 0;
+    const handlePointerMove = (e) => {
+      if (!hoverBadgeRef.current || !meshMapReady) return;
+      const now = performance.now();
+      if (now - hoverTimer < 45) return; // throttle raycast ~22 Hz for zero frame drop
+      hoverTimer = now;
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster
+        .intersectObjects(machineGroup.children, true)
+        .filter((h) => h.object.visible && h.object.userData?.partName && !h.object.userData?.isAnchor);
+      const isXrayActive = Boolean(stateRef.current.xray);
+      const hit = isXrayActive ? hits.find((h) => !h.object.userData.isShell) || hits[0] : hits[0];
+      if (hit) {
+        const pn = hit.object.userData.partName;
+        const ck = hit.object.userData.componentKey || '';
+        hoverBadgeRef.current.textContent = ck ? `${pn} · ${ck}` : pn;
+        hoverBadgeRef.current.style.opacity = '1';
+      } else {
+        hoverBadgeRef.current.style.opacity = '0';
+      }
+    };
+
+    const handlePointerLeave = () => {
+      if (hoverBadgeRef.current) hoverBadgeRef.current.style.opacity = '0';
+    };
+
     renderer.domElement.addEventListener('pointerdown', handlePointerDown);
     renderer.domElement.addEventListener('pointerup', handlePointerUp);
+    renderer.domElement.addEventListener('pointermove', handlePointerMove);
+    renderer.domElement.addEventListener('pointerleave', handlePointerLeave);
 
     const handleResize = () => {
       if (!container) return;
@@ -863,6 +930,7 @@ export default function InductionMotor3DViewer({
     let explodeFactor = 0;
     let prevDesiredExplode = -1;
     let camGoal = null; // { pos: THREE.Vector3, target: THREE.Vector3 }
+    let lastAutoFocusKey = '';
     let elapsed = 0;
 
     // Collect live mesh lookup per componentKey once after GLB finishes loading
@@ -1029,6 +1097,35 @@ export default function InductionMotor3DViewer({
       const effectiveExplode = Boolean(isExploded || activeBeat?.explode);
       const choreoRunTest = Boolean(activeBeat?.runTest);
 
+      // Gentle one-shot auto-focus / subtle zoom onto the active beat's target component
+      // (yields immediately if the user orbits/drags; never fights the user!)
+      if (activeChoreo && activeBeat && meshMapReady && !transparentBackground) {
+        const focusQuery =
+          activeBeat.prop?.nodeMatch ||
+          activeBeat.prop?.target ||
+          activeBeat.arrow?.nodeMatch ||
+          activeBeat.arrow?.target ||
+          hl ||
+          '';
+        const focusKey = `${lastChoreoRef === activeChoreo ? activeBeatInfo?.index : -1}:${lastReplayKey}:${focusQuery}`;
+        if (focusQuery && focusKey !== lastAutoFocusKey && !effectiveExplode) {
+          lastAutoFocusKey = focusKey;
+          liveMachineBox.setFromObject(machineGroup);
+          const fAnchor = resolveNodeAnchor(machineGroup, focusQuery, meshesByKey, liveMachineBox);
+          if (fAnchor) {
+            const viewDir = camera.position.clone().sub(controls.target);
+            if (viewDir.lengthSq() < 0.01) viewDir.set(1, 0.55, 1);
+            viewDir.normalize();
+            const span = Math.max(fAnchor.size.x, fAnchor.size.y, fAnchor.size.z, 0.55);
+            const focusDist = THREE.MathUtils.clamp(span * 2.6 + 1.45, 2.0, 3.6);
+            camGoal = {
+              target: fAnchor.center.clone(),
+              pos: fAnchor.center.clone().addScaledVector(viewDir, focusDist)
+            };
+          }
+        }
+      }
+
       const curNormScale = machineGroup.children[0]?.scale?.x || 1;
       const mode = choreoRunTest ? 'RUNNING' : (animState?.mode || 'RUNNING');
       const vibAmp = animState?.vibrationAmp || 0;
@@ -1122,9 +1219,8 @@ export default function InductionMotor3DViewer({
               targetExplodePos.x += (off[0] * easeM) / curNormScale;
               targetExplodePos.y += (off[1] * easeM) / curNormScale;
               targetExplodePos.z += (off[2] * easeM) / curNormScale;
-              if (mv.spin) {
-                node.obj.rotation.x += dt * 7.5;
-              }
+              // Do not spin raw CAD meshes around world origin (causes bolts to orbit the machine);
+              // TorqueWrench supplies the rotational visual directly on the bolt head.
             }
           }
         }
@@ -1468,6 +1564,8 @@ export default function InductionMotor3DViewer({
       resizeObserver?.disconnect();
       renderer.domElement.removeEventListener('pointerdown', handlePointerDown);
       renderer.domElement.removeEventListener('pointerup', handlePointerUp);
+      renderer.domElement.removeEventListener('pointermove', handlePointerMove);
+      renderer.domElement.removeEventListener('pointerleave', handlePointerLeave);
       controlsRef.current = null;
       cameraRef.current = null;
       lightRefs.current = null;
@@ -1622,6 +1720,29 @@ export default function InductionMotor3DViewer({
         >
           {loadState.error}
         </div>
+      )}
+
+      {!loadState.loading && !loadState.error && (
+        <div
+          ref={hoverBadgeRef}
+          style={{
+            position: 'absolute',
+            bottom: transparentBackground ? '0.7rem' : '0.5rem',
+            left: '0.6rem',
+            padding: '0.24rem 0.6rem',
+            border: '1px solid var(--line, #e2ded2)',
+            borderRadius: '999px',
+            background: 'rgba(15, 23, 42, 0.84)',
+            color: '#f8fafc',
+            fontSize: '0.7rem',
+            fontWeight: 600,
+            pointerEvents: 'none',
+            opacity: 0,
+            transition: 'opacity 0.14s ease',
+            backdropFilter: 'blur(8px)',
+            zIndex: 8
+          }}
+        />
       )}
 
       {!loadState.loading && !loadState.error && !transparentBackground && (

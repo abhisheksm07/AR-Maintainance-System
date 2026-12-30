@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
   Activity,
   ArrowLeft,
@@ -35,9 +35,14 @@ import {
 import api from '../services/api.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import InductionMotor3DViewer from '../components/InductionMotor3DViewer.jsx';
+import ChoreoControlsBar from '../components/ChoreoControlsBar.jsx';
 import { LIGHTING_PRESETS } from '../data/pbrMaterials.js';
 import { resolveMachineAnimationState } from '../data/machineAnimations.js';
-import { getStepChoreography } from '../data/stepChoreography.js';
+import {
+  getStepChoreography,
+  getGuideChoreography,
+  buildViewerChoreoForStep
+} from '../data/stepChoreography.js';
 
 const PRESET_ORDER = ['studio', 'shopfloor', 'daylight', 'darkbay'];
 
@@ -69,6 +74,8 @@ const INTERNAL_COMPONENTS = new Set([
 
 export default function MaintenanceProcedurePage() {
   const { procedureCode } = useParams();
+  const [searchParams] = useSearchParams();
+  const guideCodeParam = searchParams.get('guide') || '';
   const { user } = useAuth();
   const rootRef = useRef(null);
   const videoRef = useRef(null);
@@ -270,10 +277,18 @@ export default function MaintenanceProcedurePage() {
     [targetMachineId, machine, latestReading]
   );
 
-  const stepChoreography = useMemo(
-    () => (targetMachineId && currentStep ? getStepChoreography(targetMachineId, currentStep.stepNumber) : null),
-    [targetMachineId, currentStep]
+  const activeGuideChoreo = useMemo(
+    () => (guideCodeParam ? getGuideChoreography(guideCodeParam) : null),
+    [guideCodeParam]
   );
+
+  const stepChoreography = useMemo(() => {
+    if (activeGuideChoreo?.steps?.length) {
+      const gStep = activeGuideChoreo.steps[activeStepIdx];
+      if (gStep) return buildViewerChoreoForStep(gStep);
+    }
+    return targetMachineId && currentStep ? getStepChoreography(targetMachineId, currentStep.stepNumber) : null;
+  }, [activeGuideChoreo, activeStepIdx, targetMachineId, currentStep]);
 
   useEffect(() => {
     setChoreoPlaying(true);
@@ -546,6 +561,7 @@ export default function MaintenanceProcedurePage() {
           <div className="cockpit-stage-badge">
             <Activity size={12} />
             <span>
+              {activeGuideChoreo ? `${guideCodeParam} · ` : ''}
               Step {currentStep.stepNumber}/{totalSteps} · Touch: {currentStep.associatedComponentKey}
             </span>
           </div>
@@ -556,73 +572,34 @@ export default function MaintenanceProcedurePage() {
             </div>
           )}
 
-          {/* Floating Action Playback Bar (when step has 3D choreography) */}
+          {/* Floating Action Playback Bar (shared ChoreoControlsBar component) */}
           {stepChoreography && (
-            <div className="choreo-bar" role="region" aria-label="3D step animation playback">
-              <button
-                type="button"
-                className="choreo-btn"
-                title={choreoStatus.finished ? 'Replay step' : choreoPlaying ? 'Pause' : 'Play'}
-                onClick={() => {
-                  if (choreoStatus.finished) {
-                    setChoreoSeek(null);
-                    setChoreoStatus((prev) => ({ ...prev, progress: 0, finished: false }));
-                    setChoreoReplayKey((k) => k + 1);
-                    setChoreoPlaying(true);
-                  } else {
-                    setChoreoPlaying((p) => !p);
-                  }
-                }}
-              >
-                {choreoStatus.finished ? (
-                  <RotateCcw size={13} />
-                ) : choreoPlaying ? (
-                  <Pause size={13} />
-                ) : (
-                  <Play size={13} />
-                )}
-              </button>
-              <button
-                type="button"
-                className="choreo-btn"
-                title="Restart step from beginning"
-                onClick={() => {
+            <ChoreoControlsBar
+              choreoStatus={choreoStatus}
+              choreoPlaying={choreoPlaying}
+              choreoSpeed={choreoSpeed}
+              onTogglePlay={() => {
+                if (choreoStatus.finished) {
                   setChoreoSeek(null);
                   setChoreoStatus((prev) => ({ ...prev, progress: 0, finished: false }));
                   setChoreoReplayKey((k) => k + 1);
                   setChoreoPlaying(true);
-                }}
-              >
-                <RotateCcw size={13} />
-              </button>
-              <button
-                type="button"
-                className="choreo-speed"
-                title="Cycle speed"
-                onClick={() => setChoreoSpeed((s) => (s === 0.5 ? 1 : s === 1 ? 2 : 0.5))}
-              >
-                {choreoSpeed}x
-              </button>
-              <input
-                type="range"
-                className="choreo-scrub"
-                min={0}
-                max={1}
-                step={0.01}
-                value={choreoStatus.progress}
-                aria-label="Scrub step animation"
-                onChange={(e) => {
-                  const val = Number(e.target.value);
-                  setChoreoPlaying(false);
-                  setChoreoSeek((prev) => ({ seq: (prev?.seq || 0) + 1, t: val }));
-                }}
-              />
-              <span className="choreo-caption">
-                {choreoStatus.finished ? 'Done · ' : ''}
-                {choreoStatus.total > 1 ? `Beat ${choreoStatus.index + 1}/${choreoStatus.total}: ` : ''}
-                {choreoStatus.caption}
-              </span>
-            </div>
+                } else {
+                  setChoreoPlaying((p) => !p);
+                }
+              }}
+              onRestart={() => {
+                setChoreoSeek(null);
+                setChoreoStatus((prev) => ({ ...prev, progress: 0, finished: false }));
+                setChoreoReplayKey((k) => k + 1);
+                setChoreoPlaying(true);
+              }}
+              onCycleSpeed={() => setChoreoSpeed((s) => (s === 0.5 ? 1 : s === 1 ? 2 : 0.5))}
+              onScrub={(val) => {
+                setChoreoPlaying(false);
+                setChoreoSeek((prev) => ({ seq: (prev?.seq || 0) + 1, t: val }));
+              }}
+            />
           )}
 
           {/* Floating Stage Toolbar */}

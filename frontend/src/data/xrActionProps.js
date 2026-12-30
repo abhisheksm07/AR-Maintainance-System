@@ -913,6 +913,433 @@ function createDiagnosticProbe() {
   };
 }
 
+/** 13. Handheld FFT Vibration Analyzer + Magnetic Piezo Puck + Pooled Coiled Lead */
+function createVibrationAnalyzer() {
+  const group = new THREE.Group();
+  const puck = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.048, 0.056, 0.068, 16),
+    stdMat(0x94a3b8, 0.92, 0.22)
+  );
+  puck.position.y = 0.034; // sits flush at (0,0,0) = exact surfacePoint along normal
+
+  const meterGroup = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.36, 0.07), stdMat(0xf59e0b, 0.12, 0.42));
+  const bezel = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.14, 0.02), stdMat(0x0f172a, 0.1, 0.6));
+  bezel.position.set(0, 0.08, 0.034);
+  const { ctx, tex } = makeCanvasTexture(256, 128, () => {});
+  const screen = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.18, 0.115),
+    new THREE.MeshBasicMaterial({ map: tex })
+  );
+  screen.position.set(0, 0.08, 0.046);
+  meterGroup.add(body, bezel, screen);
+
+  const LEAD_SEGS = 6;
+  const segGeo = new THREE.CylinderGeometry(0.0085, 0.0085, 1, 8);
+  const wireMat = stdMat(0x1e293b, 0.15, 0.55);
+  const segs = [];
+  for (let i = 0; i < LEAD_SEGS; i++) {
+    const s = new THREE.Mesh(segGeo, wireMat);
+    segs.push(s);
+    group.add(s);
+  }
+  group.add(puck, meterGroup);
+
+  const pStart = new THREE.Vector3();
+  const pCtrl = new THREE.Vector3();
+  const pEnd = new THREE.Vector3();
+  const meterWorld = new THREE.Vector3();
+  const lookTarget = new THREE.Vector3();
+  let lastReading = '';
+
+  return {
+    group,
+    update(localT, beat, anchorArg) {
+      const anchor = toAnchorInfo(anchorArg);
+      const n = buildTangentBasis(anchor.normal, _tmpSide, _tmpUp);
+
+      group.position.set(0, 0, 0);
+      group.rotation.set(0, 0, 0);
+      const invScale = 1 / (group.scale.x || 1);
+
+      // Snap magnetic piezo puck directly onto surfacePoint along outward normal
+      puck.position.copy(anchor.surfacePoint).multiplyScalar(invScale);
+      puck.quaternion.setFromUnitVectors(WORLD_UP, n);
+
+      meterWorld
+        .copy(anchor.surfacePoint)
+        .addScaledVector(n, 0.44)
+        .addScaledVector(_tmpSide, 0.34)
+        .addScaledVector(WORLD_UP, 0.18);
+      meterGroup.position.copy(meterWorld).multiplyScalar(invScale);
+      lookTarget.copy(meterGroup.position).addScaledVector(n, 1.0).addScaledVector(_tmpSide, 0.3).addScaledVector(WORLD_UP, 0.25);
+      _tmpMat4.lookAt(lookTarget, meterGroup.position, WORLD_UP);
+      meterGroup.quaternion.setFromRotationMatrix(_tmpMat4);
+
+      pStart.copy(puck.position).addScaledVector(n, 0.05);
+      pEnd.set(0, -0.18, 0).applyQuaternion(meterGroup.quaternion).add(meterGroup.position);
+      pCtrl.addVectors(pStart, pEnd).multiplyScalar(0.5).addScaledVector(n, 0.16).addScaledVector(WORLD_UP, -0.12);
+      for (let i = 0; i < LEAD_SEGS; i++) {
+        evalQuadBezier(pStart, pCtrl, pEnd, i / LEAD_SEGS, _tmpA);
+        evalQuadBezier(pStart, pCtrl, pEnd, (i + 1) / LEAD_SEGS, _tmpB);
+        placeSegment(segs[i], _tmpA, _tmpB);
+      }
+
+      const target = beat.reading || '1.5 mm/s OK';
+      const display = localT >= 0.55 ? target : (beat.initialReading || '11.4 mm/s');
+      if (display !== lastReading) {
+        lastReading = display;
+        const ok = display.includes('OK') || parseFloat(display) < 2.8;
+        ctx.fillStyle = ok ? '#064e3b' : '#450a0a';
+        ctx.fillRect(0, 0, 256, 128);
+        ctx.strokeStyle = ok ? '#34d399' : '#f87171';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        for (let x = 14; x < 242; x += 12) {
+          const amp = ok ? 10 : 28;
+          const y = 96 - Math.abs(Math.sin(x * (ok ? 0.09 : 0.18))) * amp;
+          if (x === 14) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+        ctx.fillStyle = ok ? '#6ee7b7' : '#fca5a5';
+        ctx.font = 'bold 34px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(display, 128, 42);
+        tex.needsUpdate = true;
+      }
+    },
+    dispose() {
+      disposeGroup(group, [tex]);
+    }
+  };
+}
+
+/** 14. Precision Feeler Gauge Set (fanning blades + gap insertion + green pass ring) */
+function createFeelerGaugeSet() {
+  const group = new THREE.Group();
+  const housing = new THREE.Mesh(
+    new THREE.BoxGeometry(0.18, 0.06, 0.045),
+    stdMat(0x475569, 0.85, 0.28)
+  );
+  housing.position.z = 0.22;
+
+  const bladeMat = stdMat(0xe2e8f0, 0.96, 0.16);
+  const fanBlade1 = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.005, 0.22), bladeMat);
+  fanBlade1.position.set(0.03, 0.015, 0.11);
+  fanBlade1.rotation.y = 0.25;
+  const fanBlade2 = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.005, 0.22), bladeMat);
+  fanBlade2.position.set(-0.03, 0.015, 0.11);
+  fanBlade2.rotation.y = -0.25;
+
+  const activeBlade = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.006, 0.28), stdMat(0xf1f5f9, 0.98, 0.12));
+  activeBlade.position.set(0, 0, 0.08);
+
+  const ringMat = new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.0 });
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.014, 8, 24), ringMat);
+  ring.position.z = 0.02;
+
+  group.add(housing, fanBlade1, fanBlade2, activeBlade, ring);
+
+  return {
+    group,
+    update(localT, _beat, anchorArg) {
+      const anchor = toAnchorInfo(anchorArg);
+      const n = _tmpNorm.copy(anchor.normal).normalize();
+      if (n.lengthSq() < 1e-6) n.copy(DEFAULT_NORMAL);
+
+      group.position.copy(anchor.surfacePoint);
+      group.quaternion.setFromUnitVectors(DEFAULT_NORMAL, n);
+
+      // Slide blade smoothly into gap (0..0.45), hold (0.45..0.8), retract (0.8..1.0)
+      let insert = 0;
+      if (localT < 0.45) insert = easeInOut(localT / 0.45);
+      else if (localT <= 0.8) insert = 1;
+      else insert = 1 - easeInOut((localT - 0.8) / 0.2) * 0.65;
+
+      const zOff = THREE.MathUtils.lerp(0.16, -0.04, insert);
+      activeBlade.position.z = zOff;
+      housing.position.z = zOff + 0.18;
+      fanBlade1.position.z = zOff + 0.08;
+      fanBlade2.position.z = zOff + 0.08;
+      ringMat.opacity = localT > 0.62 ? Math.sin(((localT - 0.62) / 0.38) * Math.PI) * 0.95 : 0;
+    },
+    dispose() {
+      disposeGroup(group);
+    }
+  };
+}
+
+/** 15. Pistol-Grip Grease Gun + Zerk Coupler + Growing Amber Lithium EP2 Grease Bead */
+function createGreaseGun() {
+  const group = new THREE.Group();
+  const coupler = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.075, 12), stdMat(0xd4a373, 0.92, 0.25));
+  coupler.rotation.x = Math.PI / 2;
+  coupler.position.z = 0.035;
+
+  const wand = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.26, 10), stdMat(0x1e293b, 0.2, 0.65));
+  wand.rotation.x = Math.PI / 2;
+  wand.position.z = 0.19;
+
+  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.34, 16), stdMat(0x0284c7, 0.32, 0.38));
+  barrel.rotation.x = Math.PI / 2;
+  barrel.position.set(0, 0.02, 0.44);
+
+  const leverPivot = new THREE.Group();
+  leverPivot.position.set(0, -0.04, 0.34);
+  const lever = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.22, 0.032), stdMat(0xdc2626, 0.2, 0.4));
+  lever.position.y = -0.11;
+  leverPivot.add(lever);
+
+  const beadMat = stdMat(0xf59e0b, 0.08, 0.22, { emissive: 0xd97706, emissiveIntensity: 0.25 });
+  const greaseBead = new THREE.Mesh(new THREE.TorusGeometry(0.068, 0.018, 10, 24), beadMat);
+  greaseBead.position.z = 0.01;
+
+  group.add(coupler, wand, barrel, leverPivot, greaseBead);
+
+  return {
+    group,
+    update(localT, _beat, anchorArg) {
+      const anchor = toAnchorInfo(anchorArg);
+      const n = _tmpNorm.copy(anchor.normal).normalize();
+      if (n.lengthSq() < 1e-6) n.copy(DEFAULT_NORMAL);
+      group.position.copy(anchor.surfacePoint);
+      group.quaternion.setFromUnitVectors(DEFAULT_NORMAL, n);
+
+      // Pump trigger 3 times while fresh amber grease ring extrudes at the seam
+      leverPivot.rotation.x = Math.sin(localT * Math.PI * 6) * 0.32;
+      const fill = easeInOut(Math.min(1, localT * 1.15));
+      greaseBead.scale.setScalar(Math.max(0.15, fill));
+      greaseBead.visible = localT > 0.08;
+    },
+    dispose() {
+      disposeGroup(group);
+    }
+  };
+}
+
+/** 16. CAT IV Megger Insulation Resistance Tester + Dual Pooled Leads (2x6 segments) */
+function createInsulationTester() {
+  const group = new THREE.Group();
+  const bodyGroup = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.38, 0.085), stdMat(0xea580c, 0.12, 0.4));
+  const bezel = new THREE.Mesh(new THREE.BoxGeometry(0.23, 0.13, 0.02), stdMat(0x0f172a, 0.1, 0.6));
+  bezel.position.set(0, 0.095, 0.042);
+  const { ctx, tex } = makeCanvasTexture(256, 128, () => {});
+  const screen = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.21, 0.105),
+    new THREE.MeshBasicMaterial({ map: tex })
+  );
+  screen.position.set(0, 0.095, 0.054);
+  const dial = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.024, 18), stdMat(0x334155, 0.3, 0.5));
+  dial.rotation.x = Math.PI / 2;
+  dial.position.set(0, -0.045, 0.045);
+  bodyGroup.add(body, bezel, screen, dial);
+  group.add(bodyGroup);
+
+  const LEAD_SEGS = 6;
+  const segGeo = new THREE.CylinderGeometry(0.008, 0.008, 1, 8);
+  const redMat = stdMat(0xdc2626, 0.12, 0.48);
+  const blkMat = stdMat(0x111827, 0.12, 0.58);
+  const tipMat = stdMat(0xe2e8f0, 0.94, 0.18);
+  const redSegs = [];
+  const blkSegs = [];
+  for (let i = 0; i < LEAD_SEGS; i++) {
+    const r = new THREE.Mesh(segGeo, redMat);
+    const b = new THREE.Mesh(segGeo, blkMat);
+    redSegs.push(r);
+    blkSegs.push(b);
+    group.add(r, b);
+  }
+  const makeProbe = (c) => {
+    const p = new THREE.Group();
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.007, 0.065, 8), tipMat);
+    tip.rotation.x = Math.PI;
+    tip.position.y = 0.0325;
+    const h = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.011, 0.14, 10), stdMat(c, 0.12, 0.48));
+    h.position.y = 0.135;
+    p.add(tip, h);
+    return p;
+  };
+  const pR = makeProbe(0xdc2626);
+  const pB = makeProbe(0x1e293b);
+  group.add(pR, pB);
+
+  const meterPos = new THREE.Vector3();
+  const lookTarget = new THREE.Vector3();
+  const tipR = new THREE.Vector3();
+  const tipB = new THREE.Vector3();
+  const endR = new THREE.Vector3();
+  const endB = new THREE.Vector3();
+  const jackR = new THREE.Vector3();
+  const jackB = new THREE.Vector3();
+  const ctrl = new THREE.Vector3();
+  let lastText = '';
+
+  const drawLead = (segs, s, c, e) => {
+    for (let i = 0; i < LEAD_SEGS; i++) {
+      evalQuadBezier(s, c, e, i / LEAD_SEGS, _tmpA);
+      evalQuadBezier(s, c, e, (i + 1) / LEAD_SEGS, _tmpB);
+      placeSegment(segs[i], _tmpA, _tmpB);
+    }
+  };
+
+  return {
+    group,
+    update(localT, beat, anchorArg) {
+      const anchor = toAnchorInfo(anchorArg);
+      const n = buildTangentBasis(anchor.normal, _tmpSide, _tmpUp);
+      group.position.set(0, 0, 0);
+      group.rotation.set(0, 0, 0);
+      const invScale = 1 / (group.scale.x || 1);
+
+      meterPos
+        .copy(anchor.surfacePoint)
+        .addScaledVector(n, 0.46)
+        .addScaledVector(_tmpSide, -0.34)
+        .addScaledVector(WORLD_UP, 0.16);
+      bodyGroup.position.copy(meterPos).multiplyScalar(invScale);
+      lookTarget.copy(bodyGroup.position).addScaledVector(n, 1.0).addScaledVector(_tmpSide, -0.25).addScaledVector(WORLD_UP, 0.25);
+      _tmpMat4.lookAt(lookTarget, bodyGroup.position, WORLD_UP);
+      bodyGroup.quaternion.setFromRotationMatrix(_tmpMat4);
+
+      const contact = localT < 0.25 ? easeInOut(localT / 0.25) : localT <= 0.9 ? 1 : 0.45;
+      const hover = THREE.MathUtils.lerp(0.18, 0.0, contact);
+      const dir = _tmpDir.copy(n).multiplyScalar(0.85).addScaledVector(WORLD_UP, 0.52).normalize();
+
+      tipR.copy(anchor.center).addScaledVector(_tmpSide, 0.036).addScaledVector(n, hover);
+      tipB.copy(anchor.center).addScaledVector(_tmpSide, -0.036).addScaledVector(n, hover);
+      pR.position.copy(tipR).multiplyScalar(invScale);
+      pR.quaternion.setFromUnitVectors(WORLD_UP, dir);
+      pB.position.copy(tipB).multiplyScalar(invScale);
+      pB.quaternion.setFromUnitVectors(WORLD_UP, dir);
+
+      endR.copy(pR.position).addScaledVector(dir, 0.2);
+      endB.copy(pB.position).addScaledVector(dir, 0.2);
+      jackR.set(0.06, -0.19, 0).applyQuaternion(bodyGroup.quaternion).add(bodyGroup.position);
+      jackB.set(-0.06, -0.19, 0).applyQuaternion(bodyGroup.quaternion).add(bodyGroup.position);
+
+      ctrl.addVectors(jackR, endR).multiplyScalar(0.5).addScaledVector(n, 0.18).addScaledVector(WORLD_UP, -0.14);
+      drawLead(redSegs, jackR, ctrl, endR);
+      ctrl.addVectors(jackB, endB).multiplyScalar(0.5).addScaledVector(n, 0.22).addScaledVector(WORLD_UP, -0.18);
+      drawLead(blkSegs, jackB, ctrl, endB);
+
+      const passText = beat.reading || '>250 MΩ OK';
+      const display = localT >= 0.48 ? passText : (beat.initialReading || '0.8 MΩ LOW');
+      if (display !== lastText) {
+        lastText = display;
+        const ok = display.includes('OK') || display.includes('250');
+        ctx.fillStyle = ok ? '#064e3b' : '#450a0a';
+        ctx.fillRect(0, 0, 256, 128);
+        ctx.fillStyle = ok ? '#6ee7b7' : '#fbbf24';
+        ctx.font = 'bold 34px monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(display, 128, 64);
+        tex.needsUpdate = true;
+      }
+    },
+    dispose() {
+      disposeGroup(group, [tex]);
+    }
+  };
+}
+
+/** 17. High-Pressure CIP / Ultrasonic Descaling Spray Lance */
+function createUltrasonicCleanerWand() {
+  const group = new THREE.Group();
+  const handle = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.18, 0.08), stdMat(0x1e293b, 0.2, 0.65));
+  handle.position.set(0, -0.06, 0.12);
+  const lance = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.012, 0.56, 10), stdMat(0xe2e8f0, 0.94, 0.2));
+  lance.rotation.x = Math.PI / 2;
+  lance.position.z = -0.14;
+  const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.018, 0.06, 6), stdMat(0xd4a373, 0.9, 0.25));
+  nozzle.rotation.x = Math.PI / 2;
+  nozzle.position.z = -0.43;
+
+  const sprayMat = new THREE.MeshBasicMaterial({
+    color: 0x38bdf8,
+    transparent: true,
+    opacity: 0.36,
+    side: THREE.DoubleSide,
+    depthWrite: false
+  });
+  const sprayFan = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.42, 16, 1, true), sprayMat);
+  sprayFan.rotation.x = -Math.PI / 2;
+  sprayFan.position.z = -0.64;
+
+  group.add(handle, lance, nozzle, sprayFan);
+
+  return {
+    group,
+    update(localT, _beat, anchorArg) {
+      const anchor = toAnchorInfo(anchorArg);
+      const n = buildTangentBasis(anchor.normal, _tmpSide, _tmpUp);
+      group.position
+        .copy(anchor.surfacePoint)
+        .addScaledVector(n, 0.72)
+        .addScaledVector(_tmpSide, Math.sin(localT * Math.PI * 4) * 0.24)
+        .addScaledVector(_tmpUp, Math.cos(localT * Math.PI * 2) * 0.1);
+      group.quaternion.setFromUnitVectors(DEFAULT_NORMAL, n);
+      sprayMat.opacity = 0.24 + Math.abs(Math.sin(localT * Math.PI * 10)) * 0.28;
+      sprayFan.scale.set(0.85 + Math.sin(localT * Math.PI * 8) * 0.18, 1, 0.65);
+    },
+    dispose() {
+      disposeGroup(group);
+    }
+  };
+}
+
+/** 18. Belt Tension & Deflection Gauge (Straightedge bar + center plunger + live mm readout) */
+function createBeltTensionGauge() {
+  const group = new THREE.Group();
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.045, 0.055), stdMat(0xcbd5e1, 0.9, 0.24));
+  const plunger = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.012, 0.28, 10), stdMat(0xdc2626, 0.25, 0.35));
+  plunger.position.set(0, -0.1, 0);
+  const { ctx, tex } = makeCanvasTexture(256, 96, () => {});
+  const screen = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.24, 0.09),
+    new THREE.MeshBasicMaterial({ map: tex })
+  );
+  screen.position.set(0, 0.085, 0.032);
+  const housing = new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.12, 0.045), stdMat(0x1e293b, 0.2, 0.55));
+  housing.position.set(0, 0.085, 0);
+  group.add(bar, plunger, housing, screen);
+
+  let lastText = '';
+  return {
+    group,
+    update(localT, beat, anchorArg) {
+      const anchor = toAnchorInfo(anchorArg);
+      const n = _tmpNorm.copy(anchor.normal).normalize();
+      if (n.lengthSq() < 1e-6) n.copy(DEFAULT_NORMAL);
+      group.position.copy(anchor.surfacePoint).addScaledVector(n, 0.18);
+      group.quaternion.setFromUnitVectors(DEFAULT_NORMAL, n);
+
+      const press = Math.sin(localT * Math.PI) * 0.08;
+      plunger.position.y = -0.06 - press;
+
+      const target = beat.reading || '7 mm OK';
+      const display = localT >= 0.5 ? target : (beat.initialReading || '18 mm LOOSE');
+      if (display !== lastText) {
+        lastText = display;
+        const ok = display.includes('OK');
+        ctx.fillStyle = ok ? '#064e3b' : '#450a0a';
+        ctx.fillRect(0, 0, 256, 96);
+        ctx.fillStyle = ok ? '#6ee7b7' : '#fca5a5';
+        ctx.font = 'bold 30px monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(display, 128, 48);
+        tex.needsUpdate = true;
+      }
+    },
+    dispose() {
+      disposeGroup(group, [tex]);
+    }
+  };
+}
+
 const FACTORIES = {
   BreakerUnit: createBreakerUnit,
   LotoPadlock: createLotoPadlock,
@@ -925,7 +1352,13 @@ const FACTORIES = {
   SealSwapKit: createSealSwapKit,
   DialIndicator: createDialIndicator,
   OilServiceKit: createOilServiceKit,
-  DiagnosticProbe: createDiagnosticProbe
+  DiagnosticProbe: createDiagnosticProbe,
+  VibrationAnalyzer: createVibrationAnalyzer,
+  FeelerGaugeSet: createFeelerGaugeSet,
+  GreaseGun: createGreaseGun,
+  InsulationTester: createInsulationTester,
+  UltrasonicCleanerWand: createUltrasonicCleanerWand,
+  BeltTensionGauge: createBeltTensionGauge
 };
 
 export const VALID_PROP_TYPES = Object.keys(FACTORIES);

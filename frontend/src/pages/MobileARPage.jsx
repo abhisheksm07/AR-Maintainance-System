@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   Eye,
@@ -26,7 +26,15 @@ import {
 import api from '../services/api.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import InductionMotor3DViewer from '../components/InductionMotor3DViewer.jsx';
+import ChoreoControlsBar from '../components/ChoreoControlsBar.jsx';
 import { LIGHTING_PRESETS } from '../data/pbrMaterials.js';
+import { resolveMachineAnimationState } from '../data/machineAnimations.js';
+import {
+  GUIDE_CHOREOGRAPHY,
+  getGuideChoreography,
+  getStepChoreography,
+  buildViewerChoreoForStep
+} from '../data/stepChoreography.js';
 
 const PRESET_ORDER = ['shopfloor', 'daylight', 'studio', 'darkbay'];
 
@@ -58,6 +66,13 @@ export default function MobileARPage() {
   const [resetSignal, setResetSignal] = useState(0);
   const [controlsOpen, setControlsOpen] = useState(true);
   const [lightingPreset, setLightingPreset] = useState('shopfloor');
+  const [activeGuideCode, setActiveGuideCode] = useState(() => searchParams.get('guide') || '');
+  const [guideStepIdx, setGuideStepIdx] = useState(0);
+  const [choreoPlaying, setChoreoPlaying] = useState(true);
+  const [choreoSpeed, setChoreoSpeed] = useState(1);
+  const [choreoReplayKey, setChoreoReplayKey] = useState(0);
+  const [choreoSeek, setChoreoSeek] = useState(null);
+  const [choreoStatus, setChoreoStatus] = useState({ index: 0, total: 1, caption: '', progress: 0, finished: false });
   const sessionPromiseRef = useRef({ key: '', promise: null });
 
   // Start rear camera feed for Mobile WebAR overlay (with unmount leak guard)
@@ -111,6 +126,8 @@ export default function MobileARPage() {
     const qExplode = searchParams.get('explode') === '1';
 
     setStepIdx(0);
+    setGuideStepIdx(0);
+    setActiveGuideCode(searchParams.get('guide') || '');
     setStepError('');
     setSelectedPart(qPart);
     setXray(qXray);
@@ -180,9 +197,84 @@ export default function MobileARPage() {
     }
   };
 
+  const machineGuides = useMemo(
+    () =>
+      Object.entries(GUIDE_CHOREOGRAPHY)
+        .filter(([, g]) => g.machineId === String(machineId).toUpperCase())
+        .map(([code, g]) => ({ code, ...g })),
+    [machineId]
+  );
+
+  const activeGuide = useMemo(
+    () => (activeGuideCode ? getGuideChoreography(activeGuideCode) : null),
+    [activeGuideCode]
+  );
+
+  const activeGuideStep = activeGuide?.steps?.[guideStepIdx] || null;
   const currentStep = procedure?.steps?.[stepIdx] || null;
-  const activeHighlight = selectedPart || currentStep?.associatedComponentKey || '';
+  const activeHighlight =
+    selectedPart || activeGuideStep?.target || currentStep?.associatedComponentKey || '';
   const isStepDone = session?.completedSteps?.some((c) => c.stepNumber === currentStep?.stepNumber);
+
+  const arChoreography = useMemo(() => {
+    if (activeGuideStep) return buildViewerChoreoForStep(activeGuideStep);
+    if (currentStep) return getStepChoreography(machineId, currentStep.stepNumber);
+    return null;
+  }, [activeGuideStep, currentStep, machineId]);
+
+  const arAnimationState = useMemo(() => {
+    const modeOverride = activeGuide?.faultMode || '';
+    return resolveMachineAnimationState({
+      machineId,
+      machine,
+      reading: null,
+      openFaults: modeOverride ? [{ faultType: modeOverride, severity: 'WARNING' }] : []
+    });
+  }, [machineId, machine, activeGuide]);
+
+  const arCallout = useMemo(() => {
+    if (activeGuideStep) {
+      return {
+        componentKey: activeGuideStep.target,
+        stepNumber: guideStepIdx + 1,
+        title: activeGuideStep.title,
+        actionText: activeGuideStep.caption,
+        isSafetyCritical: false
+      };
+    }
+    if (currentStep) {
+      return {
+        componentKey: currentStep.associatedComponentKey,
+        stepNumber: currentStep.stepNumber,
+        title: currentStep.title,
+        actionText: currentStep.instructions,
+        isSafetyCritical: Boolean(currentStep.isSafetyCritical)
+      };
+    }
+    return null;
+  }, [activeGuideStep, guideStepIdx, currentStep]);
+
+  useEffect(() => {
+    setChoreoPlaying(true);
+    setChoreoSeek(null);
+    setChoreoReplayKey((k) => k + 1);
+    setChoreoStatus({
+      index: 0,
+      total: arChoreography?.beats?.length || 1,
+      caption: arChoreography?.beats?.[0]?.caption || '',
+      progress: 0,
+      finished: false
+    });
+  }, [activeGuideCode, guideStepIdx, stepIdx, arChoreography]);
+
+  const handleChoreoBeat = useCallback((info) => {
+    setChoreoStatus((prev) =>
+      prev.index === info.index && prev.finished === info.finished && Math.abs(prev.progress - info.progress) < 0.015
+        ? prev
+        : info
+    );
+    if (info.finished) setChoreoPlaying(false);
+  }, []);
 
   const handleCompleteStep = async () => {
     if (!currentStep) return;
@@ -229,6 +321,14 @@ export default function MobileARPage() {
           partLabels={machine?.components || []}
           showPartLabels={showPartLabels}
           animationTrigger={currentStep?.animationTrigger || ''}
+          animationState={arAnimationState}
+          callout={arCallout}
+          choreography={arChoreography}
+          choreoPlaying={choreoPlaying}
+          choreoSpeed={choreoSpeed}
+          choreoReplayKey={choreoReplayKey}
+          choreoSeek={choreoSeek}
+          onChoreoBeat={handleChoreoBeat}
           transparentBackground={true}
           lightingPreset={lightingPreset}
           containerHeight="100%"
@@ -424,12 +524,130 @@ export default function MobileARPage() {
         </button>
       )}
 
-      {/* Procedure / Problem Picker Drawer before jumping into Step 1 */}
-      {!procedure && procedures.length > 0 && (
+      {/* Floating 3D Step Choreography Bar in Camera AR */}
+      {arChoreography && (
+        <div
+          style={{
+            position: 'absolute',
+            left: '0.75rem',
+            right: '0.75rem',
+            bottom: drawerOpen ? '205px' : '82px',
+            zIndex: 14,
+            display: 'flex',
+            justifyContent: 'center',
+            pointerEvents: 'auto'
+          }}
+        >
+          <ChoreoControlsBar
+            choreoStatus={choreoStatus}
+            choreoPlaying={choreoPlaying}
+            choreoSpeed={choreoSpeed}
+            onTogglePlay={() => {
+              if (choreoStatus.finished) {
+                setChoreoSeek(null);
+                setChoreoStatus((prev) => ({ ...prev, progress: 0, finished: false }));
+                setChoreoReplayKey((k) => k + 1);
+                setChoreoPlaying(true);
+              } else {
+                setChoreoPlaying((p) => !p);
+              }
+            }}
+            onRestart={() => {
+              setChoreoSeek(null);
+              setChoreoStatus((prev) => ({ ...prev, progress: 0, finished: false }));
+              setChoreoReplayKey((k) => k + 1);
+              setChoreoPlaying(true);
+            }}
+            onCycleSpeed={() => setChoreoSpeed((s) => (s === 0.5 ? 1 : s === 1 ? 2 : 0.5))}
+            onScrub={(val) => {
+              setChoreoPlaying(false);
+              setChoreoSeek((prev) => ({ seq: (prev?.seq || 0) + 1, t: val }));
+            }}
+          />
+        </div>
+      )}
+
+      {/* Active Problem-Specific Animated AR Guide Drawer (50 unique GUIDE-* animations!) */}
+      {activeGuide && activeGuideStep && !currentStep && (
         <div className={`ar-drawer${drawerOpen ? '' : ' is-collapsed'}`}>
           <div className="ar-drawer-head">
             <div className="ar-drawer-chips">
-              <span className="ar-chip ar-chip-accent">SELECT PROBLEM / PROCEDURE</span>
+              <button
+                type="button"
+                className="ar-chip"
+                onClick={() => {
+                  setActiveGuideCode('');
+                  setGuideStepIdx(0);
+                  setSelectedPart('');
+                }}
+                title="Back to problem selector"
+              >
+                <ChevronLeft size={12} style={{ verticalAlign: '-1px' }} /> All 5 Problems
+              </button>
+              <span className="ar-chip ar-chip-accent">
+                STEP {guideStepIdx + 1} OF {activeGuide.steps.length}
+              </span>
+              <span className="ar-chip">{activeGuideStep.target}</span>
+            </div>
+            <button
+              type="button"
+              className="ar-drawer-toggle"
+              onClick={() => setDrawerOpen((o) => !o)}
+              aria-label={drawerOpen ? 'Collapse guide' : 'Expand guide'}
+            >
+              {drawerOpen ? <ChevronDown size={16} /> : <ChevronUp size={16} />}
+            </button>
+          </div>
+          <div className="ar-drawer-title">{activeGuideStep.title}</div>
+          {drawerOpen && (
+            <>
+              <p className="ar-drawer-instructions">{activeGuideStep.caption}</p>
+              <div className="ar-drawer-actions">
+                <button
+                  type="button"
+                  className="ar-btn"
+                  disabled={guideStepIdx === 0}
+                  onClick={() => {
+                    setSelectedPart('');
+                    setGuideStepIdx((i) => Math.max(0, i - 1));
+                  }}
+                >
+                  <ChevronLeft size={14} /> Prev
+                </button>
+                <button
+                  type="button"
+                  className="ar-btn ar-btn-success"
+                  onClick={() => {
+                    setSelectedPart('');
+                    if (guideStepIdx < activeGuide.steps.length - 1) {
+                      setGuideStepIdx((i) => i + 1);
+                    } else {
+                      setGuideStepIdx(0);
+                    }
+                  }}
+                >
+                  {guideStepIdx < activeGuide.steps.length - 1 ? (
+                    <>
+                      Next Animated Step <ChevronRight size={14} />
+                    </>
+                  ) : (
+                    <>
+                      <RotateCcw size={14} /> Restart Fix
+                    </>
+                  )}
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
+      {/* Procedure / Problem Picker Drawer before jumping into Step 1 */}
+      {!procedure && !activeGuide && (machineGuides.length > 0 || procedures.length > 0) && (
+        <div className={`ar-drawer${drawerOpen ? '' : ' is-collapsed'}`}>
+          <div className="ar-drawer-head">
+            <div className="ar-drawer-chips">
+              <span className="ar-chip ar-chip-accent">SELECT PROBLEM ({machineGuides.length})</span>
               <span className="ar-chip">{machineId}</span>
             </div>
             <button
@@ -445,17 +663,36 @@ export default function MobileARPage() {
             {machine?.name || machineId}
           </div>
           {drawerOpen && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', marginTop: '0.5rem' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.42rem', marginTop: '0.5rem', maxHeight: '260px', overflowY: 'auto' }}>
+              {machineGuides.map((g) => (
+                <button
+                  key={g.code}
+                  type="button"
+                  className="ar-btn ar-btn-success"
+                  style={{ justifyContent: 'space-between', textAlign: 'left', width: '100%' }}
+                  onClick={() => {
+                    setSelectedPart('');
+                    setGuideStepIdx(0);
+                    setActiveGuideCode(g.code);
+                    setDrawerOpen(true);
+                  }}
+                >
+                  <span>
+                    {g.title} ({g.steps.length} animated steps)
+                  </span>
+                  <ChevronRight size={15} />
+                </button>
+              ))}
               {procedures.map((proc) => (
                 <button
                   key={proc.procedureCode}
                   type="button"
-                  className="ar-btn ar-btn-success"
+                  className="ar-btn"
                   style={{ justifyContent: 'space-between', textAlign: 'left', width: '100%' }}
                   onClick={() => handleStartProcedure(proc)}
                 >
                   <span>
-                    {proc.title} ({proc.steps?.length || 0} steps · {proc.estimatedMinutes} min)
+                    Full Procedure: {proc.title} ({proc.steps?.length || 0} steps · {proc.estimatedMinutes} min)
                   </span>
                   <ChevronRight size={15} />
                 </button>
@@ -466,7 +703,7 @@ export default function MobileARPage() {
       )}
 
       {/* Empty-state hint when no procedure is attached */}
-      {!procedure && procedures.length === 0 && (
+      {!procedure && !activeGuide && machineGuides.length === 0 && procedures.length === 0 && (
         <div className="ar-empty-chip">
           {`${machine?.name || machineId} · No maintenance procedure attached.`}
         </div>

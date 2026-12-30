@@ -14,6 +14,7 @@ import MaintenanceHistoryPage from './pages/MaintenanceHistoryPage.jsx';
 import AdminDashboardPage from './pages/AdminDashboardPage.jsx';
 import MobileARPage from './pages/MobileARPage.jsx';
 import FixesCatalogPage from './pages/FixesCatalogPage.jsx';
+import ToolsReferencePage from './pages/ToolsReferencePage.jsx';
 
 function LegacyAssistRedirect() {
   const { search } = useLocation();
@@ -37,6 +38,7 @@ function AppRoutes() {
       <Route path="/scan" element={<QRScannerPage />} />
       <Route path="/assist" element={<LegacyAssistRedirect />} />
       <Route path="/fixes" element={<FixesCatalogPage />} />
+      <Route path="/tools" element={<ToolsReferencePage />} />
       <Route path="/monitoring/:machineId" element={<FaultMonitoringPage />} />
       <Route path="/procedures/:procedureCode" element={<MaintenanceProcedurePage />} />
       <Route path="/history" element={<MaintenanceHistoryPage />} />

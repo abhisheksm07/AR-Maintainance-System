@@ -480,6 +480,16 @@ function buildCoupledEquipment(dynGroup, floorY, machineId, machineBox, getAncho
     if (dis) {
       const p0 = dis.surfacePoint.clone();
       const n0 = dis.normal.y > 0.2 ? dis.normal.clone() : new THREE.Vector3(0, 1, 0);
+      // Solid discharge nozzle neck connecting the flattened horizontal flange cleanly down into the volute casing
+      const neckH = 0.22;
+      const neck = new THREE.Mesh(
+        new THREE.CylinderGeometry(disR * 1.06, disR * 1.18, neckH, 20),
+        stdMat(0x0c7484, 0.32, 0.42)
+      );
+      neck.position.set(p0.x, p0.y - neckH * 0.5, p0.z);
+      neck.castShadow = true;
+      neck.receiveShadow = true;
+      dynGroup.add(neck);
       addBoltedCollar(dynGroup, p0, n0, disR);
       const topY = floorY + 2.38;
       const rise1 = new THREE.Vector3(p0.x, Math.max(p0.y + 0.35, topY - 0.12), p0.z);

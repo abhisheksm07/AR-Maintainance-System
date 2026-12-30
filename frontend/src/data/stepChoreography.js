@@ -371,6 +371,8 @@ export const STEP_CHOREOGRAPHY = {
   }
 };
 
+export { GUIDE_CHOREOGRAPHY, getGuideChoreography, buildViewerChoreoForStep } from './guideChoreography.js';
+
 export function getStepChoreography(machineId, stepNumber) {
   const id = String(machineId || '').toUpperCase();
   const machinePlan = STEP_CHOREOGRAPHY[id];
